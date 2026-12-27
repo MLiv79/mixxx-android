@@ -3,10 +3,12 @@
 #include <QSignalSpy>
 #include <memory>
 
+#include "control/controlobject.h"
 #include "effects/backends/builtin/echoeffect.h"
 #include "effects/backends/builtin/parametriceqeffect.h"
 #include "effects/effectchain.h"
 #include "effects/effectsmanager.h"
+#include "effects/effectslot.h"
 #include "effects/presets/effectchainpreset.h"
 #include "effects/presets/effectchainpresetmanager.h"
 #include "engine/channelhandle.h"
@@ -22,12 +24,12 @@ namespace {
 class QmlEffectsProxyTest : public MixxxTest {
   protected:
     void SetUp() override {
-        auto pChannelHandleFactory = std::make_shared<ChannelHandleFactory>();
+        m_pChannelHandleFactory = std::make_shared<ChannelHandleFactory>();
         m_pEffectsManager =
-                std::make_shared<EffectsManager>(config(), pChannelHandleFactory);
+                std::make_shared<EffectsManager>(config(), m_pChannelHandleFactory);
         const QString mainOutputGroup = QStringLiteral("[MasterOutput]");
         m_pEffectsManager->registerInputChannel(ChannelHandleAndGroup(
-                pChannelHandleFactory->getOrCreateHandle(mainOutputGroup), mainOutputGroup));
+                m_pChannelHandleFactory->getOrCreateHandle(mainOutputGroup), mainOutputGroup));
         m_pEffectsManager->setup();
         m_pProxy = std::make_unique<mixxx::qml::QmlEffectsManagerProxy>(
                 m_pEffectsManager);
@@ -46,9 +48,50 @@ class QmlEffectsProxyTest : public MixxxTest {
         m_pEffectsManager.reset();
     }
 
+    std::shared_ptr<ChannelHandleFactory> m_pChannelHandleFactory;
     std::shared_ptr<EffectsManager> m_pEffectsManager;
     std::unique_ptr<mixxx::qml::QmlEffectsManagerProxy> m_pProxy;
 };
+
+TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
+    for (int deck = 1; deck <= 2; ++deck) {
+        const auto group = QStringLiteral("[Channel%1]").arg(deck);
+        const ChannelHandleAndGroup input(
+                m_pChannelHandleFactory->getOrCreateHandle(group), group);
+        m_pEffectsManager->registerInputChannel(input);
+        m_pEffectsManager->addDeck(input);
+        const auto pChain = m_pEffectsManager->getEffectChain(
+                QStringLiteral("[DeckFX_%1]").arg(group));
+        ASSERT_TRUE(pChain);
+        EXPECT_EQ(1, pChain->getActiveChannels().size());
+        EXPECT_TRUE(pChain->getActiveChannels().contains(input));
+    }
+    const auto left = QStringLiteral("[DeckFX_[Channel1]]");
+    const auto right = QStringLiteral("[DeckFX_[Channel2]]");
+    const ConfigKey leftSelection(left, "selection");
+    const ConfigKey rightSelection(right, "selection");
+    const auto pSlot = m_pEffectsManager->getEffectChain(left)->getEffectSlot(0);
+    ControlObject::set(rightSelection, 1);
+    ControlObject::set(ConfigKey(right, "mix"), 0.75);
+    const QStringList names = {QStringLiteral("echo"), QStringLiteral("reverb"),
+            QStringLiteral("flanger"), QStringLiteral("phaser")};
+    for (int index = 0; index < names.size(); ++index) {
+#ifdef __MACAPPSTORE__
+        if (index == 1) {
+            continue;
+        }
+#endif
+        ControlObject::set(leftSelection, index + 1);
+        EXPECT_EQ(QStringLiteral("org.mixxx.effects.") + names.at(index), pSlot->id());
+        EXPECT_EQ(index + 1, ControlObject::get(leftSelection));
+        EXPECT_EQ(0.0, ControlObject::get(ConfigKey(left, "mix")));
+        ControlObject::set(ConfigKey(left, "mix"), 0.5);
+    }
+    ControlObject::set(leftSelection, 0);
+    EXPECT_FALSE(pSlot->isLoaded());
+    EXPECT_EQ(1.0, ControlObject::get(rightSelection));
+    EXPECT_EQ(0.75, ControlObject::get(ConfigKey(right, "mix")));
+}
 
 TEST_F(QmlEffectsProxyTest, UnitLookup) {
     auto* pUnit1 = m_pProxy->getEffectUnit(1);

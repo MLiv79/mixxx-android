@@ -915,4 +915,8 @@ Item {
             target.z = 1;
         }
     }
+
+    Skin.DeckFxBadge {
+        deckGroup: root.group
+    }
 }

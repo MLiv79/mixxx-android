@@ -275,6 +275,8 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     this.shiftButton = new components.Button({
         midi: [0x90 + midiChannel, 0x04],
         input: function(_channel, _control, value, _status, _group) {
+            DJCi500.fxSides[midiChannel - 1].shift = value === 0x7F;
+            DJCi500.refreshFxLeds();
             if (value === 0x7F) {
                 deckData.shift();
             } else {
@@ -922,7 +924,11 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         number: midiChannel,
         group: `[QuickEffectRack1_[Channel${midiChannel}]]`,
         input: function(channel, control, value, _status, _group) {
-            if (DJCi500.updateEffectStatus(midiChannel, deckData.currentDeck)) {
+            const rack = DJCi500.updateEffectStatus(midiChannel, deckData.currentDeck);
+            if (DJCi500.handleFxKnob(midiChannel, value, rack)) {
+                return;
+            }
+            if (rack) {
                 // Move the effects knobs
                 engine.setValue(`[EffectRack1_EffectUnit${this.number}]`, "super1", Math.abs(script.absoluteNonLin(value, 0.0, 0.5, 1.0, 0, 127) - 0.5)*2);
             } else {
@@ -1093,9 +1099,7 @@ DJCi500.init = function() {
 
     DJCi500.tempoTimer = engine.beginTimer(250, DJCi500.tempoLEDs);
 
-    // FX buttons, light them to signal the current deck 1 and 2 as active
-    midi.sendShortMsg(0x90, 0x14, 0x7F);
-    midi.sendShortMsg(0x90, 0x15, 0x7F);
+    DJCi500.initFx();
 
     // Create the deck objects
     DJCi500.deckA = new DJCi500.Deck([1, 3], 1);
@@ -1316,87 +1320,77 @@ DJCi500.tempoLEDs = function() {
     }// else tempo
 };
 
-// After a channel change, make sure we read the current status
-DJCi500.updateDeckStatus = function(group) {
-    const playing = engine.getValue(group, "play_indicator");
-    const volume = script.absoluteLinInverse(engine.getValue(group, "vu_meter"), 0.0, 1.0, 0, 127);
+DJCi500.fxSides = [];
 
-    // Update the vinyl button
-    let vinylState = false;
-    const deckIndex = script.deckFromGroup(group) - 1;
-    const channel = ((group === "[Channel1]") || (group === "[Channel3]")) ? 1 : 2;
-    if (channel === 1) {
-        vinylState = DJCi500.deckA.vinylButtonState[deckIndex];
-    } else {
-        vinylState = DJCi500.deckB.vinylButtonState[deckIndex];
-    }
-    midi.sendShortMsg(0x90 + channel, 0x03, (vinylState) ? 0x7F : 0x00);
-    midi.sendShortMsg(0xB0 + channel, 0x40, volume);
-    midi.sendShortMsg(0x90 + channel, 0x30, playing ? 0x7F : 0x00);
-
-    // Update the fx rack selection
-    DJCi500.fxSelIndicator(0, "[EffectRack1_EffectUnit1]", 0, 0);
-    DJCi500.fxSelIndicator(0, "[EffectRack1_EffectUnit2]", 0, 0);
-
-    DJCi500.fxEnabledIndicator(0, `[QuickEffectRack1_${group}]`, 0, 0);
-
-    // Slicer
-    switch (group) {
-    case "[Channel1]":
-        DJCi500.slicerBeat1.disconnect();
-        DJCi500.slicerBeat1 = engine.makeConnection("[Channel1]", "beat_active", DJCi500.slicerBeatActive);
-        DJCi500.slicerBeat1.trigger();
-        break;
-    case "[Channel2]":
-        DJCi500.slicerBeat2.disconnect();
-        DJCi500.slicerBeat2 = engine.makeConnection("[Channel2]", "beat_active", DJCi500.slicerBeatActive);
-        DJCi500.slicerBeat2.trigger();
-        break;
-    case "[Channel3]":
-        DJCi500.slicerBeat1.disconnect();
-        DJCi500.slicerBeat1 = engine.makeConnection("[Channel3]", "beat_active", DJCi500.slicerBeatActive);
-        DJCi500.slicerBeat1.trigger();
-        break;
-    case "[Channel4]":
-        DJCi500.slicerBeat2.disconnect();
-        DJCi500.slicerBeat2 = engine.makeConnection("[Channel4]", "beat_active", DJCi500.slicerBeatActive);
-        DJCi500.slicerBeat2.trigger();
-        break;
-    };
+DJCi500.initFx = function() {
+    DJCi500.fxSides = [1, 2].map(number => {
+        const group = `[DeckFX_[Channel${number}]]`;
+        const side = {group, shift: false, pickup: false, last: null};
+        engine.makeConnection(group, "selection", () => {
+            side.pickup = true;
+            DJCi500.refreshFxLeds();
+        });
+        return side;
+    });
+    DJCi500.refreshFxLeds();
 };
 
-// This is where we choose the channel using the FX buttons and light them
-// up correctly
-DJCi500.deckSelector = function(channel, control, value, _status, _group) {
-    if (value === 0x7F) {
-        const deckChosen = control - 0x13;   // FX1 is 0x14, so this will yield the number
-        switch (deckChosen) {
-        case 1:
-            DJCi500.deckA.setCurrentDeck("[Channel1]");
-            DJCi500.updateDeckStatus("[Channel1]");
-            midi.sendShortMsg(0x90, 0x14, 0x7F);
-            midi.sendShortMsg(0x90, 0x16, 0x00);
-            break;
-        case 2:
-            DJCi500.deckB.setCurrentDeck("[Channel2]");
-            DJCi500.updateDeckStatus("[Channel2]");
-            midi.sendShortMsg(0x90, 0x15, 0x7F);
-            midi.sendShortMsg(0x90, 0x17, 0x00);
-            break;
-        case 3:
-            DJCi500.deckA.setCurrentDeck("[Channel3]");
-            DJCi500.updateDeckStatus("[Channel3]");
-            midi.sendShortMsg(0x90, 0x14, 0x00);
-            midi.sendShortMsg(0x90, 0x16, 0x7F);
-            break;
-        case 4:
-            DJCi500.deckB.setCurrentDeck("[Channel4]");
-            DJCi500.updateDeckStatus("[Channel4]");
-            midi.sendShortMsg(0x90, 0x15, 0x00);
-            midi.sendShortMsg(0x90, 0x17, 0x7F);
-            break;
-        };
-    };
+DJCi500.refreshFxLeds = function() {
+    const sides = DJCi500.fxSides;
+    const shifted = sides.some(side => side.shift);
+    const selected = sides.filter(side => !shifted || side.shift)
+        .map(side => engine.getValue(side.group, "selection"));
+    for (let fx = 1; fx <= 4; ++fx) {
+        const brightness = selected.indexOf(fx) >= 0 ? 0x7F : 0;
+        midi.sendShortMsg(0x90, 0x13 + fx, brightness);
+        midi.sendShortMsg(0x93, 0x13 + fx, brightness);
+    }
+};
+
+DJCi500.fxButton = function(_channel, control, value, status) {
+    if (value !== 0x7F) {
+        return;
+    }
+    const fx = control - 0x13;
+    const shifted = DJCi500.fxSides.filter(side => side.shift);
+    if (shifted.length === 1) {
+        const group = shifted[0].group;
+        const current = engine.getValue(group, "selection");
+        engine.setValue(group, "selection", current === fx ? 0 : fx);
+    } else if (shifted.length === 0 && status === 0x90) {
+        for (const side of DJCi500.fxSides) {
+            if (engine.getValue(side.group, "selection") === fx) {
+                engine.setValue(side.group, "selection", 0);
+            }
+        }
+    }
+};
+
+DJCi500.handleFxKnob = function(number, value, rack) {
+    const side = DJCi500.fxSides[number - 1];
+    const active = engine.getValue(side.group, "selection") > 0;
+    const position = value <= 64 ? value / 128 : 0.5 + (value - 64) / 126;
+    const previous = side.last;
+    side.last = position;
+    if (side.pickup) {
+        let target = 0.5;
+        if (!active) {
+            target = rack
+                ? 0.5 + engine.getValue(`[EffectRack1_EffectUnit${number}]`, "super1") / 2
+                : engine.getValue(`[QuickEffectRack1_[Channel${number}]]`, "super1");
+        }
+        const nearTarget = Math.abs(position - target) <= 0.01;
+        const wasNearTarget = previous !== null && Math.abs(previous - target) <= 0.01;
+        const crossed = previous !== null && (previous - target) * (position - target) <= 0;
+        side.pickup = !nearTarget && !wasNearTarget && !crossed;
+        if (!nearTarget && !wasNearTarget) {
+            return true;
+        }
+    }
+    if (active) {
+        engine.setValue(side.group, "mix", Math.abs(position * 2 - 1));
+    }
+    return active;
 };
 
 DJCi500.updateEffectStatus = function(midiChannel, _channel) {
@@ -1520,6 +1514,9 @@ DJCi500.slicerBeatActive = function(value, group, _control) {
 };
 
 DJCi500.shutdown = function() {
+    for (const side of DJCi500.fxSides) {
+        engine.setValue(side.group, "selection", 0);
+    }
     // Cleanup
     midi.sendShortMsg(0x90, 0x05, 0x00); // Turn browser led off
     midi.sendShortMsg(0xB0, 0x7F, 0x7E);

@@ -3,8 +3,11 @@
 #include <QDir>
 #include <QMetaType>
 
+#include "control/controlobject.h"
+#include "effects/backends/effectsbackendmanager.h"
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/outputeffectchain.h"
+#include "effects/chains/pergroupeffectchain.h"
 #include "effects/chains/quickeffectchain.h"
 #include "effects/chains/standardeffectchain.h"
 #include "effects/effectslot.h"
@@ -19,6 +22,53 @@
 namespace {
 const unsigned int kEffectMessagePipeFifoSize = 2048;
 const QString kEffectsXmlFile = QStringLiteral("effects.xml");
+
+class DeckFxChain final : public PerGroupEffectChain {
+  public:
+    DeckFxChain(const ChannelHandleAndGroup& deck,
+            EffectsManager* pManager,
+            EffectsMessengerPointer pMessenger)
+            : PerGroupEffectChain(deck,
+                      QStringLiteral("[DeckFX_%1]").arg(deck.name()),
+                      SignalProcessingStage::Postfader,
+                      pManager,
+                      pMessenger),
+              m_selection(ConfigKey(group(), "selection")) {
+        addEffectSlot(QStringLiteral("[DeckFX_%1_Effect1]").arg(deck.name()));
+        m_pControlChainMix->set(0.0);
+        enableForInputChannel(deck);
+        m_selection.connectValueChangeRequest(this, &DeckFxChain::selectEffect);
+    }
+
+  private:
+    void selectEffect(double value) {
+        static const QStringList ids = {
+                QStringLiteral("org.mixxx.effects.echo"),
+                QStringLiteral("org.mixxx.effects.reverb"),
+                QStringLiteral("org.mixxx.effects.flanger"),
+                QStringLiteral("org.mixxx.effects.phaser")};
+        if (!(value >= 0 && value <= ids.size()) || value != static_cast<int>(value)) {
+            return;
+        }
+        const auto pSlot = getEffectSlot(0);
+        EffectPresetPointer pPreset;
+        if (value > 0) {
+            const auto pManifest = m_pEffectsManager->getBackendManager()->getManifest(
+                    ids.at(static_cast<int>(value) - 1), EffectBackendType::BuiltIn);
+            if (!pManifest) {
+                return;
+            }
+            pPreset = m_pEffectsManager->getEffectPresetManager()->getDefaultPreset(pManifest);
+        }
+        m_pControlChainMix->set(0.0);
+        pSlot->setEnabled(false);
+        pSlot->loadEffectFromPreset(pPreset);
+        pSlot->setEnabled(pSlot->isLoaded());
+        m_selection.setAndConfirm(pSlot->isLoaded() ? value : 0.0);
+    }
+
+    ControlObject m_selection;
+};
 } // anonymous namespace
 
 EffectsManager::EffectsManager(
@@ -138,6 +188,11 @@ EffectChainPointer EffectsManager::getStandardEffectChain(int unitNumber) const 
 void EffectsManager::addDeck(const ChannelHandleAndGroup& deckHandleGroup) {
     addEqualizerEffectChain(deckHandleGroup);
     addQuickEffectChain(deckHandleGroup);
+    if (deckHandleGroup.name() == QStringLiteral("[Channel1]") ||
+            deckHandleGroup.name() == QStringLiteral("[Channel2]")) {
+        EffectChainPointer pDeckFx(new DeckFxChain(deckHandleGroup, this, m_pMessenger));
+        m_effectChainSlotsByGroup.insert(pDeckFx->group(), pDeckFx);
+    }
     // If a deck is added after setup() was run we need to read effects.xml
     // again to initialize its QuickEffect chain, either with defaults or the
     // previous state.

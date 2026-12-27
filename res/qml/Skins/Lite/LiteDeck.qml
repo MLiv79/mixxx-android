@@ -519,4 +519,8 @@ Item {
             }
         }
     }
+
+    Skin.DeckFxBadge {
+        deckGroup: root.group
+    }
 }
