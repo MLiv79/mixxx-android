@@ -5,6 +5,9 @@ name: Build
 on:
   workflow_call:
     inputs:
+      android_only:
+        type: boolean
+        default: false
       publish:
         type: boolean
         default: false
@@ -47,6 +50,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ !inputs.android_only }}
     permissions:
       contents: read #  to fetch code (actions/checkout)
       actions: write # to delete outdated caches (gh cache delete)
@@ -177,7 +181,8 @@ jobs:
             artifacts_path: build/*.msi
             artifacts_slug: windows-winarm
             arch: arm64
-          - name: Android 15 arm64
+          - &android_matrix
+            name: Android 15 arm64
             os: ubuntu-24.04
             # DBUILD_TESTING=OFF: error: OpenMP support and version of OpenMP (31, 40 or 45) differs
             cmake_args: >-
@@ -365,7 +370,8 @@ jobs:
         with:
           cmake-version: "4.2.x"
 
-      - name: "[macOS/Linux] Set up build environment"
+      - &setup_buildenv
+        name: "[macOS/Linux] Set up build environment"
         if: matrix.buildenv_script != null && runner.os != 'Windows'
         run: ${{ matrix.buildenv_script }} setup
         env:
@@ -409,7 +415,8 @@ jobs:
 
       # Remove unused pre-installed software as the runner runs out of space otherwise
       # Currently freeing up about 17.7G, ~20%
-      - name: "[android] Free up disk space"
+      - &android_space
+        name: "[android] Free up disk space"
         if: startsWith(matrix.artifacts_slug, 'android')
         run: |
           sudo apt-get autoremove -y && sudo apt-get clean
@@ -433,7 +440,8 @@ jobs:
       - name: "Create build directory"
         run: mkdir build
 
-      - name: "Configure"
+      - &configure_mixxx
+        name: "Configure"
         run: >-
           cmake ${{ matrix.cmake_args }} ${{ env.CMAKE_ARGS_EXTRA }}
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -819,7 +827,129 @@ jobs:
           archive: "false"
           path: ${{ matrix.artifacts_path }}
 
+  android-apk:
+    if: >-
+      inputs.android_only && !inputs.publish && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/manu-development'
+    name: Android 10+ ARM64 APK
+    environment: manu-signing
+    permissions:
+      contents: read
+    concurrency:
+      group: android-apk-manu-development
+      cancel-in-progress: false
+    strategy:
+      matrix:
+        include:
+          - *android_matrix
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    env:
+      ANDROID_ABI: arm64-v8a
+      ANDROID_NDK_HOME: ''
+      CCACHE_MAXSIZE: 1G
+      CMAKE_ARGS_EXTRA: -DANDROID_ABI=arm64-v8a -DCCACHE_SUPPORT=ON
+      QT_ANDROID_KEYSTORE_ALIAS: mixxx
+    steps:
+      - name: Validate persistent signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PIN: ${{ vars.MANU_ANDROID_CERT_SHA256 }}
+          STORE_PASS: ${{ secrets.MANU_ANDROID_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE:?ANDROID_SIGNING_KEYSTORE_BASE64}"
+          : "${STORE_PASS:?ANDROID_SIGNING_PASSWORD}"
+          [[ "$PIN" =~ ^[0-9a-fA-F]{64}$ ]]
+          umask 077
+          store="$RUNNER_TEMP/mixxx.keystore"
+          printf '%s' "$KEYSTORE" | base64 --decode > "$store"
+          keytool -exportcert -alias "$QT_ANDROID_KEYSTORE_ALIAS" -keystore "$store" \
+            -storepass:env STORE_PASS | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/signer.sha256"
+          grep -Fxiq "$PIN" "$RUNNER_TEMP/signer.sha256"
+          rm -f -- "$store"
+          echo "QT_ANDROID_KEYSTORE_PATH=$store" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - *android_space
+      - *setup_buildenv
+
+      - name: Check Android toolchain
+        run: |
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          test -x "$ANDROID_SDK/build-tools/35.0.0/apksigner"
+          df -h "$GITHUB_WORKSPACE"
+          mkdir -p "$BUILDENV_BASEPATH" build
+
+      - uses: actions/cache@v5
+        with:
+          path: ${{ env.BUILDENV_BASEPATH }}/${{ env.BUILDENV_NAME }}.zip
+          key: android-arm64-deps-${{ env.BUILDENV_SHA256 }}
+
+      - uses: actions/cache@v5
+        with:
+          path: ${{ matrix.compiler_cache_path }}
+          key: android-ccache-${{ env.BUILDENV_NAME }}-${{ github.sha }}
+          restore-keys: |
+            android-ccache-${{ env.BUILDENV_NAME }}-
+
+      - *configure_mixxx
+
+      - name: Build signed APK
+        working-directory: build
+        env:
+          QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.MANU_ANDROID_SIGNING_PASSWORD }}
+          QT_ANDROID_KEYSTORE_STORE_PASS: ${{ secrets.MANU_ANDROID_SIGNING_PASSWORD }}
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f -- "$QT_ANDROID_KEYSTORE_PATH"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE" | base64 --decode > "$QT_ANDROID_KEYSTORE_PATH")
+          unset KEYSTORE
+          cmake --build . --config RelWithDebInfo --parallel "$(nproc)"
+
+      - name: Verify APK signature, package, Android API and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_SDK/build-tools/35.0.0"
+          shopt -s nullglob
+          candidates=(${{ matrix.artifacts_path }})
+          mkdir -p dist
+          apk="dist/Mixxx-manu-arm64-$GITHUB_RUN_NUMBER.apk"
+          for file in "${candidates[@]}"; do
+            if "$tools/apksigner" verify --min-sdk-version 29 --print-certs "$file" > "$RUNNER_TEMP/certs"; then
+              grep -Fx "Signer #1 certificate SHA-256 digest: $(cat "$RUNNER_TEMP/signer.sha256")" "$RUNNER_TEMP/certs"
+              test ! -e "$apk"
+              cp "$file" "$apk"
+            fi
+          done
+          test -s "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep "^package: name='org.mixxx' " "$RUNNER_TEMP/badging"
+          grep -Fx "sdkVersion:'29'" "$RUNNER_TEMP/badging"
+          grep -E "^native-code: 'arm64-v8a'[[:space:]]*$" "$RUNNER_TEMP/badging"
+          sha256sum "$apk"
+          ccache --show-stats
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mixxx.keystore"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Mixxx-manu-arm64-${{ github.run_number }}
+          path: dist/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   build-flatpak:
+    if: ${{ !inputs.android_only }}
     name: "Flatpak"
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
@@ -905,7 +1035,7 @@ jobs:
     # fail to allow partial updates of the manifest.
     # Don't run it on forks that do not have access to our external
     # infrastructure, though.
-    if: always() && github.repository == 'mixxxdj/mixxx'
+    if: always() && !inputs.android_only && github.repository == 'mixxxdj/mixxx'
     steps:
       - name: "Check out repository"
         uses: actions/checkout@v7
