@@ -126,6 +126,9 @@ android {
     }
 
     defaultConfig {
+        if (plugins.hasPlugin('com.android.application')) {
+            applicationId = androidPackageName
+        }
         resConfig "en"
         minSdkVersion qtMinSdkVersion
         targetSdkVersion qtTargetSdkVersion

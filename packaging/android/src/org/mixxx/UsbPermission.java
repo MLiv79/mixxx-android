@@ -26,7 +26,7 @@ import java.util.Set;
 /// from the background or while another request is still open.
 public class UsbPermission {
     private static final String ACTION_USB_PERMISSION =
-        "org.mixxx.permissions.USB_PERMISSION";
+        "org.mixxx.db.permissions.USB_PERMISSION";
     private static final String TAG = "MixxxUsbPermission";
 
     /// Results of request()

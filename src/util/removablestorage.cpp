@@ -17,7 +17,7 @@ namespace mixxx {
 namespace {
 
 #if defined(__ANDROID__)
-const QString kDriveCopiesFolder = QStringLiteral("/storage/emulated/0/Music/Mixxx/Rekordbox");
+const QString kDriveCopiesFolder = QStringLiteral("/storage/emulated/0/Music/MixxxDB/Rekordbox");
 #endif
 
 } // namespace

@@ -415,9 +415,14 @@ Instruments::~Instruments() {
 }
 
 QString Instruments::bankDirectory(int index) const {
+#if defined(Q_OS_ANDROID)
+    const auto root = QStringLiteral("/storage/emulated/0/MixxxDB");
+#else
+    const auto root = QStringLiteral("/storage/emulated/0/Mixxx");
+#endif
     return m_kind == Kind::Groove
-            ? QStringLiteral("/storage/emulated/0/Mixxx/GrooveStation/Kit %1").arg(index + 1)
-            : QStringLiteral("/storage/emulated/0/Mixxx/FxStation/Bank %1").arg(index + 1);
+            ? root + QStringLiteral("/GrooveStation/Kit %1").arg(index + 1)
+            : root + QStringLiteral("/FxStation/Bank %1").arg(index + 1);
 }
 
 void Instruments::publish(int index, std::unique_ptr<Bank> pBank) {

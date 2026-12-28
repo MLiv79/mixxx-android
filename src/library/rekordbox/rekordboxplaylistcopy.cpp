@@ -21,7 +21,7 @@
 
 namespace {
 
-const QString kTargetRoot = QStringLiteral("/storage/emulated/0/Music/Mixxx");
+const QString kTargetRoot = QStringLiteral("/storage/emulated/0/Music/MixxxDB");
 const QString kPartialSuffix = QStringLiteral(".part");
 /// Identifies the folders made by a copy, with the id of their playlist
 const QString kCopyMarkerFileName = QStringLiteral(".mixxx-playlist-copy");

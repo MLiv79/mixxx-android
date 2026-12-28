@@ -326,13 +326,13 @@ Category {
                             height: 32
                             width: 160
                             activeColor: "#00e5ff"
-                            backgroundColor: root.isFolderAdded("/storage/emulated/0/Mixxx") ? "#004d40" : "#1a2533"
-                            normalColor: root.isFolderAdded("/storage/emulated/0/Mixxx") ? "#00e676" : "#ffffff"
+                            backgroundColor: root.isFolderAdded("/storage/emulated/0/MixxxDB") ? "#004d40" : "#1a2533"
+                            normalColor: root.isFolderAdded("/storage/emulated/0/MixxxDB") ? "#00e676" : "#ffffff"
                             font.bold: true
                             font.pixelSize: 11
-                            text: (root.isFolderAdded("/storage/emulated/0/Mixxx") ? "✔ " : "➕ ") + "💽 Mixxx DJ (/Mixxx)"
+                            text: (root.isFolderAdded("/storage/emulated/0/MixxxDB") ? "✔ " : "➕ ") + "💽 Mixxx DB (/MixxxDB)"
                             onClicked: {
-                                root.addQuickFolder("/storage/emulated/0/Mixxx");
+                                root.addQuickFolder("/storage/emulated/0/MixxxDB");
                             }
                         }
 
@@ -402,6 +402,13 @@ Category {
                                 }
                             }
                         }
+                    }
+
+                    Skin.Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 38
+                        text: qsTr("Hidden tracks")
+                        onClicked: hiddenPopup.open()
                     }
 
                     // --- PANEL EXPANDIBLE DE EXPLORADOR DE CARPETAS ---
@@ -936,7 +943,7 @@ Category {
                     }
 
                     Text {
-                        text: qsTr("Copies the Rekordbox export of a USB stick (playlists, analysis and tracks) to %1/<name>. The copy appears under Rekordbox in the library like the stick itself, also when the stick is not plugged in. Backing up the stick again only copies what changed, and deletes what was removed from the stick.").arg("/storage/emulated/0/Music/Mixxx/Rekordbox")
+                        text: qsTr("Copies the Rekordbox export of a USB stick (playlists, analysis and tracks) to %1/<name>. The copy appears under Rekordbox in the library like the stick itself, also when the stick is not plugged in. Backing up the stick again only copies what changed, and deletes what was removed from the stick.").arg("/storage/emulated/0/Music/MixxxDB/Rekordbox")
                         font.pixelSize: 11
                         color: "#90a4ae"
                         wrapMode: Text.WordWrap
@@ -1367,6 +1374,139 @@ Category {
 
     // Re-analyzing the whole collection may replace the beatgrids corrected
     // by hand, so it asks first
+    Popup {
+        id: hiddenPopup
+
+        property var tracks: []
+        property string errorMessage: ""
+        property bool confirming: false
+
+        function refresh() {
+            const result = Mixxx.MobileLibrary.hiddenTracks();
+            tracks = result || [];
+            errorMessage = result ? "" : qsTr("Could not read the library.");
+            confirming = false;
+        }
+
+        function restore(ids) {
+            if (Mixxx.MobileLibrary.restoreHiddenTracks(ids)) {
+                refresh();
+            } else {
+                confirming = false;
+                errorMessage = qsTr("Could not restore the selected tracks.");
+            }
+        }
+
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(620, Overlay.overlay.width - 24)
+        height: Math.min(480, Overlay.overlay.height - 24)
+        modal: true
+        padding: 14
+        onAboutToShow: refresh()
+        onClosed: tracks = []
+
+        background: Rectangle {
+            radius: 10
+            color: "#181b24"
+            border.color: "#607d8b"
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Hidden tracks (%1)").arg(hiddenPopup.tracks.length)
+                color: Theme.white
+                font.bold: true
+                font.pixelSize: 16
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: hiddenPopup.errorMessage ? "#ff8a80" : "#b0bec5"
+                font.pixelSize: 13
+                text: hiddenPopup.errorMessage || (hiddenPopup.tracks.length === 0
+                        ? qsTr("No hidden tracks.")
+                        : qsTr("Restored tracks return to the library. You can add them to playlists again manually."))
+            }
+            ListView {
+                id: hiddenList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: hiddenPopup.tracks
+                enabled: !hiddenPopup.confirming
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    required property var modelData
+                    id: hiddenRow
+                    width: hiddenList.width - 10
+                    height: 56
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: hiddenRow.modelData.name
+                            textFormat: Text.PlainText
+                            color: Theme.white
+                            elide: Text.ElideRight
+                            font.pixelSize: 13
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: hiddenRow.modelData.path
+                            textFormat: Text.PlainText
+                            color: "#90a4ae"
+                            elide: Text.ElideMiddle
+                            font.pixelSize: 11
+                        }
+                    }
+                    Skin.Button {
+                        Layout.preferredHeight: 40
+                        Layout.preferredWidth: 100
+                        text: qsTr("Restore")
+                        onClicked: hiddenPopup.restore([hiddenRow.modelData.trackId])
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: hiddenPopup.confirming
+                color: "#ffcc80"
+                wrapMode: Text.WordWrap
+                text: qsTr("Restore all %1 hidden tracks?").arg(hiddenPopup.tracks.length)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Skin.Button {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    text: hiddenPopup.confirming ? qsTr("Cancel") : qsTr("Close")
+                    onClicked: {
+                        if (hiddenPopup.confirming)
+                            hiddenPopup.confirming = false;
+                        else
+                            hiddenPopup.close();
+                    }
+                }
+                Skin.Button {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    visible: hiddenPopup.tracks.length > 0
+                    text: hiddenPopup.confirming ? qsTr("Confirm") : qsTr("Restore all")
+                    backgroundColor: "#1565c0"
+                    onClicked: {
+                        if (hiddenPopup.confirming)
+                            hiddenPopup.restore(hiddenPopup.tracks.map(track => track.trackId));
+                        else
+                            hiddenPopup.confirming = true;
+                    }
+                }
+            }
+        }
+    }
+
     Popup {
         id: reanalyzePopup
 

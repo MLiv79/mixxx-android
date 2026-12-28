@@ -113,7 +113,7 @@ public final class ExitReport {
 
     /// Mixxx/ of the storage when Mixxx may write there, else its own folder
     private static File directory(Context context) {
-        File shared = new File("/storage/emulated/0/Mixxx");
+        File shared = new File("/storage/emulated/0/MixxxDB");
         if ((shared.isDirectory() || shared.mkdirs()) && shared.canWrite()) {
             return shared;
         }

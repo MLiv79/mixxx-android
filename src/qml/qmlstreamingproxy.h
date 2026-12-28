@@ -208,6 +208,8 @@ class QmlStreamingProxy : public QObject {
     void downloadFailed(const QString& trackId, const QString& errorMessage);
 
   private:
+    QString downloadDirectory(const QString& service) const;
+    QString findCachedTrack(const QDir& dir, const QString& service, const QString& trackId) const;
     QString buildSubsonicUrl(const QString& endpoint, const QString& extraParams = QString()) const;
     QString sanitizeFileName(const QString& input) const;
     QString buildTrackFileName(

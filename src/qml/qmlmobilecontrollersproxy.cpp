@@ -30,7 +30,7 @@ QmlMobileControllersProxy* QmlMobileControllersProxy::create(QQmlEngine* pQmlEng
 
 QString QmlMobileControllersProxy::mappingsDirectory() const {
 #if defined(Q_OS_ANDROID)
-    return QStringLiteral("/storage/emulated/0/Mixxx/controllers/");
+    return QStringLiteral("/storage/emulated/0/MixxxDB/controllers/");
 #else
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
             QStringLiteral("/controllers/");

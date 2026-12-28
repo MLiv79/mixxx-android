@@ -48,14 +48,14 @@ public class PlaybackService extends Service {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "Mixxx", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, "Mixxx DB", NotificationManager.IMPORTANCE_LOW);
             channel.setShowBadge(false);
             manager.createNotificationChannel(channel);
         }
         String title = intent != null ? intent.getStringExtra(Intent.EXTRA_TITLE) : null;
         String text = intent != null ? intent.getStringExtra(Intent.EXTRA_TEXT) : null;
         Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle(title != null ? title : "Mixxx")
+                .setContentTitle(title != null ? title : "Mixxx DB")
                 .setContentText(text != null ? text : "")
                 .setSmallIcon(getApplicationInfo().icon)
                 .setOngoing(true)

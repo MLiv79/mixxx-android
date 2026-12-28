@@ -8,6 +8,7 @@
 #include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QSet>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTimer>
@@ -420,6 +421,53 @@ void QmlMobileLibraryProxy::analyzeTracksMatching(
     }
 }
 
+QVariant QmlMobileLibraryProxy::hiddenTracks() const {
+    auto* manager = trackCollectionManager();
+    if (!manager || !manager->internalCollection()) {
+        return {};
+    }
+    QSqlQuery query(manager->internalCollection()->database());
+    if (!query.exec(QStringLiteral(
+                "SELECT library.id, library.artist, library.title, track_locations.location "
+                "FROM library JOIN track_locations ON library.location = track_locations.id "
+                "WHERE library.mixxx_deleted = 1 "
+                "ORDER BY library.artist COLLATE NOCASE, library.title COLLATE NOCASE, library.id"))) {
+        return {};
+    }
+    QVariantList tracks;
+    while (query.next()) {
+        const QString path = query.value(3).toString();
+        const QString artist = query.value(1).toString().trimmed();
+        const QString title = query.value(2).toString().trimmed();
+        const QString name = title.isEmpty() ? QFileInfo(path).fileName() : title;
+        tracks.append(QVariantMap{
+                {QStringLiteral("trackId"), query.value(0)},
+                {QStringLiteral("name"), artist.isEmpty() ? name : artist + QStringLiteral(" - ") + name},
+                {QStringLiteral("path"), path}});
+    }
+    if (query.lastError().isValid()) {
+        return {};
+    }
+    return tracks;
+}
+
+bool QmlMobileLibraryProxy::restoreHiddenTracks(const QVariantList& ids) const {
+    auto* manager = trackCollectionManager();
+    if (!manager || ids.isEmpty()) {
+        return false;
+    }
+    QList<TrackId> trackIds;
+    trackIds.reserve(ids.size());
+    for (const auto& value : ids) {
+        const TrackId id(value);
+        if (!id.isValid()) {
+            return false;
+        }
+        trackIds.append(id);
+    }
+    return manager->unhideTracks(trackIds);
+}
+
 void QmlMobileLibraryProxy::analyzeAllTracks(bool redoBeats) const {
     AnalyzerTrack::Options options;
     options.redoBeats = redoBeats;
@@ -537,7 +585,7 @@ QString QmlMobileLibraryProxy::rekordboxXmlExportPath(const QString& name) const
     cleanName.replace(
             QRegularExpression(QStringLiteral("[^A-Za-z0-9 _.-]")), QStringLiteral("_"));
 #if defined(Q_OS_ANDROID)
-    const QString directory = QStringLiteral("/storage/emulated/0/Music/Mixxx");
+    const QString directory = QStringLiteral("/storage/emulated/0/Music/MixxxDB");
 #else
     const QString directory =
             QStandardPaths::writableLocation(QStandardPaths::MusicLocation) +

@@ -34,7 +34,11 @@ DlgPrefRecord::DlgPrefRecord(QWidget* parent, UserSettingsPointer pConfig)
         // Initialize recordings path in config to old default path.
         // Do it here so we show current value in UI correctly.
         QString musicDir = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+#if defined(Q_OS_ANDROID)
+        QDir recordDir(musicDir + "/MixxxDB/Recordings");
+#else
         QDir recordDir(musicDir + "/Mixxx/Recordings");
+#endif
         recordingsPath = recordDir.absolutePath();
         m_pConfig->setValue(ConfigKey(RECORDING_PREF_KEY, "Directory"), recordingsPath);
     }

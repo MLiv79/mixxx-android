@@ -334,7 +334,7 @@ bool QmlControllerMappingProxy::isUserMapping(const QmlConfigProxy* pConfig) con
     const QString path = m_mappingDefinition.getPath();
     return path.startsWith(userMappingsPath(pConfig->get()))
 #if defined(Q_OS_ANDROID)
-            || path.startsWith(QStringLiteral("/storage/emulated/0/Mixxx/controllers/"))
+            || path.startsWith(QStringLiteral("/storage/emulated/0/MixxxDB/controllers/"))
 #endif
             ;
 }

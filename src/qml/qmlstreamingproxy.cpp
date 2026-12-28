@@ -11,8 +11,15 @@
 #include <QNetworkCookieJar>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QUrlQuery>
+
+#if defined(Q_OS_ANDROID)
+#include <QFutureWatcher>
+#include <QTemporaryDir>
+#include <QtConcurrentRun>
+#endif
 
 #include "control/controlobject.h"
 #include "preferences/interface.h"
@@ -28,6 +35,43 @@ namespace mixxx {
 namespace qml {
 
 namespace {
+#if defined(Q_OS_ANDROID)
+const QString kDeezerDirectory = QStringLiteral("/storage/emulated/0/Music/Mixxx/Deezer");
+
+bool copyPrivateDeezerTracks(const QString& cacheDir) {
+    const QRegularExpression deezerName(QStringLiteral(
+            R"((?:\[deezer_-?\d+(?:_(?:mp3_128|mp3_320|flac))?\]|^deezer_-?\d+)\.(?:mp3|flac|m4a|ogg|wav)$)"),
+            QRegularExpression::CaseInsensitiveOption);
+    const QDir destination(kDeezerDirectory);
+    const auto files = QDir(cacheDir).entryInfoList(QDir::Files | QDir::NoSymLinks);
+    for (const auto& file : files) {
+        if (file.size() <= 1024 || !deezerName.match(file.fileName()).hasMatch()) {
+            continue;
+        }
+        const QString path = destination.filePath(file.fileName());
+        if (QFileInfo::exists(path)) {
+            continue;
+        }
+        if (!destination.mkpath(QStringLiteral("."))) {
+            qWarning() << "Cannot create Deezer directory" << destination.path();
+            return false;
+        }
+        QTemporaryDir staging(destination.filePath(QStringLiteral(".import-XXXXXX")));
+        if (!staging.isValid()) {
+            qWarning() << "Cannot stage Deezer track in" << destination.path();
+            return false;
+        }
+        const QString tempPath = staging.filePath(QStringLiteral("track.part"));
+        if (!QFile::copy(file.absoluteFilePath(), tempPath) ||
+                QFileInfo(tempPath).size() != file.size() || !QFile::rename(tempPath, path)) {
+            qWarning() << "Cannot copy cached Deezer track to" << path;
+            return false;
+        }
+    }
+    return true;
+}
+#endif
+
 const QString kStreamingGroup = QStringLiteral("[Streaming]");
 const QString kSubsonicUrlKey = QStringLiteral("SubsonicUrl");
 const QString kSubsonicUserKey = QStringLiteral("SubsonicUsername");
@@ -53,6 +97,17 @@ QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
     }
     m_cacheDir = baseDir + QStringLiteral("/streaming_cache");
     QDir(m_cacheDir).mkpath(QStringLiteral("."));
+    const ConfigKey copiedKey(kStreamingGroup, QStringLiteral("DeezerCopiedToSharedMusic"));
+    if (s_pConfig && !s_pConfig->getValue(copiedKey, 0)) {
+        auto* watcher = new QFutureWatcher<bool>(this);
+        connect(watcher, &QFutureWatcher<bool>::finished, this, [watcher, copiedKey]() {
+            if (watcher->result() && s_pConfig) {
+                s_pConfig->setValue(copiedKey, 1);
+            }
+            watcher->deleteLater();
+        });
+        watcher->setFuture(QtConcurrent::run(copyPrivateDeezerTracks, m_cacheDir));
+    }
 #else
     m_cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/streaming");
     QDir(m_cacheDir).mkpath(QStringLiteral("."));
@@ -76,9 +131,9 @@ QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
             m_deezerAudioQuality = QStringLiteral("MP3_320");
         }
         if (m_deezerArl.isEmpty()) {
-            QFile arlFile(QStringLiteral("/sdcard/Mixxx/deezer_arl.txt"));
+            QFile arlFile(QStringLiteral("/sdcard/MixxxDB/deezer_arl.txt"));
             if (!arlFile.exists()) {
-                arlFile.setFileName(QStringLiteral("/storage/emulated/0/Mixxx/deezer_arl.txt"));
+                arlFile.setFileName(QStringLiteral("/storage/emulated/0/MixxxDB/deezer_arl.txt"));
             }
             if (arlFile.exists() && arlFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
                 QString fileArl = QString::fromUtf8(arlFile.readAll()).trimmed();
@@ -1211,9 +1266,29 @@ bool QmlStreamingProxy::isTrackCached(const QString& service, const QString& tra
     return !getCachedTrackPath(service, trackId).isEmpty();
 }
 
+QString QmlStreamingProxy::downloadDirectory(const QString& service) const {
+#if defined(Q_OS_ANDROID)
+    if (service == QStringLiteral("deezer")) {
+        return kDeezerDirectory;
+    }
+#else
+    Q_UNUSED(service);
+#endif
+    return m_cacheDir;
+}
+
 QString QmlStreamingProxy::getCachedTrackPath(const QString& service, const QString& trackId) const {
+    const QString directory = downloadDirectory(service);
+    const QString path = findCachedTrack(QDir(directory), service, trackId);
+    if (path.isEmpty() && directory != m_cacheDir) {
+        return findCachedTrack(QDir(m_cacheDir), service, trackId);
+    }
+    return path;
+}
+
+QString QmlStreamingProxy::findCachedTrack(
+        const QDir& dir, const QString& service, const QString& trackId) const {
     const QString safeId = sanitizeFileName(trackId);
-    QDir dir(m_cacheDir);
     const QStringList files = dir.entryList(QDir::Files);
     if (service == QStringLiteral("deezer")) {
         const QString formatPrefix = QStringLiteral("[deezer_%1_").arg(safeId);
@@ -1238,7 +1313,8 @@ QString QmlStreamingProxy::getCachedTrackPath(const QString& service, const QStr
         // Fall through to legacy/Deemix [deezer_<trackId>] cache filenames
     }
     const QString marker = QStringLiteral("[%1_%2]").arg(service, safeId);
-    const QString legacyPrefix = service + QLatin1Char('_') + safeId;
+    const QString legacyPrefix = service + QLatin1Char('_') + safeId +
+            (service == QStringLiteral("deezer") ? QStringLiteral(".") : QString());
     for (const QString& file : files) {
         if (!file.endsWith(QStringLiteral(".part")) && (file.contains(marker) || file.startsWith(legacyPrefix))) {
             const QString fullPath = dir.absoluteFilePath(file);
@@ -1524,12 +1600,15 @@ void QmlStreamingProxy::downloadDeezerWithArl(
                 // via QSaveFile so large FLAC files never allocate a full copy in RAM.
                 const bool isFlac = formatName.compare(QStringLiteral("FLAC"), Qt::CaseInsensitive) == 0;
                 const QString ext = isFlac ? QStringLiteral(".flac") : QStringLiteral(".mp3");
-                const QString formatTag = formatName.isEmpty() ? QStringLiteral("mp3_128") : formatName.toLower();
+                const QString formatTag = formatName.isEmpty()
+                        ? QStringLiteral("mp3_128")
+                        : sanitizeFileName(formatName.toLower());
                 const QString cleanArtist = sanitizeFileName(artist.isEmpty() ? QStringLiteral("Unknown") : artist);
                 const QString cleanTitle = sanitizeFileName(title.isEmpty() ? QStringLiteral("Unknown") : title);
-                const QString targetFilePath = m_cacheDir + QLatin1Char('/') + cleanArtist +
+                const QDir directory(downloadDirectory(QStringLiteral("deezer")));
+                const QString targetFilePath = directory.filePath(cleanArtist +
                         QStringLiteral(" - ") + cleanTitle + QStringLiteral(" [deezer_") +
-                        trackId + QLatin1Char('_') + formatTag + QLatin1Char(']') + ext;
+                        sanitizeFileName(trackId) + QLatin1Char('_') + formatTag + QLatin1Char(']') + ext);
 
                 struct DeezerStreamState {
                     QSaveFile outFile;
@@ -1541,10 +1620,12 @@ void QmlStreamingProxy::downloadDeezerWithArl(
                             : outFile(path), decoder(id) {}
                 };
                 auto state = std::make_shared<DeezerStreamState>(targetFilePath, trackId);
-                if (!state->outFile.open(QIODevice::WriteOnly)) {
+                if (!directory.mkpath(QStringLiteral(".")) || !state->outFile.open(QIODevice::WriteOnly)) {
                     qWarning() << "QmlStreamingProxy: Could not open cache file for writing:"
                                << targetFilePath << state->outFile.errorString();
-                    emit downloadFailed(trackId, tr("Could not write audio to cache file"));
+                    emit downloadFailed(trackId,
+                            tr("Cannot write to %1. Check storage permissions and free space.")
+                                    .arg(directory.path()));
                     return;
                 }
 
@@ -1812,12 +1893,15 @@ void QmlStreamingProxy::downloadAndLoadDirect(
     }
 
     const QString finalFileName = buildTrackFileName(service, trackId, title, artist, ext);
-    const QString finalPath = m_cacheDir + QLatin1Char('/') + finalFileName;
+    const QDir directory(downloadDirectory(service));
+    const QString finalPath = directory.filePath(finalFileName);
     const QString partPath = finalPath + QStringLiteral(".part");
 
     auto pFile = std::make_shared<QFile>(partPath);
-    if (!pFile->open(QIODevice::WriteOnly)) {
-        emit downloadFailed(trackId, tr("Cannot create the temporary cache file"));
+    if (!directory.mkpath(QStringLiteral(".")) || !pFile->open(QIODevice::WriteOnly)) {
+        emit downloadFailed(trackId,
+                tr("Cannot write to %1. Check storage permissions and free space.")
+                        .arg(directory.path()));
         return;
     }
 

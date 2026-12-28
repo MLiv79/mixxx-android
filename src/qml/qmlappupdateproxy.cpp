@@ -23,7 +23,7 @@
 namespace {
 
 const QString kReleasesUrl = QStringLiteral(
-        "https://api.github.com/repos/JaviLabarumDJ/mixxx-android/releases?per_page=20");
+        "https://api.github.com/repos/MLiv79/mixxx-android/releases?per_page=20");
 // Releases of the app are tagged e.g. "v1.5.3-android"; others (e.g. the
 // models of the stems) have no APK or another tag
 const QRegularExpression kReleaseTag(QStringLiteral("^v(\\d+\\.\\d+\\.\\d+)-android$"));
@@ -255,7 +255,7 @@ void QmlAppUpdateProxy::download() {
             context().object(),
             QJniObject::fromString(m_apkUrl).object<jstring>(),
             QJniObject::fromString(m_apkName).object<jstring>(),
-            QJniObject::fromString(QStringLiteral("Mixxx ") + m_latestVersion).object<jstring>());
+            QJniObject::fromString(QStringLiteral("Mixxx DB ") + m_latestVersion).object<jstring>());
     if (m_downloadId < 0) {
         setState(State::Failed, Error::Download);
         return;

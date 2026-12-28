@@ -218,6 +218,18 @@ QUrl QmlLibraryTrackListModel::getUrl(int row) const {
     return pTrackModel->getTrackUrl(sourceModel()->index(row, 0));
 }
 
+void QmlLibraryTrackListModel::hideTrack(int row, const QUrl& expectedUrl) {
+    auto* const pTrackModel = dynamic_cast<TrackModel*>(sourceModel());
+    if (!pTrackModel || !hasCapabilities(TrackModel::Capability::Hide) ||
+            row < 0 || row >= rowCount() || expectedUrl.isEmpty() || getUrl(row) != expectedUrl) {
+        return;
+    }
+    const QModelIndex index = sourceModel()->index(row, 0);
+    if (pTrackModel->getTrackId(index).isValid()) {
+        pTrackModel->hideTracks({index});
+    }
+}
+
 QmlTrackProxy* QmlLibraryTrackListModel::getTrack(int row) const {
     auto* const pTrackModel = dynamic_cast<TrackModel*>(sourceModel());
 

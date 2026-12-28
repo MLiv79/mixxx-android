@@ -141,7 +141,7 @@ bool removePath(const QString& path) {
 } // namespace
 
 QString backupRootDirectory() {
-    return QStringLiteral("/storage/emulated/0/Mixxx/backup");
+    return QStringLiteral("/storage/emulated/0/MixxxDB/backup");
 }
 
 QString createBackup(const QString& settingsPath, QSqlDatabase database, QString* pError) {

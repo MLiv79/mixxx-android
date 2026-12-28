@@ -159,7 +159,7 @@ namespace mixxx {
 namespace android {
 
 QString crashReportDirectory() {
-    return QStringLiteral("/storage/emulated/0/Mixxx/logs");
+    return QStringLiteral("/storage/emulated/0/MixxxDB/logs");
 }
 
 void installCrashReporter() {

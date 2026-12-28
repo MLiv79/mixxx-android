@@ -23,7 +23,7 @@
 
 namespace {
 
-const QString kTargetRoot = QStringLiteral("/storage/emulated/0/Music/Mixxx/Rekordbox");
+const QString kTargetRoot = QStringLiteral("/storage/emulated/0/Music/MixxxDB/Rekordbox");
 const QString kInternalStorage = QStringLiteral("/storage/emulated/0");
 const QStringList kPdbPaths = {
         QStringLiteral("PIONEER/rekordbox/export.pdb"),

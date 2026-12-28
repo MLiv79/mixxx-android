@@ -2438,9 +2438,10 @@ if(QT6)
       PUBLIC __STDC_CONSTANT_MACROS __STDC_LIMIT_MACROS __STDC_FORMAT_MACROS
     )
     set_property(TARGET mixxx-lib PROPERTY ANDROID_ABIS "${ANDROID_ABI}")
+    set(MIXXX_ANDROID_APPLICATION_ID "org.mixxx.db")
     target_compile_definitions(
       mixxx-lib
-      PUBLIC ANDROID_PACKAGE_NAME="org.mixxx"
+      PUBLIC ANDROID_PACKAGE_NAME="${MIXXX_ANDROID_APPLICATION_ID}"
     )
     qt_add_executable(mixxx src/main.cpp MANUAL_FINALIZATION)
     set_property(
@@ -2449,7 +2450,7 @@ if(QT6)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/android"
     )
     set_target_properties(mixxx PROPERTIES QT_ANDROID_ABIS "${ANDROID_ABI}")
-    set_target_properties(mixxx PROPERTIES QT_ANDROID_PACKAGE_NAME "org.mixxx")
+    set_target_properties(mixxx PROPERTIES QT_ANDROID_PACKAGE_NAME "${MIXXX_ANDROID_APPLICATION_ID}")
     # No QT_ANDROID_VERSION_NAME here: MIXXX_VERSION is only set further
     # below, so this used to expand to an empty string. The Android
     # versionName/versionCode are the ones in

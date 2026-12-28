@@ -8,6 +8,7 @@ import "Theme"
 
 ApplicationWindow {
     id: root
+    title: "Mixxx DB"
 
     readonly property bool isMobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     // The main window of the skin, for the settings that depend on it

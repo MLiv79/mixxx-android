@@ -188,9 +188,9 @@ void ControllerManager::slotInitialize() {
     QStringList userPaths;
     userPaths.append(userMappingsPath(m_pConfig));
 #if defined(Q_OS_ANDROID)
-    userPaths.append(QStringLiteral("/storage/emulated/0/Mixxx/controllers/"));
-    userPaths.append(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/Mixxx/controllers/"));
-    QDir().mkpath(QStringLiteral("/storage/emulated/0/Mixxx/controllers/"));
+    userPaths.append(QStringLiteral("/storage/emulated/0/MixxxDB/controllers/"));
+    userPaths.append(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/MixxxDB/controllers/"));
+    QDir().mkpath(QStringLiteral("/storage/emulated/0/MixxxDB/controllers/"));
 #endif
     m_pMainThreadUserMappingEnumerator =
             QSharedPointer<MappingInfoEnumerator>::create(userPaths);
@@ -667,8 +667,8 @@ QList<QString> ControllerManager::getMappingPaths(UserSettingsPointer pConfig) {
     QList<QString> scriptPaths;
     scriptPaths.append(userMappingsPath(pConfig));
 #if defined(Q_OS_ANDROID)
-    scriptPaths.append(QStringLiteral("/storage/emulated/0/Mixxx/controllers/"));
-    scriptPaths.append(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/Mixxx/controllers/"));
+    scriptPaths.append(QStringLiteral("/storage/emulated/0/MixxxDB/controllers/"));
+    scriptPaths.append(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/MixxxDB/controllers/"));
 #endif
     scriptPaths.append(resourceMappingsPath(pConfig));
     return scriptPaths;

@@ -115,7 +115,7 @@ public class StemsService extends Service {
         Intent openApp = getPackageManager().getLaunchIntentForPackage(getPackageName());
         final int icon = getApplicationInfo().icon;
         Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle(title != null ? title : "Mixxx")
+                .setContentTitle(title != null ? title : "Mixxx DB")
                 .setContentText(text != null ? text : "")
                 // A small icon of 0 makes startForeground() throw
                 .setSmallIcon(icon != 0 ? icon : android.R.drawable.stat_sys_download)

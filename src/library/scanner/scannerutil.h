@@ -28,7 +28,9 @@ class ScannerUtil {
         // Copies of USB sticks, read like the sticks themselves, see
         // util/removablestorage.cpp
         blacklist << QStringLiteral("/storage/emulated/0/Music/Mixxx/Rekordbox")
-                  << QStringLiteral("/sdcard/Music/Mixxx/Rekordbox");
+                  << QStringLiteral("/sdcard/Music/Mixxx/Rekordbox")
+                  << QStringLiteral("/storage/emulated/0/Music/MixxxDB/Rekordbox")
+                  << QStringLiteral("/sdcard/Music/MixxxDB/Rekordbox");
 #endif
         return blacklist;
     }

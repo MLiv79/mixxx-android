@@ -717,7 +717,7 @@ QString QmlControllerLearningProxy::save(const QString& name) {
     }
     // (The script, below, takes over the controls it plays)
     const QString cleanName = name.trimmed().isEmpty() ? m_pController->getName() : name.trimmed();
-    const QString directory = QStringLiteral("/storage/emulated/0/Mixxx/controllers/");
+    const QString directory = QStringLiteral("/storage/emulated/0/MixxxDB/controllers/");
     QDir().mkpath(directory);
     QString fileName = cleanName;
     fileName.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9 _.-]")), QStringLiteral("_"));

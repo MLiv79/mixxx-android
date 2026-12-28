@@ -117,6 +117,8 @@ class QmlMobileLibraryProxy : public QObject {
     /// except locked ones and those imported from Rekordbox: that replaces
     /// the beatgrids corrected by hand, so the UI asks first.
     Q_INVOKABLE void analyzeAllTracks(bool redoBeats) const;
+    Q_INVOKABLE QVariant hiddenTracks() const;
+    Q_INVOKABLE bool restoreHiddenTracks(const QVariantList& ids) const;
     Q_INVOKABLE void analyzeUnanalyzedTracks() const;
     /// Throws the beatgrid of the track away and analyzes it again. Returns
     /// false for a locked grid.
