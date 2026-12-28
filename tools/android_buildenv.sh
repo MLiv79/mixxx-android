@@ -107,13 +107,34 @@ case "$1" in
                 pkg-config \
                 python3-jinja2 \
                 unzip
-            # Not fatal: a machine with the SDK/NDK already installed may
-            # not have sdkmanager on PATH. But say so instead of failing
-            # obscurely at CMake/Gradle time with a missing or wrong NDK.
-            (yes | sudo sdkmanager --licenses) || \
-                echo "WARNING: sdkmanager --licenses failed; continuing with the existing Android SDK, if any."
-            sudo sdkmanager "platforms;android-${ANDROID_API}" "platform-tools" "build-tools;${ANDROID_VERSION}" "ndk;${ANDROID_NDK}" || \
-                echo "WARNING: sdkmanager could not install platform ${ANDROID_API}/NDK ${ANDROID_NDK}; continuing with the existing Android SDK, if any."
+            if [ "${GITHUB_ACTIONS:-}" = true ]; then
+                ANDROID_SDK="${ANDROID_HOME:?}"
+                if [ -x "$ANDROID_SDK/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] &&
+                        [ ! -d "$ANDROID_SDK/ndk/$ANDROID_NDK" ]; then
+                    ANDROID_NDK=27.3.13750724
+                fi
+                ANDROID_NDK_HOME="$ANDROID_SDK/ndk/$ANDROID_NDK"
+                packages=()
+                [ -s "$ANDROID_SDK/platforms/android-$ANDROID_API/android.jar" ] || packages+=("platforms;android-$ANDROID_API")
+                [ -x "$ANDROID_SDK/platform-tools/adb" ] || packages+=("platform-tools")
+                [ -x "$ANDROID_SDK/build-tools/$ANDROID_VERSION/apksigner" ] || packages+=("build-tools;$ANDROID_VERSION")
+                [ -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || packages+=("ndk;$ANDROID_NDK")
+                if [ "${#packages[@]}" -gt 0 ]; then
+                    manager="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
+                    [ -x "$manager" ] || manager=$(command -v sdkmanager) || exit 1
+                    "$manager" --sdk_root="$ANDROID_SDK" "${packages[@]}" || exit 1
+                fi
+                echo "ANDROID_NDK_ROOT=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+                echo "ANDROID_NDK=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+            else
+                # Not fatal: a machine with the SDK/NDK already installed may
+                # not have sdkmanager on PATH. But say so instead of failing
+                # obscurely at CMake/Gradle time with a missing or wrong NDK.
+                (yes | sudo sdkmanager --licenses) || \
+                    echo "WARNING: sdkmanager --licenses failed; continuing with the existing Android SDK, if any."
+                sudo sdkmanager "platforms;android-${ANDROID_API}" "platform-tools" "build-tools;${ANDROID_VERSION}" "ndk;${ANDROID_NDK}" || \
+                    echo "WARNING: sdkmanager could not install platform ${ANDROID_API}/NDK ${ANDROID_NDK}; continuing with the existing Android SDK, if any."
+            fi
         fi
         if [ -z "$ANDROID_SDK" ]; then
             if [ -d "$HOME/Android/Sdk" ]; then
