@@ -1,7 +1,5 @@
 #include "qml/qmlconfigproxy.h"
 
-#include <QGuiApplication>
-#include <QScreen>
 #include <Qt>
 #include <algorithm>
 #include <cmath>
@@ -452,15 +450,6 @@ void QmlConfigProxy::set_waveformDefaultZoom(double value) {
             3,
             &QmlConfigProxy::waveformDefaultZoomChanged);
 }
-bool QmlConfigProxy::use60HzWaveformOptions() const {
-    const auto* pScreen = QGuiApplication::primaryScreen();
-    return !pScreen || pScreen->refreshRate() <= 60.5;
-}
-PROPERTY_IMPL(kWaveformGroup,
-        QStringLiteral("AndroidWaveform60Fps"),
-        bool,
-        androidWaveform60Fps,
-        false);
 PROPERTY_IMPL(kWaveformGroup, QStringLiteral("WaveformDetail"), int, waveformDetail, 100);
 PROPERTY_IMPL_GETTER(kWaveformGroup, kFrameRateKey, int, waveformFrameRate, 120);
 void QmlConfigProxy::set_waveformFrameRate(int frameRate) {
@@ -473,7 +462,7 @@ void QmlConfigProxy::set_waveformFrameRate(int frameRate) {
     setConfigValueAndNotify<int>(kWaveformGroup,
             kFrameRateKey,
             sanitizedFrameRate,
-            60,
+            120,
             &QmlConfigProxy::waveformFrameRateChanged);
 }
 PROPERTY_IMPL_GETTER(kWaveformGroup,
