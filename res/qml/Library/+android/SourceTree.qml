@@ -190,6 +190,14 @@ Mixxx.LibrarySourceTree {
             }
         },
         Mixxx.TrackListColumn {
+            columnIdx: Mixxx.TrackListColumn.SQLColumns.Duration
+            label: qsTr("Duration")
+            preferredWidth: 80
+
+            delegate: DefaultDelegate {
+            }
+        },
+        Mixxx.TrackListColumn {
             columnIdx: Mixxx.TrackListColumn.SQLColumns.Bpm
             label: qsTr("Bpm")
             preferredWidth: 60
@@ -198,6 +206,7 @@ Mixxx.LibrarySourceTree {
             }
         },
         Mixxx.TrackListColumn {
+            autoHideWidth: 440
             columnIdx: Mixxx.TrackListColumn.SQLColumns.Key
             label: qsTr("Key")
             preferredWidth: 70
@@ -208,6 +217,7 @@ Mixxx.LibrarySourceTree {
         // Sortable, e.g. to build a playlist from the newest tracks of a
         // folder (where it is the time the file was last modified)
         Mixxx.TrackListColumn {
+            autoHideWidth: 600
             columnIdx: Mixxx.TrackListColumn.SQLColumns.DateAdded
             label: qsTr("Added")
             preferredWidth: 150

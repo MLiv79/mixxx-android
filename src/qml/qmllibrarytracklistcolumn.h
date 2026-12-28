@@ -30,6 +30,7 @@ class QmlLibraryTrackListColumn : public QObject {
         Artist = ColumnCache::COLUMN_LIBRARYTABLE_ARTIST,
         Title = ColumnCache::COLUMN_LIBRARYTABLE_TITLE,
         Year = ColumnCache::COLUMN_LIBRARYTABLE_YEAR,
+        Duration = ColumnCache::COLUMN_LIBRARYTABLE_DURATION,
         Bpm = ColumnCache::COLUMN_LIBRARYTABLE_BPM,
         Key = ColumnCache::COLUMN_LIBRARYTABLE_KEY,
         FileType = ColumnCache::COLUMN_LIBRARYTABLE_FILETYPE,

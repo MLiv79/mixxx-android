@@ -83,6 +83,15 @@ Mixxx.LibrarySourceTree {
             }
         },
         Mixxx.TrackListColumn {
+            columnIdx: Mixxx.TrackListColumn.SQLColumns.Duration
+            label: qsTr("DURATION")
+            preferredWidth: 88
+
+            delegate: TextCell {
+                alignRight: true
+            }
+        },
+        Mixxx.TrackListColumn {
             columnIdx: Mixxx.TrackListColumn.SQLColumns.Bpm
             label: "BPM"
             preferredWidth: 66
