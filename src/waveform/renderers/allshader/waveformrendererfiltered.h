@@ -22,7 +22,12 @@ class allshader::WaveformRendererFiltered final
     // Virtuals for rendergraph::Node
     void preprocess() override;
 
+    void setDetailPercent(int percent) {
+        m_detailPercent = percent == 25 || percent == 50 || percent == 75 ? percent : 100;
+    }
+
   private:
+    int m_detailPercent{100};
     const bool m_bRgbStacked;
     bool preprocessInner();
 

@@ -45,6 +45,8 @@ Category {
         else if (frameRateInput.value <= 60) frameRateRatio.selected = "60 fps";
         else if (frameRateInput.value <= 90) frameRateRatio.selected = "90 fps";
         else frameRateRatio.selected = "120 fps ★";
+        pacingInput.selected = pacingInput.options[Mixxx.Config.waveformPacing] ?? pacingInput.options[0];
+        fpsOverlayInput.selected = fpsOverlayInput.options[Mixxx.Config.waveformFpsOverlay] ?? fpsOverlayInput.options[0];
         const detail = Mixxx.Config.waveformDetail;
         detailRatio.selected = [25, 50, 75, 100].includes(detail) ? detail + "%" : "100%";
         waveformTypeInput.currentIndex = root.waveformTypes.indexOf(Mixxx.Config.waveformType);
@@ -57,7 +59,7 @@ Category {
         var options = Mixxx.Config.waveformOptions;
         splitStereoSignalInput.selected = (options & Mixxx.WaveformDisplay.Option.SplitStereoSignal) ? "on" : "off";
         highDetailInput.selected = (options & Mixxx.WaveformDisplay.Option.HighDetail) ? "on" : "off";
-        defaultZoomInput.value = Mixxx.Config.waveformDefaultZoom;
+        defaultZoomInput.value = Math.max(1, Math.min(10, Math.round(Mixxx.Config.waveformDefaultZoom)));
         endOfTrackWarningInput.value = Mixxx.Config.waveformEndOfTrackWarningTime;
         beatGridAlphaInput.value = Mixxx.Config.waveformBeatGridAlpha;
         playMarkerPositionInput.value = Mixxx.Config.waveformPlayMarkerPosition * 100;
@@ -93,6 +95,9 @@ Category {
         zoomSynchronizationInput.selected = "on";
         waveformEnabledInput.selected = "on";
         frameRateInput.value = 120;
+        frameRateRatio.selected = frameRateRatio.options[3];
+        pacingInput.selected = pacingInput.options[0];
+        fpsOverlayInput.selected = fpsOverlayInput.options[0];
         detailRatio.selected = "100%";
         splitStereoSignalInput.selected = "off";
         highDetailInput.selected = "off";
@@ -128,6 +133,8 @@ Category {
         Mixxx.Config.waveformEnabled = waveformEnabledInput.selected === "on";
         Mixxx.Config.waveformZoomSynchronization = zoomSynchronizationInput.selected === "on";
         Mixxx.Config.waveformFrameRate = frameRateInput.value;
+        Mixxx.Config.waveformPacing = pacingInput.options.indexOf(pacingInput.selected);
+        Mixxx.Config.waveformFpsOverlay = fpsOverlayInput.options.indexOf(fpsOverlayInput.selected);
         Mixxx.Config.waveformDetail = parseInt(detailRatio.selected, 10);
         var options = 0;
         if (waveformTypeInput.currentIndex === 3 && splitStereoSignalInput.selected === "on")
@@ -135,7 +142,7 @@ Category {
         if (highDetailInput.selected === "on")
             options |= Mixxx.WaveformDisplay.Option.HighDetail;
         Mixxx.Config.waveformOptions = options;
-        Mixxx.Config.waveformDefaultZoom = defaultZoomInput.value;
+        Mixxx.Config.waveformDefaultZoom = Math.round(defaultZoomInput.value);
         Mixxx.Config.waveformEndOfTrackWarningTime = endOfTrackWarningInput.value;
         Mixxx.Config.waveformBeatGridAlpha = beatGridAlphaInput.value;
         Mixxx.Config.waveformPlayMarkerPosition = playMarkerPositionInput.value / 100;
@@ -347,7 +354,32 @@ Category {
             }
             RowLayout {
                 Layout.fillWidth: true
-                enabled: waveformTypeInput.currentIndex === 3 && splitStereoSignalInput.selected !== "on"
+                WaveformSettingParameter {
+                    label: qsTr("Gestione FPS")
+                }
+                RatioChoice {
+                    id: pacingInput
+                    options: [qsTr("Ottimizzata"), "RC2", qsTr("Fissa")]
+                    maxWidth: Math.max(1, root.width * 0.55)
+                    onSelectedChanged: root.markDirty()
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                WaveformSettingParameter {
+                    label: qsTr("Indicatore FPS")
+                }
+                RatioChoice {
+                    id: fpsOverlayInput
+                    options: ["Off", "FPS", qsTr("Esteso")]
+                    maxWidth: Math.max(1, root.width * 0.55)
+                    onSelectedChanged: root.markDirty()
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                enabled: waveformTypeInput.currentIndex === 1 ||
+                        (waveformTypeInput.currentIndex === 3 && splitStereoSignalInput.selected !== "on")
                 WaveformSettingParameter {
                     label: qsTr("Dettaglio waveform")
                 }
@@ -373,6 +405,7 @@ Category {
             }
             WaveformSliderRow {
                 id: defaultZoomInput
+                integerSteps: true
 
                 decimals: 0
                 label: qsTr("Default zoom")
@@ -876,6 +909,7 @@ Category {
     }
     component WaveformSliderRow: GridLayout {
         property alias decimals: slider.decimals
+        property alias integerSteps: slider.integerSteps
         required property string label
         property alias max: slider.max
         property alias min: slider.min

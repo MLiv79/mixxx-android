@@ -15,6 +15,12 @@ Item {
     property alias suffix: textInputSection.suffix
     property double value: 0
     property double wheelStep: 1
+    property bool integerSteps: false
+
+    onValueChanged: {
+        if (integerSteps)
+            control.value = valueToRatio(root.value);
+    }
 
     function ratioToValue(ratio) {
         if (!root.markers?.length) {
@@ -28,7 +34,7 @@ Item {
         return root.markers[lower] + (value - lower) * delta;
     }
     function setValue(value) {
-        root.value = value;
+        root.value = integerSteps ? Math.max(min, Math.min(max, Math.round(value))) : value;
         control.value = valueToRatio(root.value);
     }
     function textFromValue(value, locale) {
@@ -82,6 +88,8 @@ Item {
         anchors.right: textInputSection.left
         anchors.rightMargin: 10
         anchors.verticalCenter: root.verticalCenter
+        stepSize: root.integerSteps ? 1 / (root.max - root.min) : 0
+        snapMode: root.integerSteps ? Slider.SnapAlways : Slider.NoSnap
         from: 0
         to: 1
 
@@ -179,7 +187,12 @@ Item {
         }
 
         onValueChanged: {
-            root.setValue(ratioToValue(control.value));
+            if (!root.integerSteps)
+                root.setValue(ratioToValue(control.value));
+        }
+        onMoved: {
+            if (root.integerSteps)
+                root.setValue(ratioToValue(control.value));
         }
     }
     FocusScope {
@@ -244,6 +257,10 @@ Item {
                     top: Math.max(root.min, root.max)
                 }
 
+                onEditingFinished: {
+                    if (root.integerSteps && acceptableInput)
+                        root.setValue(valueFromText(text, control.locale));
+                }
                 onAccepted: {
                     root.setValue(valueFromText(text, control.locale));
                 }

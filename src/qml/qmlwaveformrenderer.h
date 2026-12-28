@@ -228,6 +228,7 @@ class QmlWaveformRendererRGB
 class QmlWaveformRendererFiltered
         : public QmlWaveformRendererSignal {
     Q_OBJECT
+    Q_PROPERTY(int detailPercent MEMBER m_detailPercent NOTIFY detailPercentChanged)
     Q_PROPERTY(bool stacked MEMBER m_stacked FINAL)
 
     QML_NAMED_ELEMENT(WaveformRendererFiltered)
@@ -240,7 +241,11 @@ class QmlWaveformRendererFiltered
             mixxx::qml::WaveformRendererSignalBaseOptions options)
             const override;
 
+  signals:
+    void detailPercentChanged(int percent);
+
   private:
+    int m_detailPercent{100};
     bool m_stacked{false};
 };
 

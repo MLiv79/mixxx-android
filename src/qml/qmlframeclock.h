@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QVariantList>
 #include <chrono>
 #include <functional>
 
@@ -26,7 +27,9 @@ namespace frameclock {
 /// fps on, the interval of the grid is one period, or two while the device
 /// can't draw a frame on every refresh (see frameShown()); below, the whole
 /// number of periods closest to the frame rate, not faster.
-void setDisplay(std::chrono::microseconds refreshPeriod, int frameRate);
+enum class Pacing { Optimized, Original, Fixed };
+void setDisplay(std::chrono::microseconds refreshPeriod, int frameRate, Pacing pacing);
+QVariantList frameStats();
 /// The interval of the grid
 std::chrono::microseconds frameInterval();
 /// The refresh period of the display

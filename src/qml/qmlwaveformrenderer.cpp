@@ -201,8 +201,16 @@ QmlWaveformRendererFactory::Renderer QmlWaveformRendererFiltered::create(
                       "on scene graph backend. Ignoring";
         options ^= allshader::WaveformRendererSignalBase::Option::HighDetail;
     }
-    pRenderer.reset(new allshader::WaveformRendererFiltered(
-            waveformWidget, m_stacked, options));
+    auto pFiltered = std::make_unique<allshader::WaveformRendererFiltered>(
+            waveformWidget, m_stacked, options);
+    if (!m_stacked) {
+        pFiltered->setDetailPercent(m_detailPercent);
+        connect(this,
+                &QmlWaveformRendererFiltered::detailPercentChanged,
+                pFiltered.get(),
+                &allshader::WaveformRendererFiltered::setDetailPercent);
+    }
+    pRenderer = std::move(pFiltered);
     setup(dynamic_cast<allshader::WaveformRendererSignalBase*>(pRenderer.get()));
 
     return QmlWaveformRendererFactory::Renderer{

@@ -66,7 +66,10 @@ bool WaveformRendererFiltered::preprocessInner() {
     const int length = static_cast<int>(m_waveformRenderer->getLength());
     const int pixelLength = static_cast<int>(m_waveformRenderer->getLength() * devicePixelRatio);
     const float invDevicePixelRatio = 1.f / devicePixelRatio;
-    const float halfPixelSize = 0.5f / devicePixelRatio;
+    if (pixelLength <= 0) {
+        return false;
+    }
+    const int columns = (pixelLength * m_detailPercent + 99) / 100;
 
     // See waveformrenderersimple.cpp for a detailed explanation of the frame and index calculation
     const int visualFramesSize = dataSize / 2;
@@ -93,13 +96,13 @@ bool WaveformRendererFiltered::preprocessInner() {
     const float heightFactor = allGain * halfBreadth / m_maxValue;
 
     // Effective visual frame for x
-    double xVisualFrame = qRound(firstVisualFrame / visualIncrementPerPixel) *
+    const double xVisualFrame = qRound(firstVisualFrame / visualIncrementPerPixel) *
             visualIncrementPerPixel;
 
     const int numVerticesPerLine = 6; // 2 triangles
 
     // low, mid, high + horizontal axis
-    int reserved = numVerticesPerLine * (pixelLength * 3 + 1);
+    int reserved = numVerticesPerLine * (columns * 3 + 1);
 
     geometry().setDrawingMode(Geometry::DrawingMode::Triangles);
     geometry().allocate(reserved);
@@ -141,20 +144,28 @@ bool WaveformRendererFiltered::preprocessInner() {
             {geometry().vertexDataAs<Geometry::RGBColoredPoint2D>() +
                     numVerticesPerLine},
             {geometry().vertexDataAs<Geometry::RGBColoredPoint2D>() +
-                    numVerticesPerLine * (1 + pixelLength)},
+                    numVerticesPerLine * (1 + columns)},
             {geometry().vertexDataAs<Geometry::RGBColoredPoint2D>() +
-                    numVerticesPerLine * (1 + pixelLength * 2)}};
-    const double maxSamplingRange = visualIncrementPerPixel / 2.0;
-
-    for (int pos = 0; pos < pixelLength; ++pos) {
-        const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
-        const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
-
+                    numVerticesPerLine * (1 + columns * 2)}};
+    int first = 0;
+    for (int pos = 0; pos < columns; ++pos) {
+        const int end = columns == pixelLength
+                ? pos + 1
+                : qRound(static_cast<double>(pos + 1) * pixelLength / columns);
+        const int visualFrameStart = std::lround(xVisualFrame +
+                (first - 0.5) * visualIncrementPerPixel);
+        int visualFrameStop = std::lround(xVisualFrame +
+                (end - 0.5) * visualIncrementPerPixel);
+        if (end - first > 1 && visualIncrementPerPixel < 1.0) {
+            const int lastStart = std::lround(xVisualFrame +
+                    (end - 1.5) * visualIncrementPerPixel);
+            visualFrameStop = std::max(visualFrameStop, lastStart + 1);
+        }
         const int visualIndexStart = std::max(visualFrameStart * 2, 0);
         const int visualIndexStop =
                 std::min(std::max(visualFrameStop, visualFrameStart + 1) * 2, dataSize - 1);
-
-        const float fpos = static_cast<float>(pos) * invDevicePixelRatio;
+        const float left = (first - 0.5f) * invDevicePixelRatio;
+        const float right = (end - 0.5f) * invDevicePixelRatio;
 
         // 3 bands, 2 channels
         float max[3][2]{};
@@ -182,14 +193,14 @@ bool WaveformRendererFiltered::preprocessInner() {
             max[bandIndex][1] *= bandGain[bandIndex];
 
             vertexUpdater[bandIndex].addRectangle(
-                    {fpos - halfPixelSize,
+                    {left,
                             halfBreadth - heightFactor * max[bandIndex][0]},
-                    {fpos + halfPixelSize,
+                    {right,
                             halfBreadth + heightFactor * max[bandIndex][1]},
                     {rgb[bandIndex]});
         }
 
-        xVisualFrame += visualIncrementPerPixel;
+        first = end;
     }
 
     DEBUG_ASSERT(reserved ==

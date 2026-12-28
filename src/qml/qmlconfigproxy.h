@@ -71,6 +71,10 @@ class QmlConfigProxy : public QmlConfigProxyBase {
                             waveformPlayMarkerPositionChanged);
     Q_PROPERTY(bool waveformEnabled READ waveformEnabled WRITE set_waveformEnabled
                     NOTIFY waveformEnabledChanged);
+    Q_PROPERTY(int waveformPacing READ waveformPacing WRITE
+                    set_waveformPacing NOTIFY waveformPacingChanged);
+    Q_PROPERTY(int waveformFpsOverlay READ waveformFpsOverlay WRITE
+                    set_waveformFpsOverlay NOTIFY waveformFpsOverlayChanged);
     Q_PROPERTY(int waveformDetail READ waveformDetail WRITE
                     set_waveformDetail NOTIFY waveformDetailChanged);
     Q_PROPERTY(int waveformFrameRate READ waveformFrameRate WRITE
@@ -361,6 +365,7 @@ class QmlConfigProxy : public QmlConfigProxyBase {
 
     // with UserSettings, since there is no synchronisation upon mutations.
     QVariantList hotcueColorPalette() const;
+    Q_INVOKABLE QVariantList waveformFrameStats() const;
     Q_INVOKABLE QVariantList getHotcueColorPalette(const QString& paletteName) const;
     Q_INVOKABLE void setHotcueColorPalette(const QString& paletteName);
     QVariantList trackColorPalette() const;
@@ -393,6 +398,8 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     // [0..1]
     PROPERTY_DECL_ACCESSOR(double, waveformPlayMarkerPosition);
     PROPERTY_DECL_ACCESSOR(bool, waveformEnabled);
+    PROPERTY_DECL_ACCESSOR(int, waveformPacing);
+    PROPERTY_DECL_ACCESSOR(int, waveformFpsOverlay);
     PROPERTY_DECL_ACCESSOR(int, waveformDetail);
     PROPERTY_DECL_ACCESSOR(int, waveformFrameRate);
     PROPERTY_DECL_ACCESSOR(bool, waveformUntilMarkShowBeats);
@@ -538,6 +545,8 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     void waveformDefaultZoomChanged();
     void waveformPlayMarkerPositionChanged();
     void waveformEnabledChanged();
+    void waveformPacingChanged();
+    void waveformFpsOverlayChanged();
     void waveformDetailChanged();
     void waveformFrameRateChanged();
     void waveformUntilMarkShowBeatsChanged();

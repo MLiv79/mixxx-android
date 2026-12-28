@@ -161,6 +161,7 @@ Item {
             }
         }
         Mixxx.WaveformRendererFiltered {
+            detailPercent: Mixxx.Config.waveformDetail
             axesColor: '#a1a1a1a1'
             enabled: root.activeWaveformType === Mixxx.WaveformDisplay.Type.Filtered
             gainAll: Mixxx.Config.waveformVisualGainAll
@@ -514,6 +515,66 @@ Item {
                     color: "#e0e6ed"
                     font.bold: true
                     font.pixelSize: 10
+                }
+            }
+        }
+    }
+    Loader {
+        active: root.isDeck2 && root.visible && Mixxx.Config.waveformFpsOverlay > 0
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        y: root.y > 0 ? -height / 2 : 4
+        z: 100
+        sourceComponent: Rectangle {
+            id: fpsBadge
+
+            property real fps: 0
+            property real peakMs: 0
+            property real target: 60
+            property bool reduced: false
+            readonly property bool extended: Mixxx.Config.waveformFpsOverlay === 2
+
+            width: Math.max(120, readout.implicitWidth + 20)
+            height: readout.implicitHeight + 10
+            radius: 8
+            color: "#dc10151e"
+            border.color: "#557a8798"
+            Column {
+                id: readout
+                anchors.centerIn: parent
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: (fpsBadge.fps > 0 ? Math.round(fpsBadge.fps) : "—") + " FPS"
+                    font.pixelSize: 28
+                    font.bold: true
+                    color: fpsBadge.fps <= 0 ? "#c7d0de" : fpsBadge.fps >= fpsBadge.target * 0.9
+                            ? "#60efaa" : fpsBadge.fps >= fpsBadge.target * 0.7 ? "#ffd266" : "#ff746d"
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: fpsBadge.extended
+                    color: "#f0f3ff"
+                    font.pixelSize: 13
+                    text: ["AUTO", "RC2", "FIX"][Mixxx.Config.waveformPacing]
+                            + (fpsBadge.reduced ? " /2" : "") + "   "
+                            + (fpsBadge.fps > 0 ? Math.round(fpsBadge.peakMs) + " ms max" : "—")
+                }
+            }
+            Timer {
+                property var previous: null
+                interval: 500
+                running: fpsBadge.visible
+                repeat: true
+                triggeredOnStart: true
+                onTriggered: {
+                    const sample = Mixxx.Config.waveformFrameStats();
+                    const elapsed = previous ? sample[1] - previous[1] : 0;
+                    fpsBadge.fps = sample[5] && elapsed > 0
+                            ? (sample[0] - previous[0]) * 1000 / elapsed : 0;
+                    fpsBadge.peakMs = sample[2];
+                    fpsBadge.target = sample[3];
+                    fpsBadge.reduced = sample[4];
+                    previous = sample;
                 }
             }
         }

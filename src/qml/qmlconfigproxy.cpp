@@ -12,6 +12,7 @@
 #include "moc_qmlconfigproxy.cpp"
 #include "preferences/colorpalettesettings.h"
 #include "preferences/constants.h"
+#include "qml/qmlframeclock.h"
 #include "util/color/predefinedcolorpalettes.h"
 #include "util/rescaler.h"
 #include "waveform/waveformwidgetfactory.h"
@@ -437,7 +438,7 @@ void QmlConfigProxy::set_waveformOverviewMinuteMarkers(bool value) {
     }
 }
 
-PROPERTY_IMPL_GETTER(kWaveformGroup, kDefaultZoomKey, double, waveformDefaultZoom, 3);
+PROPERTY_IMPL_GETTER(kWaveformGroup, kDefaultZoomKey, double, waveformDefaultZoom, 3.0);
 void QmlConfigProxy::set_waveformDefaultZoom(double value) {
     if (WaveformWidgetFactory::isCreated()) {
         WaveformWidgetFactory::instance()->setDefaultZoom(value);
@@ -450,6 +451,12 @@ void QmlConfigProxy::set_waveformDefaultZoom(double value) {
             3,
             &QmlConfigProxy::waveformDefaultZoomChanged);
 }
+QVariantList QmlConfigProxy::waveformFrameStats() const {
+    return frameclock::frameStats();
+}
+
+PROPERTY_IMPL(kWaveformGroup, QStringLiteral("WaveformPacing"), int, waveformPacing, 0);
+PROPERTY_IMPL(kWaveformGroup, QStringLiteral("WaveformFpsOverlay"), int, waveformFpsOverlay, 0);
 PROPERTY_IMPL(kWaveformGroup, QStringLiteral("WaveformDetail"), int, waveformDetail, 100);
 PROPERTY_IMPL_GETTER(kWaveformGroup, kFrameRateKey, int, waveformFrameRate, 120);
 void QmlConfigProxy::set_waveformFrameRate(int frameRate) {
