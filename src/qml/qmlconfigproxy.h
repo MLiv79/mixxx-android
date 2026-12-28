@@ -71,6 +71,10 @@ class QmlConfigProxy : public QmlConfigProxyBase {
                             waveformPlayMarkerPositionChanged);
     Q_PROPERTY(bool waveformEnabled READ waveformEnabled WRITE set_waveformEnabled
                     NOTIFY waveformEnabledChanged);
+    Q_PROPERTY(bool androidWaveform60Fps READ androidWaveform60Fps WRITE
+                    set_androidWaveform60Fps NOTIFY androidWaveform60FpsChanged);
+    Q_PROPERTY(int waveformDetail READ waveformDetail WRITE
+                    set_waveformDetail NOTIFY waveformDetailChanged);
     Q_PROPERTY(int waveformFrameRate READ waveformFrameRate WRITE
                     set_waveformFrameRate NOTIFY waveformFrameRateChanged);
     Q_PROPERTY(bool waveformUntilMarkShowBeats READ waveformUntilMarkShowBeats
@@ -391,6 +395,9 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     // [0..1]
     PROPERTY_DECL_ACCESSOR(double, waveformPlayMarkerPosition);
     PROPERTY_DECL_ACCESSOR(bool, waveformEnabled);
+    Q_INVOKABLE bool use60HzWaveformOptions() const;
+    PROPERTY_DECL_ACCESSOR(bool, androidWaveform60Fps);
+    PROPERTY_DECL_ACCESSOR(int, waveformDetail);
     PROPERTY_DECL_ACCESSOR(int, waveformFrameRate);
     PROPERTY_DECL_ACCESSOR(bool, waveformUntilMarkShowBeats);
     PROPERTY_DECL_ACCESSOR(bool, waveformUntilMarkShowTime);
@@ -535,6 +542,8 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     void waveformDefaultZoomChanged();
     void waveformPlayMarkerPositionChanged();
     void waveformEnabledChanged();
+    void androidWaveform60FpsChanged();
+    void waveformDetailChanged();
     void waveformFrameRateChanged();
     void waveformUntilMarkShowBeatsChanged();
     void waveformUntilMarkShowTimeChanged();

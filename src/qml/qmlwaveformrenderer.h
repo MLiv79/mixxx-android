@@ -208,6 +208,7 @@ class QmlWaveformRendererRGB
         : public QmlWaveformRendererSignal {
     Q_OBJECT
     QML_NAMED_ELEMENT(WaveformRendererRGB)
+    Q_PROPERTY(int detailPercent MEMBER m_detailPercent NOTIFY detailPercentChanged)
 
   public:
     QmlWaveformRendererRGB()
@@ -216,6 +217,12 @@ class QmlWaveformRendererRGB
     Renderer create(WaveformWidgetRenderer* waveformWidget,
             mixxx::qml::WaveformRendererSignalBaseOptions options)
             const override;
+
+  signals:
+    void detailPercentChanged(int percent);
+
+  private:
+    int m_detailPercent{100};
 };
 
 class QmlWaveformRendererFiltered

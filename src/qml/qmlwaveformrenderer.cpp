@@ -169,7 +169,13 @@ QmlWaveformRendererFactory::Renderer QmlWaveformRendererRGB::create(
     if (m_position == ::WaveformRendererAbstract::Play &&
             !(options & allshader::WaveformRendererSignalBase::Option::SplitStereoSignal)) {
         // Drawn by the GPU, see WaveformRendererRGBGpu
-        pRenderer.reset(new allshader::WaveformRendererRGBGpu(waveformWidget, options));
+        auto pRgb = std::make_unique<allshader::WaveformRendererRGBGpu>(waveformWidget, options);
+        pRgb->setDetailPercent(m_detailPercent);
+        connect(this,
+                &QmlWaveformRendererRGB::detailPercentChanged,
+                pRgb.get(),
+                &allshader::WaveformRendererRGBGpu::setDetailPercent);
+        pRenderer = std::move(pRgb);
     } else {
         pRenderer.reset(new allshader::WaveformRendererRGB(
                 waveformWidget, m_position, options));

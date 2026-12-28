@@ -133,6 +133,7 @@ Item {
         // the window only sees a texture that changes.
         layer.enabled: true
         frameRate: Mixxx.Config.waveformFrameRate
+        fullRefresh: Mixxx.Config.androidWaveform60Fps
         group: root.group
         options: Mixxx.Config.waveformOptions
         visible: Mixxx.Config.waveformEnabled
@@ -225,6 +226,7 @@ Item {
             ignoreStem: !root.showStemWaveform
         }
         Mixxx.WaveformRendererRGB {
+            detailPercent: Mixxx.Config.waveformDetail
             axesColor: '#a1a1a1a1'
             enabled: root.activeWaveformType === Mixxx.WaveformDisplay.Type.RGB
             gainAll: Mixxx.Config.waveformVisualGainAll

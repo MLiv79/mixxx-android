@@ -52,6 +52,7 @@ class QmlWaveformDisplay : public QQuickItem, VSyncTimeProvider, public Waveform
     Q_PROPERTY(double position READ getPosition WRITE setPosition NOTIFY positionChanged)
     Q_PROPERTY(QQmlListProperty<mixxx::qml::QmlWaveformRendererFactory> renderers READ renderers)
     Q_PROPERTY(double zoom READ getZoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(bool fullRefresh MEMBER m_fullRefresh NOTIFY fullRefreshChanged)
     Q_PROPERTY(int frameRate READ getFrameRate WRITE setFrameRate NOTIFY
                     frameRateChanged)
     Q_PROPERTY(double audioSamplePerPixel READ getAudioSamplePerPixel)
@@ -158,6 +159,7 @@ class QmlWaveformDisplay : public QQuickItem, VSyncTimeProvider, public Waveform
   signals:
     void playerChanged();
     void zoomChanged();
+    void fullRefreshChanged();
     void frameRateChanged();
     void groupChanged(const QString& group);
     void trackChanged(mixxx::qml::QmlTrackProxy* track);
@@ -188,6 +190,7 @@ class QmlWaveformDisplay : public QQuickItem, VSyncTimeProvider, public Waveform
 
     std::chrono::microseconds m_syncInterval;
     int m_frameRate;
+    bool m_fullRefresh{false};
     double m_lastFramePlayPos{-1.0};
     QElapsedTimer m_lastMove;
     /// Drawn in the frame being rendered (render thread)

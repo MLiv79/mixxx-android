@@ -124,10 +124,10 @@ struct ColumnVertex {
 };
 
 /// The two triangles of a rectangle of a column (-1 for the axis)
-void addRectangle(ColumnVertex* pVertices, float column) {
+void addRectangle(ColumnVertex* pVertices, float column, float width = 1.f) {
     constexpr float kCorners[6][2] = {{-1, -1}, {1, -1}, {-1, 1}, {1, -1}, {-1, 1}, {1, 1}};
     for (int i = 0; i < 6; ++i) {
-        pVertices[i].vertex = QVector3D(column, kCorners[i][0], kCorners[i][1]);
+        pVertices[i].vertex = QVector3D(column, width * kCorners[i][0], kCorners[i][1]);
     }
 }
 
@@ -163,16 +163,22 @@ void WaveformRendererRGBGpu::preprocess() {
     }
 }
 
-void WaveformRendererRGBGpu::buildGeometry(int pixelLength) {
+void WaveformRendererRGBGpu::buildGeometry(int pixelLength, int columns) {
     // The axis first, under the columns
-    geometry().allocate(6 * (pixelLength + 1));
+    geometry().allocate(6 * (columns + 1));
     auto* pVertices = geometry().vertexDataAs<ColumnVertex>();
     addRectangle(pVertices, -1.f);
-    for (int column = 0; column < pixelLength; ++column) {
-        addRectangle(pVertices + 6 * (column + 1), static_cast<float>(column));
+    int first = 0;
+    for (int column = 0; column < columns; ++column) {
+        const int end = qRound(static_cast<double>(column + 1) * pixelLength / columns);
+        addRectangle(pVertices + 6 * (column + 1),
+                0.5f * (first + end - 1),
+                static_cast<float>(end - first));
+        first = end;
     }
     markDirtyGeometry();
     m_pixelLength = pixelLength;
+    m_columns = columns;
 }
 
 bool WaveformRendererRGBGpu::updateTexture(const ConstWaveformPointer& pWaveform) {
@@ -257,8 +263,13 @@ bool WaveformRendererRGBGpu::preprocessInner() {
     if (!updateTexture(pWaveform)) {
         return false;
     }
-    if (pixelLength != m_pixelLength) {
-        buildGeometry(pixelLength);
+    constexpr double kFrameBudget = 64.0;
+    const int maxWidth = visualIncrementPerPixel <= kFrameBudget / 4 ? 4
+            : visualIncrementPerPixel <= kFrameBudget / 2 ? 2 : 1;
+    const int columns = std::max((pixelLength * m_detailPercent + 99) / 100,
+            (pixelLength + maxWidth - 1) / maxWidth);
+    if (pixelLength != m_pixelLength || columns != m_columns) {
+        buildGeometry(pixelLength, columns);
     }
 
     Material& material = this->material();

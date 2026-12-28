@@ -35,15 +35,20 @@ class allshader::WaveformRendererRGBGpu final
 
     // Virtuals for rendergraph::Node
     void preprocess() override;
+    void setDetailPercent(int percent) {
+        m_detailPercent = percent == 25 || percent == 50 || percent == 75 ? percent : 100;
+    }
 
   private:
     bool preprocessInner();
     /// The rectangles of the pixel columns and of the axis
-    void buildGeometry(int pixelLength);
+    void buildGeometry(int pixelLength, int columns);
     /// Uploads the waveform data if it changed (analysis in progress)
     bool updateTexture(const ConstWaveformPointer& pWaveform);
 
     int m_pixelLength;
+    int m_columns{0};
+    int m_detailPercent{100};
     // The waveform data in the texture
     const Waveform* m_pTextureWaveform;
     int m_textureCompletion;

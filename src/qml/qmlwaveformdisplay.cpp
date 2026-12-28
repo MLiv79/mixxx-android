@@ -362,7 +362,9 @@ void QmlWaveformDisplay::updateFrameInterval() {
     frameclock::setDisplay(std::chrono::microseconds(
                                    static_cast<qint64>(1'000'000.0 / refreshRate)),
             m_frameRate);
-    m_syncInterval = frameclock::frameInterval();
+    m_syncInterval = m_fullRefresh && refreshRate <= 60.5
+            ? frameclock::refreshPeriod()
+            : frameclock::frameInterval();
 }
 
 void QmlWaveformDisplay::requestUpdateAtFrameRate() {
@@ -397,7 +399,7 @@ void QmlWaveformDisplay::requestUpdateAtFrameRate() {
 
     // On every refresh of the display: drawn again right after each frame,
     // the waveform moves by the same amount on every refresh
-    if (frameclock::frameInterval() <= frameclock::refreshPeriod()) {
+    if (m_syncInterval <= frameclock::refreshPeriod()) {
         m_frameRateTimer.stop();
         update();
         return;
@@ -507,7 +509,7 @@ QSGNode* QmlWaveformDisplay::updatePaintNode(QSGNode* node, UpdatePaintNodeData*
     }
 
     onPreRender(this);
-    m_drawnInFrame = true;
+    m_drawnInFrame = m_syncInterval == frameclock::frameInterval();
 
     for (auto* pRenderer : std::as_const(m_rendererStack)) {
         pRenderer->update();
