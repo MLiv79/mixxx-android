@@ -128,6 +128,7 @@ jobs:
       ref: ${{ github.ref }}
     secrets:
       ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets[format('MANU_ANDROID_KEYSTORE_{0}', vars.MANU_ANDROID_CERT_SHA256)] }}
+      MANU_ANDROID_SIGNING_PASSWORD: ${{ secrets.MANU_ANDROID_SIGNING_PASSWORD }}
 
   stop-build:
     if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/manu-development'

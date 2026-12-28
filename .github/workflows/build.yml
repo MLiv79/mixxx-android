@@ -38,6 +38,8 @@ on:
         required: false
       ANDROID_SIGNING_PASSWORD:
         required: false
+      MANU_ANDROID_SIGNING_PASSWORD:
+        required: false
       NETLIFY_BUILD_HOOK:
         required: false
       DASCHUER_AT_MIXXX_DOT_ORG_GPG_PRIVATE_KEY:
