@@ -4,6 +4,8 @@
 #include <hidapi_libusb.h>
 #include <libusb.h>
 
+#include <QCoreApplication>
+
 #include "controllers/android.h"
 #else
 #include <hidapi.h>
