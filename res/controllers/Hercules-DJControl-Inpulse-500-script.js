@@ -115,27 +115,7 @@ const pairColorsOff = [0x12, 0x12, 0x02, 0x02, 0x4C, 0x4C, 0x40, 0x40];
 ///////////////////////////////////////////////////////////////
 //                          SLICER                           //
 ///////////////////////////////////////////////////////////////
-DJCi500.selectedSlicerDomain = [8, 8, 8, 8]; // Length of the Slicer domain
-
-// Slicer storage:
-DJCi500.slicerBeatsPassed = [0, 0, 0, 0];
-DJCi500.slicerPreviousBeatsPassed = [0, 0, 0, 0];
-DJCi500.slicerTimer = [false, false, false, false];
-DJCi500.slicerActive = [false, false, false, false];
-DJCi500.slicerAlreadyJumped = [false, false, false, false];
-DJCi500.slicerButton = [-1, -1, -1, -1];
-DJCi500.slicerModes = {
-    "contSlice": 0,
-    "loopSlice": 1
-};
-DJCi500.activeSlicerMode = [
-    DJCi500.slicerModes.contSlice,
-    DJCi500.slicerModes.contSlice,
-    DJCi500.slicerModes.contSlice,
-    DJCi500.slicerModes.contSlice
-];
-DJCi500.slicerLoopBeat8 = [0, 0, 0, 0];
-///////////////////////
+DJCi500.slicers = {};
 
 // Master VU Meter callbacks
 DJCi500.vuMeterUpdateMaster = function(value, _group, control) {
@@ -583,12 +563,9 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     for (let i = 1; i <= 8; i++) {
         this.padSelectButtons[i] = new components.Button({
             midi: [0x90 + midiChannel, 0x0F + (i - 1)],
-            input: function(_channel, control, _value, _status, _group) {
-                const deck = script.deckFromGroup(deckData.currentDeck);
-                if (control === 0x11) {
-                    DJCi500.slicerActive[deck - 1] = true;
-                } else {
-                    DJCi500.slicerActive[deck - 1] = false;
+            input: function(_channel, control, value) {
+                if (value) {
+                    DJCi500.selectSlicer(deckData.currentDeck, control === 0x11);
                 }
             },
         });
@@ -659,7 +636,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     for (let i = 1; i <= 8; i++) {
         this.samplerButtons[i] = new components.SamplerButton({
             midi: [0x95 + midiChannel, 0x30 + (i - 1)],
-            number: i,
+            number: (midiChannel - 1) * 8 + i,
             shiftOffset: 8,
             shiftControl: true,
             sendShifted: true,
@@ -1053,11 +1030,8 @@ DJCi500.init = function() {
     engine.makeConnection("[QuickEffectRack1_[Channel3]]", "enabled", DJCi500.fxEnabledIndicator);
     engine.makeConnection("[QuickEffectRack1_[Channel4]]", "enabled", DJCi500.fxEnabledIndicator);
 
-    // Connect the slicer beats
-    DJCi500.slicerBeat1 = engine.makeConnection("[Channel1]", "beat_active", DJCi500.slicerBeatActive);
-    DJCi500.slicerBeat2 = engine.makeConnection("[Channel2]", "beat_active", DJCi500.slicerBeatActive);
-    //var controlsToFunctions = {'beat_active': 'DJCi500.slicerBeatActive'};
-    //script.bindConnections('[Channel1]', controlsToFunctions, true);
+    DJCi500.initSlicer("[Channel1]", 0x96);
+    DJCi500.initSlicer("[Channel2]", 0x97);
 
     // Ask the controller to send all current knob/slider values over MIDI, which will update
     // the corresponding GUI controls in MIXXX.
@@ -1405,115 +1379,206 @@ DJCi500.updateEffectStatus = function(midiChannel, _channel) {
 ///////////////////////////////////////////////////////////////
 //                          SLICER                           //
 ///////////////////////////////////////////////////////////////
-DJCi500.slicerButtonFunc = function(channel, control, value, status, group) {
-    const index = control - 0x20;
-    const deck = script.deckFromGroup(group) - 1;
-    const domain = DJCi500.selectedSlicerDomain[deck];
-    const passedTime = engine.getValue(group, "beat_distance");
-    const loopEnabled = engine.getValue(group, "loop_enabled");
-
-    let beatsToJump = 0;
-
-    if (value) {
-        DJCi500.slicerButton[deck] = index;
-        // Maybe I need to update this (seems sometimes it does not work.)
-        // DJCi500.slicerBeatsPassed[deck] = Math.floor((playposition * duration) * (bpm / 60.0));
-        beatsToJump = (index * (domain / 8)) - ((DJCi500.slicerBeatsPassed[deck] % domain));
-        beatsToJump -= passedTime;
-
-        // activate the one-shot timer for the slip end.
-        if (!DJCi500.slicerTimer[deck]) {
-            DJCi500.slicerTimer[deck] = true;
-            let timerMs = (1-passedTime)*60.0/engine.getValue(group, "bpm")*1000;
-
-            // quality of life fix for not-precise hands or beatgrid
-            // also good fix for really small timerMs values.
-            if ((passedTime >= 0.8) &&
-                //this is because while looping doing this thing on beat 8 break the flow.
-                ((!loopEnabled) || (DJCi500.slicerBeatsPassed[deck] % domain) !== (domain-1))) {
-                timerMs += 60.0/engine.getValue(group, "bpm")*1000;
-            }
-
-            engine.beginTimer(timerMs,
-                // "DJCi500.slicerTimerCallback("+group+")", true);
-                function() {
-                    // need to do this otherwise loop does not work on beat 8 because of slip.
-                    if ((engine.getValue(group, "loop_enabled") === true)) {
-                        // on the wiki it says it returns an integer, but I tested and instead seems a Real value:
-                        // But it does not work cuz the value does not relate to beat. they are samples.
-                        // var endLoop = engine.getValue(group, "loop_end_position");
-                        engine.setValue(group, "reloop_toggle", true); //false
-                        engine.setValue(group, "slip_enabled", false);
-                        // Aleatory behavior, probably because the slip does not always have completed before "returning"
-                        // so I need to introduce a timer waiting the slip function to be completely resolved
-                        engine.beginTimer(2, function() {
-                            engine.setValue(group, "reloop_toggle", true);
-                        },
-                        true);
-                    } else {
-                        engine.setValue(group, "slip_enabled", false);
-                    }
-                    DJCi500.slicerTimer[deck] = false;
-                    DJCi500.slicerButton[deck] = -1;
-                },
-                true);
+DJCi500.initSlicer = function(group, status) {
+    const state = {group, status, active: false, grid: null, beats: [], hit: null, restore: null};
+    DJCi500.slicers[group] = state;
+    engine.makeConnection(group, "beat_in_bar", () => {
+        DJCi500.readSlicerGrid(state);
+        DJCi500.paintSlicer(state);
+    });
+    engine.makeConnection(group, "track_loaded", () => {
+        DJCi500.finishSlice(state, true);
+        state.grid = null;
+        state.beats = [];
+        DJCi500.paintSlicer(state);
+    });
+    engine.makeConnection(group, "play", value => {
+        if (!value) {
+            DJCi500.finishSlice(state, true);
         }
-
-        engine.setValue(group, "slip_enabled", true);
-
-        // Because of Mixxx beatjump implementation, we need to deactivate the loop before jumping
-        // also there is no "lopp_deactivate" and loop_activate false does not work.
-        if (loopEnabled) {
-            engine.setValue(group, "reloop_toggle", true);
-        }
-        engine.setValue(group, "beatjump", beatsToJump);
-        // This sadly does not work.
-        // engine.setValue(group, "loop_move", -beatsToJump);
-        if (loopEnabled) {
-            engine.setValue(group, "reloop_toggle", true);
-        }
-        midi.sendShortMsg((0x96+(deck % 2)), 0x20+index, 0x62);
-    } // if value
+    });
 };
 
-// This below is connected to beat_active
-DJCi500.slicerBeatActive = function(value, group, _control) {
-    // This slicer implementation will work for constant beatgrids only!
-    const deck = script.deckFromGroup(group) - 1;
-    const channel = deck % 2;
-
-    const bpm = engine.getValue(group, "file_bpm"),
-        playposition = engine.getValue(group, "playposition"),
-        duration = engine.getValue(group, "duration"),
-        ledBeatState = false,
-        domain = DJCi500.selectedSlicerDomain[deck];
-
-    let slicerPosInSection = 0;
-
-    if (engine.getValue(group, "beat_closest") === engine.getValue(group, "beat_next")) {
+DJCi500.readSlicerGrid = function(state) {
+    const group = state.group;
+    const beat = engine.getValue(group, "beat_in_bar") - 1;
+    const prev = engine.getValue(group, "beat_prev");
+    const next = engine.getValue(group, "beat_next");
+    if (!Number.isInteger(beat) || beat < 0 || beat > 3 ||
+            !Number.isFinite(prev) || !Number.isFinite(next) || prev < 0 || next <= prev) {
+        state.grid = null;
         return;
     }
+    const last = state.grid;
+    let index = beat;
+    if (last && last.prev === prev && last.index % 4 === beat) {
+        index = last.index;
+    } else if (state.hit && state.hit.pad % 4 === beat) {
+        index = state.hit.pad;
+    } else if (last && last.next === prev && (last.index + 1) % 4 === beat) {
+        index = (last.index + 1) % 8;
+    } else if (last && last.prev === next && (last.index + 3) % 4 === beat) {
+        index = (last.index + 7) % 8;
+    } else if (state.beats[beat + 4] === prev) {
+        index = beat + 4;
+    }
+    state.beats[index] = prev;
+    state.grid = {prev, next, index};
+};
 
-    DJCi500.slicerBeatsPassed[deck] = Math.floor((playposition * duration) * (bpm / 60.0));
+DJCi500.paintSlicer = function(state) {
+    if (!state.active) {
+        return;
+    }
+    for (let i = 0; i < 8; ++i) {
+        const color = state.hit && state.hit.pad === i ? 0x62 :
+            state.grid && state.grid.index === i ? 0x7F : 0x03;
+        midi.sendShortMsg(state.status, 0x20 + i, color);
+    }
+};
 
-    if (DJCi500.slicerActive[deck]) {
-        slicerPosInSection = Math.floor((DJCi500.slicerBeatsPassed[deck] % domain) / (domain / 8));
-        // PAD Led control:
-        if (DJCi500.slicerButton[deck] !== slicerPosInSection) {
-            for (let i = 0; i < 8; i++) {
-                const active = ((slicerPosInSection === i) ? ledBeatState : !ledBeatState) ? 0x03 : 0x7F;
-                midi.sendShortMsg((0x96+channel), 0x20+i, active);
-            }
-        } else {
-            midi.sendShortMsg((0x96+channel), 0x20+DJCi500.slicerButton[deck], 0x62);
-        }
+DJCi500.selectSlicer = function(group, active) {
+    const state = DJCi500.slicers[group];
+    state.active = active;
+    if (active) {
+        DJCi500.readSlicerGrid(state);
+        DJCi500.paintSlicer(state);
     } else {
-        DJCi500.slicerAlreadyJumped[deck] = false;
-        DJCi500.slicerPreviousBeatsPassed[deck] = 0;
+        DJCi500.finishSlice(state, true);
+    }
+};
+
+DJCi500.cancelSliceHit = function(state) {
+    const hit = state.hit;
+    state.hit = null;
+    if (hit.timer) {
+        engine.stopTimer(hit.timer);
+    }
+    if (hit.rolling) {
+        engine.setValue(state.group, "beatlooproll_1_activate", 0);
+    }
+};
+
+DJCi500.restoreSlice = function(state) {
+    const saved = state.restore;
+    state.restore = null;
+    if (saved.timer) {
+        engine.stopTimer(saved.timer);
+    }
+    if (engine.getValue(state.group, "track_loaded")) {
+        if (saved.loop) {
+            engine.setValue(state.group, "loop_enabled", 1);
+        }
+        if (saved.slip) {
+            engine.setValue(state.group, "slip_enabled", 1);
+        }
+    }
+};
+
+DJCi500.finishSlice = function(state, immediate) {
+    if (state.hit) {
+        const saved = state.hit.saved;
+        DJCi500.cancelSliceHit(state);
+        engine.setValue(state.group, "slip_enabled", 0);
+        DJCi500.paintSlicer(state);
+        if (saved.slip || saved.loop) {
+            state.restore = saved;
+            if (!immediate) {
+                saved.timer = engine.beginTimer(40, () => {
+                    if (state.restore === saved) {
+                        saved.timer = 0;
+                        DJCi500.restoreSlice(state);
+                    }
+                }, true);
+                if (saved.timer) {
+                    return;
+                }
+            }
+        }
+    }
+    if (state.restore) {
+        DJCi500.restoreSlice(state);
+    }
+};
+
+DJCi500.slicerButtonFunc = function(_channel, control, value, _status, group) {
+    const pad = control - 0x20;
+    const state = DJCi500.slicers[group];
+    if (!state || pad < 0 || pad >= 8) {
+        return;
+    }
+    if (!value) {
+        if (state.hit && state.hit.pad === pad) {
+            state.hit.held = false;
+            if (state.hit.rolling) {
+                DJCi500.finishSlice(state, false);
+            }
+        }
+        return;
+    }
+    const bpm = engine.getValue(group, "bpm");
+    const phase = engine.getValue(group, "beat_distance");
+    DJCi500.readSlicerGrid(state);
+    if (!state.grid || !engine.getValue(group, "track_loaded") ||
+            !Number.isFinite(bpm) || bpm < 1 || bpm > 1000 ||
+            !Number.isFinite(phase) || phase < 0 || phase > 1) {
+        DJCi500.finishSlice(state, true);
+        return;
+    }
+    if (state.restore) {
+        DJCi500.restoreSlice(state);
+    }
+    const saved = state.hit ? state.hit.saved : {
+        slip: engine.getValue(group, "slip_enabled") > 0,
+        loop: engine.getValue(group, "loop_enabled") > 0,
+    };
+    if (state.hit) {
+        DJCi500.cancelSliceHit(state);
+    }
+    state.active = true;
+    const hit = {pad, saved, held: true, rolling: false, timer: 0};
+    state.hit = hit;
+    if (engine.getValue(group, "loop_enabled") > 0) {
+        engine.setValue(group, "loop_enabled", 0);
+    }
+    engine.setValue(group, "slip_enabled", 1);
+    engine.setValue(group, "beatjump", pad - state.grid.index - phase);
+    DJCi500.paintSlicer(state);
+
+    const beatMs = 60000 / bpm;
+    const holdMs = Math.max(20, Math.min(100, Math.round(beatMs / 5)));
+    hit.timer = engine.beginTimer(holdMs, () => {
+        if (state.hit !== hit) {
+            return;
+        }
+        hit.timer = 0;
+        if (hit.held && engine.getValue(group, "play")) {
+            hit.rolling = true;
+            engine.setValue(group, "beatlooproll_1_activate", 1);
+            return;
+        }
+        const remaining = Math.round((phase >= 0.8 ? 2 - phase : 1 - phase) * beatMs) - holdMs;
+        if (remaining >= 20 && engine.getValue(group, "play")) {
+            hit.timer = engine.beginTimer(remaining, () => {
+                if (state.hit === hit) {
+                    hit.timer = 0;
+                    DJCi500.finishSlice(state, false);
+                }
+            }, true);
+        }
+        if (!hit.timer) {
+            DJCi500.finishSlice(state, false);
+        }
+    }, true);
+    if (!hit.timer) {
+        DJCi500.finishSlice(state, true);
     }
 };
 
 DJCi500.shutdown = function() {
+    for (const state of Object.values(DJCi500.slicers)) {
+        DJCi500.finishSlice(state, true);
+    }
     for (const side of DJCi500.fxSides) {
         engine.setValue(side.group, "selection", 0);
     }
