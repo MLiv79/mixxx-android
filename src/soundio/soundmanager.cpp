@@ -164,6 +164,34 @@ QList<SoundDevicePointer> SoundManager::getDeviceList(
     return filteredDeviceList;
 }
 
+#ifdef Q_OS_ANDROID
+bool SoundManager::hasStandaloneMainOutput() const {
+    bool hasMain = false;
+    for (const auto& device : m_pEnumerator->queryDevices()) {
+        const auto& name = device->getDisplayName();
+        if (name.endsWith(QStringLiteral(": USB")) && device->getNumOutputChannels().isValid()) {
+            return false;
+        }
+        if (!device->isOpen()) {
+            continue;
+        }
+        for (const auto& output : device->outputs()) {
+            if (output.getType() != AudioPathType::Main) {
+                continue;
+            }
+            if (!name.endsWith(QStringLiteral(": Speaker")) &&
+                    !name.endsWith(QStringLiteral(": Wired headphones")) &&
+                    !name.endsWith(QStringLiteral(": Wired headset")) &&
+                    !name.endsWith(QStringLiteral(": Bluetooth"))) {
+                return false;
+            }
+            hasMain = true;
+        }
+    }
+    return hasMain;
+}
+#endif
+
 QList<QString> SoundManager::getHostAPIList() const {
     return m_pEnumerator->getAPIs();
 }

@@ -14,9 +14,42 @@ Item {
     property bool isBusy: false
     property bool showSettings: false
     property var downloadProgressMap: ({})
+    property string previewId: ""
+
+    function stopPreview() {
+        if (root.previewId.length > 0) {
+            Mixxx.StreamingManager.stopDeezerPreview();
+            root.previewId = "";
+        }
+    }
+
+    function togglePreview(track) {
+        const sameTrack = root.previewId === track.id;
+        root.stopPreview();
+        if (!sameTrack) {
+            root.previewId = track.id;
+            Mixxx.StreamingManager.previewDeezerTrack(track.id, track.streamUrl);
+        }
+    }
+
+    onVisibleChanged: {
+        if (!visible)
+            root.stopPreview();
+    }
+    onIsBusyChanged: {
+        if (isBusy)
+            root.stopPreview();
+    }
+    Component.onDestruction: root.stopPreview()
 
     Connections {
         target: Mixxx.StreamingManager
+
+        function onDeezerPreviewStopped(errorMessage) {
+            root.previewId = "";
+            if (errorMessage)
+                root.statusMessage = errorMessage;
+        }
 
         function onDeezerSearchFinished(success, tracks, errorString) {
             root.isBusy = false;
@@ -466,6 +499,7 @@ Item {
                     border.width: 1
 
                     readonly property var track: modelData
+                    readonly property bool previewActive: root.previewId === track.id
                     readonly property real downloadProg: root.downloadProgressMap[track.id] !== undefined ? root.downloadProgressMap[track.id] : -1
                     readonly property bool isDownloading: downloadProg >= 0
 
@@ -490,11 +524,25 @@ Item {
                                 visible: status === Image.Ready
                             }
 
-                            Text {
+                            Rectangle {
                                 anchors.centerIn: parent
-                                text: "🎧"
-                                font.pixelSize: 16
-                                visible: !track.coverArtUrl
+                                width: 26
+                                height: width
+                                radius: width / 2
+                                color: trackDelegate.previewActive ? "#7e37c6" : "#99000000"
+                                border.color: trackDelegate.previewActive ? "#ffffff" : "#80ffffff"
+                                visible: !!track.streamUrl || trackDelegate.previewActive
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    color: "white"
+                                    text: trackDelegate.previewActive ? "■" : "▶"
+                                    font.pixelSize: 14
+                                }
+                            }
+
+                            TapHandler {
+                                onTapped: root.togglePreview(trackDelegate.track)
                             }
                         }
 

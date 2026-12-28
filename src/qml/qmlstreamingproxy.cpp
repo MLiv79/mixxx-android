@@ -19,12 +19,19 @@
 #include <QFutureWatcher>
 #include <QTemporaryDir>
 #include <QtConcurrentRun>
+
+#include "controllers/controllermanager.h"
+#include "qml/qmlpreferencesproxy.h"
+#include "qml/qmlsoundmanagerproxy.h"
+#include "soundio/soundmanager.h"
 #endif
 
 #include "control/controlobject.h"
+#include "mixer/basetrackplayer.h"
 #include "preferences/interface.h"
 #include "qml/deezerstreamdecoder.h"
 #include "sources/metadatasourcetaglib.h"
+#include "track/track.h"
 #include "track/trackmetadata.h"
 #include "util/fileinfo.h"
 #include "util/sandbox.h"
@@ -35,6 +42,17 @@ namespace mixxx {
 namespace qml {
 
 namespace {
+const QString kPreviewGroup = QStringLiteral("[PreviewDeck1]");
+constexpr qint64 kMaxPreviewBytes = 2 * 1024 * 1024;
+
+void loadPreview(BaseTrackPlayer* player, const TrackPointer& track) {
+    player->slotLoadTrack(track,
+#ifdef __STEM__
+            mixxx::StemChannelSelection(),
+#endif
+            bool(track));
+}
+
 #if defined(Q_OS_ANDROID)
 const QString kDeezerDirectory = QStringLiteral("/storage/emulated/0/Music/Mixxx/Deezer");
 
@@ -89,6 +107,31 @@ const QString kDefaultUserAgent = QStringLiteral("Mozilla/5.0 (Linux; Android 14
 QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
         : QObject(parent),
           m_pNetworkManager(new QNetworkAccessManager(this)) {
+#ifdef Q_OS_ANDROID
+    if (const auto sound = QmlSoundManagerProxy::manager()) {
+        connect(sound.get(), &SoundManager::devicesClosed, this, &QmlStreamingProxy::stopDeezerPreview);
+    }
+    if (const auto controllers = QmlControllerManagerProxy::manager()) {
+        connect(controllers.get(), &ControllerManager::devicesChanged, this, [this]() {
+            if (m_pPreviewTrack &&
+                    ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("main_mix"))) > 0) {
+                stopDeezerPreview();
+            }
+        });
+    }
+#endif
+    connect(&m_previewMonitor, &QTimer::timeout, this, [this]() {
+        auto* player = s_pPlayerManager ? s_pPlayerManager->getPlayer(kPreviewGroup) : nullptr;
+        if (!player || player->getLoadedTrack() != m_pPreviewTrack) {
+            stopDeezerPreview();
+            return;
+        }
+        const bool playing = ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("play"))) > 0;
+        const auto elapsed = m_previewElapsed.elapsed();
+        if (elapsed >= 30000 || (!playing && elapsed >= 3000)) {
+            stopDeezerPreview();
+        }
+    });
     // Determine the best cache directory for streaming tracks
 #if defined(Q_OS_ANDROID)
     QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -152,6 +195,7 @@ QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
 }
 
 QmlStreamingProxy::~QmlStreamingProxy() {
+    stopDeezerPreview();
     for (auto it = m_activeDownloads.begin(); it != m_activeDownloads.end(); ++it) {
         if (it.value()->pReply) {
             it.value()->pReply->abort();
@@ -885,6 +929,112 @@ void QmlStreamingProxy::getSoundCloudTrending() {
             resultList.append(item);
         }
         emit soundCloudTrendingFinished(true, resultList, QString());
+    });
+}
+
+void QmlStreamingProxy::stopDeezerPreview() {
+    if (!m_pPreviewReply && !m_pPreviewTrack) {
+        return;
+    }
+    if (m_pPreviewReply) {
+        auto* reply = m_pPreviewReply;
+        m_pPreviewReply = nullptr;
+        reply->abort();
+    }
+    m_previewMonitor.stop();
+    if (m_pPreviewTrack && s_pPlayerManager) {
+        auto* player = s_pPlayerManager->getPlayer(kPreviewGroup);
+        if (player && player->getLoadedTrack() == m_pPreviewTrack) {
+            ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("main_mix")), 0.0);
+            loadPreview(player, {});
+        }
+    }
+    m_pPreviewTrack.reset();
+    emit deezerPreviewStopped(QString());
+}
+
+void QmlStreamingProxy::playCachedDeezerPreview() {
+    auto* player = s_pPlayerManager ? s_pPlayerManager->getPlayer(kPreviewGroup) : nullptr;
+    if (!player) {
+        emit deezerPreviewStopped(tr("Preview deck unavailable."));
+        return;
+    }
+    const bool headphones = ControlObject::get(
+            ConfigKey(QStringLiteral("[Master]"), QStringLiteral("headEnabled"))) > 0;
+#ifdef Q_OS_ANDROID
+    if (!headphones) {
+        const auto controllers = QmlControllerManagerProxy::manager();
+        const auto sound = QmlSoundManagerProxy::manager();
+        if (!controllers || !controllers->getControllers().isEmpty() ||
+                !sound || !sound->hasStandaloneMainOutput()) {
+            emit deezerPreviewStopped(tr("Preview blocked. Configure a CUE output in Audio & Outputs."));
+            return;
+        }
+    }
+#endif
+    ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("main_mix")), headphones ? 0.0 : 1.0);
+    ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("pfl")), 1.0);
+    m_pPreviewTrack = Track::newTemporary(m_pPreviewFile->fileName());
+    m_previewElapsed.start();
+    loadPreview(player, m_pPreviewTrack);
+    m_previewMonitor.start(150);
+}
+
+void QmlStreamingProxy::previewDeezerTrack(const QString& trackId, const QUrl& previewUrl) {
+    stopDeezerPreview();
+    if (m_pPreviewFile && m_previewCacheId == trackId && m_pPreviewFile->exists()) {
+        playCachedDeezerPreview();
+        return;
+    }
+    if (trackId.isEmpty() || !previewUrl.isValid() || previewUrl.host().isEmpty() ||
+            previewUrl.scheme() != QStringLiteral("https")) {
+        emit deezerPreviewStopped(tr("No preview available for this track."));
+        return;
+    }
+    QNetworkRequest request(previewUrl);
+    request.setHeader(QNetworkRequest::UserAgentHeader, kDefaultUserAgent);
+    request.setTransferTimeout(15000);
+    auto* reply = m_pNetworkManager->get(request);
+    m_pPreviewReply = reply;
+    connect(reply, &QNetworkReply::readyRead, this, [reply]() {
+        if (reply->bytesAvailable() > kMaxPreviewBytes) {
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, trackId]() {
+        reply->deleteLater();
+        if (reply != m_pPreviewReply) {
+            return;
+        }
+        m_pPreviewReply = nullptr;
+        const auto contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLower();
+        if (reply->error() != QNetworkReply::NoError || reply->bytesAvailable() < 1024 ||
+                reply->bytesAvailable() > kMaxPreviewBytes ||
+                contentType.startsWith(QStringLiteral("text/")) ||
+                contentType.contains(QStringLiteral("json"))) {
+            emit deezerPreviewStopped(tr("Could not load the Deezer preview."));
+            return;
+        }
+        const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        if (cache.isEmpty() || !QDir().mkpath(cache)) {
+            emit deezerPreviewStopped(tr("Preview cache unavailable."));
+            return;
+        }
+        m_pPreviewFile.reset();
+        m_previewCacheId.clear();
+        auto file = std::make_unique<QTemporaryFile>(
+                QDir(cache).filePath(QStringLiteral("deezer-preview-XXXXXX.mp3")));
+        const auto audio = reply->readAll();
+        if (!file->open() || file->write(audio) != audio.size() || !file->flush()) {
+            emit cacheSizeChanged();
+            emit deezerPreviewStopped(tr("Could not cache the preview."));
+            return;
+        }
+        file->close();
+        m_pPreviewFile = std::move(file);
+        m_previewCacheId = trackId;
+        emit cacheSizeChanged();
+        playCachedDeezerPreview();
     });
 }
 
@@ -2008,7 +2158,7 @@ void QmlStreamingProxy::cancelDownload(const QString& trackId) {
 }
 
 qint64 QmlStreamingProxy::cacheSizeBytes() const {
-    qint64 total = 0;
+    qint64 total = m_pPreviewFile ? m_pPreviewFile->size() : 0;
     QDir dir(m_cacheDir);
     const QFileInfoList list = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
     for (const QFileInfo& fi : list) {
@@ -2022,6 +2172,9 @@ void QmlStreamingProxy::refreshCacheSize() {
 }
 
 void QmlStreamingProxy::clearCache() {
+    stopDeezerPreview();
+    m_pPreviewFile.reset();
+    m_previewCacheId.clear();
     QDir dir(m_cacheDir);
     const QFileInfoList list = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
     for (const QFileInfo& fi : list) {

@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -16,6 +17,8 @@
 #include <QRandomGenerator>
 #include <QStandardPaths>
 #include <QString>
+#include <QTemporaryFile>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVariantList>
@@ -144,6 +147,8 @@ class QmlStreamingProxy : public QObject {
     Q_INVOKABLE void searchDeezer(const QString& query);
     Q_INVOKABLE void getDeezerChart();
     Q_INVOKABLE void getDeezerPlaylist(const QString& playlistId);
+    Q_INVOKABLE void previewDeezerTrack(const QString& trackId, const QUrl& previewUrl);
+    Q_INVOKABLE void stopDeezerPreview();
 
     // Beatport API (EngineX-OS parity)
     Q_INVOKABLE void searchBeatport(const QString& query);
@@ -196,6 +201,7 @@ class QmlStreamingProxy : public QObject {
 
     void deezerSearchFinished(bool success, const QVariantList& tracks, const QString& errorString);
     void deezerChartFinished(bool success, const QVariantList& tracks, const QString& errorString);
+    void deezerPreviewStopped(const QString& errorMessage);
     void deezerPlaylistFinished(bool success, const QString& playlistTitle, const QVariantList& tracks, const QString& errorString);
 
     void beatportSearchFinished(bool success, const QVariantList& tracks, const QString& errorString);
@@ -208,6 +214,14 @@ class QmlStreamingProxy : public QObject {
     void downloadFailed(const QString& trackId, const QString& errorMessage);
 
   private:
+    void playCachedDeezerPreview();
+    QNetworkReply* m_pPreviewReply{nullptr};
+    std::unique_ptr<QTemporaryFile> m_pPreviewFile;
+    QString m_previewCacheId;
+    TrackPointer m_pPreviewTrack;
+    QTimer m_previewMonitor;
+    QElapsedTimer m_previewElapsed;
+
     QString downloadDirectory(const QString& service) const;
     QString findCachedTrack(const QDir& dir, const QString& service, const QString& trackId) const;
     QString buildSubsonicUrl(const QString& endpoint, const QString& extraParams = QString()) const;

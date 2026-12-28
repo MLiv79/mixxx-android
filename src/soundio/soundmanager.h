@@ -46,6 +46,8 @@ class SoundManager : public QObject {
     void clearAndQueryDevices();
     void queryDevices();
 #ifdef Q_OS_ANDROID
+    bool hasStandaloneMainOutput() const;
+
     /// Closes all active sound devices cleanly before process shutdown or APK
     /// update without sleeping for desktop PulseAudio cooldown.
     void releaseAudioDevicesForShutdown() {

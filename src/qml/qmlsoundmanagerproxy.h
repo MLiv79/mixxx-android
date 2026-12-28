@@ -169,6 +169,9 @@ class QmlSoundManagerProxy : public QObject {
     Q_INVOKABLE void commit();
 
     static QmlSoundManagerProxy* create(QQmlEngine* pQmlEngine, QJSEngine* pJsEngine);
+    static std::shared_ptr<SoundManager> manager() {
+        return s_pSoundManager;
+    }
     static void registerManager(std::shared_ptr<SoundManager> pManager) {
         s_pSoundManager = std::move(pManager);
     }
