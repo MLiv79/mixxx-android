@@ -848,6 +848,7 @@ jobs:
     timeout-minutes: 350
     env:
       ANDROID_ABI: arm64-v8a
+      CCACHE_DIR: ${{ matrix.compiler_cache_path }}
       CCACHE_MAXSIZE: 1G
       CMAKE_ARGS_EXTRA: -DANDROID_ABI=arm64-v8a -DCCACHE_SUPPORT=ON
       QT_ANDROID_KEYSTORE_ALIAS: mixxx
@@ -898,22 +899,28 @@ jobs:
           compgen -G "$llvm/lib/clang/*/lib/linux/aarch64/libomp.so"
           df -h "$GITHUB_WORKSPACE"
           mkdir -p "$BUILDENV_BASEPATH" build
+          test "$(ccache --get-config=cache_dir)" = "$CCACHE_DIR"
+          echo "NDK_VERSION=${ANDROID_NDK_HOME##*/}" >> "$GITHUB_ENV"
 
       - uses: actions/cache@v5
         with:
           path: ${{ env.BUILDENV_BASEPATH }}/${{ env.BUILDENV_NAME }}.zip
           key: android-arm64-deps-${{ env.BUILDENV_SHA256 }}
 
-      - uses: actions/cache@v5
+      - name: Restore Android ccache
+        id: android_ccache
+        uses: actions/cache/restore@v5
+        env:
+          PREFIX: android-ccache-${{ matrix.os }}-${{ runner.arch }}-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.BUILDENV_SHA256 }}-${{ hashFiles('.github/workflows/build.yml', 'CMakeLists.txt') }}-
         with:
-          path: ${{ matrix.compiler_cache_path }}
-          key: android-ccache-${{ env.BUILDENV_NAME }}-${{ github.sha }}
-          restore-keys: |
-            android-ccache-${{ env.BUILDENV_NAME }}-
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ env.PREFIX }}${{ github.sha }}
+          restore-keys: ${{ env.PREFIX }}
 
       - *configure_mixxx
 
       - name: Build signed APK
+        id: android_build
         working-directory: build
         env:
           QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.MANU_ANDROID_SIGNING_PASSWORD }}
@@ -925,6 +932,18 @@ jobs:
           (umask 077; printf '%s' "$KEYSTORE" | base64 --decode > "$QT_ANDROID_KEYSTORE_PATH")
           unset KEYSTORE
           cmake --build . --config RelWithDebInfo --parallel "$(nproc)"
+
+      - name: Save Android ccache
+        if: >-
+          !cancelled() &&
+          (steps.android_build.outcome == 'success' || steps.android_build.outcome == 'failure') &&
+          steps.android_ccache.outcome == 'success' &&
+          steps.android_ccache.outputs.cache-hit != 'true' &&
+          steps.android_ccache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.android_ccache.outputs.cache-primary-key }}
 
       - name: Verify APK signature, package, Android API and ABI
         shell: bash
