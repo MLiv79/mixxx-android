@@ -216,6 +216,14 @@ Rectangle {
             orientation: Qt.Horizontal
             visible: root.showRateControl
         }
+        Skin.HotcueTools {
+            id: cueTools
+            Layout.fillWidth: true
+            Layout.preferredHeight: 22
+            visible: Qt.platform.os === "android" && root.showHotcues && root.hotcueCount > 0
+            group: root.group
+            currentTrack: root.currentTrack
+        }
         GridLayout {
             Layout.fillWidth: true
             columnSpacing: 2
@@ -232,6 +240,7 @@ Rectangle {
                     Layout.fillWidth: true
                     group: root.group
                     hotcueNumber: index + 1
+                    padTools: cueTools
                     implicitHeight: 22
                 }
             }

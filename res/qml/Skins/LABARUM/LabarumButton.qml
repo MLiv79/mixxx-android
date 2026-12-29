@@ -21,6 +21,7 @@ Rectangle {
     property string accessibleName: ""
     property bool checkable: false
     property bool compact: false
+    property bool multiTouch: false
 
     signal clicked()
     signal pressed()
@@ -49,7 +50,7 @@ Rectangle {
     border.color: root.disabled ? (stageStyle.onyx ? stageStyle.edge : "#1f2530") : (root.active ? Qt.lighter(root.activeColor, 1.3) : root.borderColor)
     color: {
         if (root.disabled) return (stageStyle.onyx ? stageStyle.panel : "#0e1218");
-        if (mouseArea.pressed) return root.active ? Qt.darker(root.activeColor, 1.15) : root.pressedColor;
+        if (mouseArea.pressed || multiTap.pressed) return root.active ? Qt.darker(root.activeColor, 1.15) : root.pressedColor;
         if (root.active) return Qt.darker(root.activeColor, 1.45);
         return root.idleColor;
     }
@@ -113,11 +114,19 @@ Rectangle {
         }
     }
 
+    // PLAY must accept a second finger while a hot cue is held.
+    TapHandler {
+        id: multiTap
+        enabled: root.multiTouch && !root.disabled
+        gesturePolicy: TapHandler.WithinBounds
+        onPressedChanged: pressed ? root.pressed() : root.released()
+        onTapped: root.clicked()
+    }
     MouseArea {
         id: mouseArea
 
         anchors.fill: parent
-        enabled: !root.disabled
+        enabled: !root.disabled && !root.multiTouch
         onPressed: root.pressed()
         onReleased: root.released()
         onClicked: root.clicked()

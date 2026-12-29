@@ -8,9 +8,10 @@ Popup {
     id: root
 
     required property Hotcue hotcue
+    property bool allowClear: true
 
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    contentHeight: colorGrid.implicitHeight + clearButton.implicitHeight
+    contentHeight: colorGrid.implicitHeight + (allowClear ? clearButton.implicitHeight : 0)
     contentWidth: colorGrid.implicitWidth
     dim: false
     focus: true
@@ -77,6 +78,7 @@ Popup {
     }
     Skin.Button {
         id: clearButton
+        visible: root.allowClear
 
         activeColor: Theme.deckActiveColor
         anchors.left: parent.left

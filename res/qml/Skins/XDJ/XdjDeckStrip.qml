@@ -6,6 +6,8 @@ import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
+import "../../Deck" as DeckComponent
 
 Item {
     id: root
@@ -21,6 +23,7 @@ Item {
     readonly property var deckPlayer: Mixxx.PlayerManager.getPlayer(root.group)
     readonly property var currentTrack: deckPlayer?.currentTrack
     readonly property bool isLoaded: !!deckPlayer?.isLoaded
+    onCurrentTrackChanged: if (cuePopup.visible) cuePopup.close()
     readonly property bool isPlaying: playControl.value > 0
     readonly property bool isQuantize: quantizeControl.value > 0
     readonly property bool isKeylock: keylockControl.value > 0
@@ -114,6 +117,11 @@ Item {
             Layout.preferredHeight: root.compact ? 20 : 23
             color: "#181818"
 
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.loadRequested(root.group)
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 4
@@ -167,11 +175,73 @@ Item {
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
                 }
+                Rectangle {
+                    Layout.preferredWidth: 48
+                    Layout.fillHeight: true
+                    color: "#283142"
+                    radius: 3
+                    visible: root.isLoaded
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Hot Cue"
+                    Accessible.onPressAction: cuePopup.open()
+                    Text {
+                        anchors.centerIn: parent
+                        color: "#ffffff"
+                        text: "HOT CUE"
+                        font.bold: true
+                        font.pixelSize: 9
+                    }
+                    TapHandler {
+                        gesturePolicy: TapHandler.WithinBounds
+                        onTapped: cuePopup.open()
+                    }
+                }
             }
 
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.loadRequested(root.group)
+            QQC.Popup {
+                id: cuePopup
+                parent: QQC.Overlay.overlay
+                anchors.centerIn: parent
+                width: Math.min(440, parent.width - 24)
+                height: Math.min(232, parent.height - 24)
+                padding: 10
+                modal: true
+                focus: true
+                background: Rectangle {
+                    color: "#10141b"
+                    border.color: "#495563"
+                    radius: 8
+                }
+                contentItem: ColumnLayout {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            color: "white"
+                            text: "DECK " + root.deckNumber + " · " + root.trackTitleText
+                            elide: Text.ElideRight
+                        }
+                        QQC.Button {
+                            text: "PLAY"
+                            highlighted: root.isPlaying
+                            onPressed: playControl.toggle()
+                        }
+                        QQC.Button {
+                            text: "×"
+                            Accessible.name: qsTr("Close")
+                            onClicked: cuePopup.close()
+                        }
+                    }
+                    Loader {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        active: cuePopup.visible
+                        sourceComponent: DeckComponent.HotcueAndStem {
+                            group: root.group
+                            currentTrack: root.currentTrack
+                        }
+                    }
+                }
             }
         }
 

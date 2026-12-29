@@ -45,7 +45,7 @@ Rectangle {
 
     // 0: HotCue, 1: Loop/Roll, 2: BeatJump, 3: Stems, 4: Sampler (1..8), 5: Pad FX & Key Shift
     property int padMode: 0
-    property bool cueEditMode: false
+    readonly property bool cueEditMode: cueTools.deleting
     property bool rollMode: false
     property bool showElapsed: false
 
@@ -635,20 +635,26 @@ Rectangle {
                 }
             }
 
+            Skin.HotcueTools {
+                id: cueTools
+                group: root.group
+                currentTrack: root.track
+                visible: root.padMode === 0
+                showPalette: false
+                Layout.preferredWidth: root.narrowDeck ? 28 : 38
+                Layout.fillHeight: true
+            }
             LabarumButton {
-                visible: root.padMode === 0 || root.padMode === 1
+                visible: root.padMode === 1
                 compact: true
                 Layout.preferredWidth: root.narrowDeck ? 28 : 38
                 Layout.minimumWidth: 24
                 Layout.fillHeight: true
-                active: (root.padMode === 0 && root.cueEditMode) || (root.padMode === 1 && root.rollMode)
-                activeColor: root.padMode === 0 ? "#ff3b5c" : "#00d4ff"
-                text: root.padMode === 0 ? "DEL" : (root.narrowDeck ? "ROL" : "ROLL")
+                active: root.rollMode
+                activeColor: "#00d4ff"
+                text: root.narrowDeck ? "ROL" : "ROLL"
                 fontSize: root.phoneShort ? 8 : 9
-                onClicked: {
-                    if (root.padMode === 0) root.cueEditMode = !root.cueEditMode;
-                    else root.rollMode = !root.rollMode;
-                }
+                onClicked: root.rollMode = !root.rollMode
             }
         }
 
@@ -710,13 +716,8 @@ Rectangle {
                         Accessible.focusable: true
                         Accessible.focused: activeFocus
                         Accessible.onPressAction: {
-                            if (root.cueEditMode) {
-                                hc.clear = 1;
-                                hc.clear = 0;
-                            } else {
-                                hc.activate = 1;
-                                hc.activate = 0;
-                            }
+                            cueTools.press(hc);
+                            hc.releasePad();
                         }
 
                         Column {
@@ -743,23 +744,10 @@ Rectangle {
                             }
                         }
 
-                        MouseArea {
+                        TapHandler {
                             id: padTouch
-                            anchors.fill: parent
-                            onPressed: {
-                                if (root.cueEditMode) hc.clear = 1;
-                                else hc.activate = 1;
-                            }
-                            onReleased: {
-                                if (root.cueEditMode) hc.clear = 0;
-                                else hc.activate = 0;
-                            }
-                            onPressAndHold: {
-                                if (hc.isSet) {
-                                    hc.clear = 1;
-                                    hc.clear = 0;
-                                }
-                            }
+                            gesturePolicy: TapHandler.WithinBounds
+                            onPressedChanged: pressed ? cueTools.press(hc) : hc.releasePad()
                         }
                     }
                 }
@@ -1251,7 +1239,8 @@ Rectangle {
                 activeColor: stageStyle.play
                 text: playingControl.value > 0 ? "|| PAUSE" : "PLAY"
                 fontSize: root.ultraCompact ? 10 : 12
-                onClicked: playingControl.value = playingControl.value > 0 ? 0 : 1
+                multiTouch: true
+                onPressed: playingControl.toggle()
             }
 
             LabarumButton {

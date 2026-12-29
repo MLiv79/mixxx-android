@@ -17,6 +17,32 @@ Item {
         return "#" + hotcueColorControl.value.toString(16).padStart(6, "0");
     }
 
+    // Only release an activation started by this pad. Changing DEL while
+    // holding a cue must never turn the release into a different action.
+    property bool held: false
+
+    function pressPad() {
+        if (!held) {
+            held = true;
+            hotcueActivateControl.value = 1;
+        }
+    }
+
+    function releasePad() {
+        if (held) {
+            held = false;
+            hotcueActivateControl.value = 0;
+        }
+    }
+
+    function deletePad() {
+        if (isSet)
+            hotcueClearControl.trigger();
+    }
+
+    onVisibleChanged: if (!visible) releasePad()
+    Component.onDestruction: releasePad()
+
     function setColor(newColor) {
         hotcueColorControl.value = (parseInt(newColor.r * 255) << 16) | (parseInt(newColor.g * 255) << 8) | parseInt(newColor.b * 255);
     }

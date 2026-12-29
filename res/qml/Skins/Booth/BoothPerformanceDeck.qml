@@ -232,11 +232,8 @@ Rectangle {
         readonly property var jumpLabels: [qsTr("FINE"), "1/8", "1/4", "1/2", "1", "2", "4", "8"]
         readonly property var loopSizes: [0.25, 0.5, 1, 2, 4, 8, 16, 32]
         readonly property var loopLabels: ["1/4", "1/2", "1", "2", "4", "8", "16", "32"]
-        readonly property bool hotcueSet: hotcueStatus.value > 0
-        readonly property color hotcueColor: {
-            const rgb = hotcueColorControl.value;
-            return rgb >= 0 ? Qt.rgba(((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, 1) : "#3ad33a";
-        }
+        readonly property bool hotcueSet: cue.isSet
+        readonly property color hotcueColor: cueTools.deleting ? "#ff5268" : cue.color
         readonly property bool lit: {
             switch (root.padMode) {
             case "hotcue":
@@ -254,7 +251,7 @@ Rectangle {
         readonly property string accessibleLabel: {
             switch (root.padMode) {
             case "hotcue":
-                return qsTr("Hot cue %1").arg(String.fromCharCode(65 + padItem.index));
+                return (cueTools.deleting ? "DEL " : "") + qsTr("Hot cue %1").arg(String.fromCharCode(65 + padItem.index));
             case "beatjump":
                 return qsTr("Beat jump %1").arg(jumpLabels[padItem.sizeIndex]);
             default:
@@ -273,8 +270,8 @@ Rectangle {
             // toggle.
             switch (root.padMode) {
             case "hotcue":
-                hotcueActivate.value = 1;
-                hotcueActivate.value = 0;
+                cueTools.press(cue);
+                cue.releasePad();
                 break;
             case "beatjump":
                 jumpControl.key = `beatjump_${padItem.jumpSizes[padItem.sizeIndex]}_forward`;
@@ -290,29 +287,17 @@ Rectangle {
         border.width: 1
         color: padTap.pressed ? "#2a2c30" : "#141518"
 
-        Mixxx.ControlProxy {
-            id: hotcueStatus
-
+        Skin.Hotcue {
+            id: cue
             group: root.group
-            key: `hotcue_${padItem.number}_status`
-        }
-        Mixxx.ControlProxy {
-            id: hotcueColorControl
-
-            group: root.group
-            key: `hotcue_${padItem.number}_color`
+            hotcueNumber: padItem.number
+            visible: root.padMode === "hotcue"
         }
         Mixxx.ControlProxy {
             id: hotcuePosition
 
             group: root.group
             key: `hotcue_${padItem.number}_position`
-        }
-        Mixxx.ControlProxy {
-            id: hotcueActivate
-
-            group: root.group
-            key: `hotcue_${padItem.number}_activate`
         }
         Mixxx.ControlProxy {
             id: beatloopToggle
@@ -384,57 +369,24 @@ Rectangle {
 
             gesturePolicy: TapHandler.WithinBounds
 
-            // Color and delete, like Classic. Deleting at once lost hot cues
-            // by touching a pad a bit too long.
-            onLongPressed: {
-                if (root.padMode === "hotcue" && padItem.hotcueSet) {
-                    const position = padItem.mapToItem(root, padTap.point.position.x, padTap.point.position.y);
-                    popupHotcue.hotcueNumber = padItem.number;
-                    hotcuePopup.x = Math.min(position.x, root.width - hotcuePopup.width);
-                    hotcuePopup.y = Math.min(position.y, root.height - hotcuePopup.height);
-                    hotcuePopup.open();
-                }
-            }
             onPressedChanged: {
+                if (!pressed) {
+                    cue.releasePad();
+                    return;
+                }
                 switch (root.padMode) {
                 case "hotcue":
-                    hotcueActivate.value = pressed ? 1 : 0;
+                    cueTools.press(cue);
                     break;
                 case "beatjump":
-                    if (pressed) {
-                        const back = padTap.point.position.x < padItem.width / 2;
-                        jumpControl.key = `beatjump_${padItem.jumpSizes[padItem.sizeIndex]}_${back ? "backward" : "forward"}`;
-                        jumpControl.trigger();
-                    }
+                    const back = padTap.point.position.x < padItem.width / 2;
+                    jumpControl.key = `beatjump_${padItem.jumpSizes[padItem.sizeIndex]}_${back ? "backward" : "forward"}`;
+                    jumpControl.trigger();
                     break;
                 default:
-                    if (pressed) {
-                        beatloopToggle.trigger();
-                    }
+                    beatloopToggle.trigger();
                 }
             }
-        }
-    }
-    // The hot cue of the pad pressed long, and its color and delete popup
-    Skin.Hotcue {
-        id: popupHotcue
-
-        group: root.group
-        hotcueNumber: 1
-    }
-    Skin.HotcuePopup {
-        id: hotcuePopup
-
-        hotcue: popupHotcue
-
-        Connections {
-            function onIsSetChanged() {
-                if (!popupHotcue.isSet) {
-                    hotcuePopup.close();
-                }
-            }
-
-            target: popupHotcue
         }
     }
     Mixxx.ControlProxy {
@@ -538,37 +490,54 @@ Rectangle {
                     }
                 }
             }
-            // Tap: the next mode
-            Rectangle {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.round(root.unit * 1.8)
-                border.color: root.padMode === "stem" ? "#b388ff" : "#2a2c30"
-                color: modeTap.pressed ? "#2a2c30" : "#141518"
+                spacing: 3
+                // Tap: the next mode
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    border.color: root.padMode === "stem" ? "#b388ff" : "#2a2c30"
+                    color: modeTap.pressed ? "#2a2c30" : "#141518"
 
-                Text {
-                    anchors.centerIn: parent
-                    color: root.padMode === "stem" ? "#b388ff" : "#d8dadd"
-                    font.pixelSize: Math.round(root.unit * 1.0)
-                    text: {
-                        switch (root.padMode) {
-                        case "beatjump":
-                            return qsTr("BEAT JUMP") + "  ⇅";
-                        case "beatloop":
-                            return qsTr("BEAT LOOP") + "  ⇅";
-                        case "stem":
-                            return qsTr("STEMS") + "  ⇅";
-                        default:
-                            return qsTr("HOT CUE") + "  ⇅";
+                    Text {
+                        anchors.fill: parent
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: 6
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: root.padMode === "stem" ? "#b388ff" : "#d8dadd"
+                        font.pixelSize: Math.round(root.unit * 1.0)
+                        text: {
+                            switch (root.padMode) {
+                            case "beatjump":
+                                return qsTr("BEAT JUMP") + "  ⇅";
+                            case "beatloop":
+                                return qsTr("BEAT LOOP") + "  ⇅";
+                            case "stem":
+                                return qsTr("STEMS") + "  ⇅";
+                            default:
+                                return qsTr("HOT CUE") + "  ⇅";
+                            }
+                        }
+                    }
+                    TapHandler {
+                        id: modeTap
+
+                        onTapped: {
+                            const modes = root.hasStems ? ["hotcue", "beatjump", "beatloop", "stem"] : ["hotcue", "beatjump", "beatloop"];
+                            root.padMode = modes[(modes.indexOf(root.padMode) + 1) % modes.length];
                         }
                     }
                 }
-                TapHandler {
-                    id: modeTap
-
-                    onTapped: {
-                        const modes = root.hasStems ? ["hotcue", "beatjump", "beatloop", "stem"] : ["hotcue", "beatjump", "beatloop"];
-                        root.padMode = modes[(modes.indexOf(root.padMode) + 1) % modes.length];
-                    }
+                Skin.HotcueTools {
+                    id: cueTools
+                    group: root.group
+                    currentTrack: root.currentTrack
+                    visible: root.padMode === "hotcue"
+                    Layout.preferredWidth: Math.max(51, root.unit * 5)
+                    Layout.fillHeight: true
                 }
             }
         }

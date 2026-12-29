@@ -6,6 +6,7 @@ Skin.Button {
 
     required property int hotcueNumber
     required property string group
+    property var padTools: null
 
     text: hotcueNumber
     activeColor: hotcueBehavior.hotcueColor
