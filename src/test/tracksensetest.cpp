@@ -226,6 +226,68 @@ TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     EXPECT_FALSE(TrackSenseStore::hasAnalysis(location));
 }
 
+TEST(TrackSenseTest, LegacyAnalysisIsReadableButOutdated) {
+    const auto legacy = TrackSenseStore::fromJson(QByteArrayLiteral(
+            R"({"v":2,"sr":44100,"tf":441000,"sec":[{"t":"drop","s":0,"e":441000}]})"));
+    ASSERT_TRUE(legacy);
+    EXPECT_LT(legacy->algorithmVersion, TrackSenseResult::kAlgorithmVersion);
+    EXPECT_TRUE(legacy->generatedCues.empty());
+}
+
+TEST(TrackSenseTest, BatchOnlyReplacesUnmodifiedGeneratedCuesUnlessExplicitlyRequested) {
+    const auto pTrack = Track::newTemporary();
+    const auto pManual = pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            0,
+            mixxx::audio::FramePos(1000.0),
+            mixxx::audio::kInvalidFramePos,
+            mixxx::RgbColor(0xEF4444));
+    ASSERT_TRUE(pManual);
+    pManual->setLabel(QStringLiteral("Drop"));
+    const auto pLoop = pTrack->createAndAddCue(mixxx::CueType::Loop,
+            1,
+            mixxx::audio::FramePos(2000.0),
+            mixxx::audio::FramePos(4000.0));
+    const auto pExtra = pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            8,
+            mixxx::audio::FramePos(3000.0),
+            mixxx::audio::kInvalidFramePos);
+    ASSERT_TRUE(pLoop);
+    ASSERT_TRUE(pExtra);
+
+    TrackSenseResult result;
+    result.sampleRate = 44100;
+    result.totalFrames = 441000;
+    result.sections = {{TrackSenseSectionType::Drop,
+            QStringLiteral("Drop"), 0xEF4444, 100000.0, 441000.0, 0.9}};
+    mixxx::AnalyzerTrackSense::applyBatchCues(pTrack, &result, {}, false);
+    EXPECT_EQ(pManual, pTrack->findHotcueByIndex(0));
+    ASSERT_EQ(1u, result.generatedCues.size());
+    EXPECT_EQ(2, result.generatedCues.front().hotCueIndex);
+
+    const auto saved = TrackSenseStore::fromJson(TrackSenseStore::toJson(result));
+    ASSERT_TRUE(saved);
+    EXPECT_EQ(TrackSenseResult::kAlgorithmVersion, saved->algorithmVersion);
+    result.sections.front().startFrame = 150000.0;
+    mixxx::AnalyzerTrackSense::applyBatchCues(pTrack, &result, saved->generatedCues, false);
+    const auto pUpdated = pTrack->findHotcueByIndex(2);
+    ASSERT_TRUE(pUpdated);
+    EXPECT_DOUBLE_EQ(150000.0, pUpdated->getPosition().value());
+    pUpdated->setStartPosition(mixxx::audio::FramePos(160000.0));
+    const auto previous = result.generatedCues;
+    mixxx::AnalyzerTrackSense::applyBatchCues(pTrack, &result, previous, false);
+    EXPECT_EQ(pUpdated, pTrack->findHotcueByIndex(2));
+    EXPECT_EQ(pManual, pTrack->findHotcueByIndex(0));
+    ASSERT_TRUE(pTrack->findHotcueByIndex(3));
+
+    mixxx::AnalyzerTrackSense::applyBatchCues(pTrack, &result, {}, true);
+    ASSERT_TRUE(pTrack->findHotcueByIndex(0));
+    EXPECT_NE(pManual, pTrack->findHotcueByIndex(0));
+    EXPECT_EQ(pLoop, pTrack->findHotcueByIndex(1));
+    EXPECT_FALSE(pTrack->findHotcueByIndex(2));
+    EXPECT_FALSE(pTrack->findHotcueByIndex(3));
+    EXPECT_EQ(pExtra, pTrack->findHotcueByIndex(8));
+}
+
 TEST(TrackSenseTest, ComputesExactPhrasePositionAndBarAlignedSyncDelta) {
     TrackSenseResult res;
     res.sampleRate = 44100.0;

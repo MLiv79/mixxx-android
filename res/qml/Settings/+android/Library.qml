@@ -818,7 +818,7 @@ Category {
                             activeColor: "#00e676"
                             backgroundColor: "#1b3a2a"
                             normalColor: "#69f0ae"
-                            enabled: !Mixxx.MobileLibrary.backupRunning
+                            enabled: !Mixxx.MobileLibrary.backupRunning && !Mixxx.MobileLibrary.trackSenseBatch.running
                             font.bold: true
                             text: Mixxx.MobileLibrary.backupRunning ? qsTr("⏳ Backing up...") : qsTr("💾 Back up now")
                             onClicked: {
@@ -1222,6 +1222,11 @@ Category {
                             text: qsTr("🔄 Re-analyze the whole collection")
                             onClicked: reanalyzePopup.open()
                         }
+                    }
+
+                    SettingComponents.TrackSenseBatch {
+                        Layout.fillWidth: true
+                        enabled: !Mixxx.MobileLibrary.backupRunning && !Mixxx.MobileLibrary.restoreRunning
                     }
                 }
             }
@@ -1703,6 +1708,7 @@ Category {
                     normalColor: "#ffd180"
                     font.bold: true
                     text: qsTr("Restore")
+                    enabled: !Mixxx.MobileLibrary.trackSenseBatch.running
                     onClicked: {
                         restoreMessage.text = qsTr("Preparing restore...");
                         Mixxx.MobileLibrary.startRestore(restorePopup.backupName);

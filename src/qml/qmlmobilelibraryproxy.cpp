@@ -15,6 +15,7 @@
 #include <QtConcurrentRun>
 
 #include "analyzer/analyzerscheduledtrack.h"
+#include "analyzer/analyzertracksense.h"
 #include "analyzer/tracksensecoordinator.h"
 #include "analyzer/tracksensestore.h"
 #include "control/controlobject.h"
@@ -466,6 +467,143 @@ bool QmlMobileLibraryProxy::restoreHiddenTracks(const QVariantList& ids) const {
         trackIds.append(id);
     }
     return manager->unhideTracks(trackIds);
+}
+
+QVariantMap QmlMobileLibraryProxy::trackSenseBatch() const {
+    return {
+            {QStringLiteral("version"), analyzer::TrackSenseResult::kAlgorithmVersion},
+            {QStringLiteral("running"), bool(m_batch.cancel)},
+            {QStringLiteral("stopping"), m_batch.cancel && m_batch.cancel->load()},
+            {QStringLiteral("stopped"), m_batch.stopped},
+            {QStringLiteral("queryError"), m_batch.queryError},
+            {QStringLiteral("total"), m_batch.total},
+            {QStringLiteral("saved"), m_batch.saved},
+            {QStringLiteral("skipped"), m_batch.skipped},
+            {QStringLiteral("failed"), m_batch.failed},
+    };
+}
+
+void QmlMobileLibraryProxy::startTrackSenseBatch(int scope, bool replaceAll) {
+    if (m_batch.cancel || m_backupRunning || m_restoreRunning ||
+            scope < Missing || scope > AllTracks) {
+        return;
+    }
+    m_batch = {};
+    auto* manager = trackCollectionManager();
+    if (!manager || !manager->internalCollection()) {
+        m_batch.queryError = true;
+        emit trackSenseBatchChanged();
+        return;
+    }
+    QSqlQuery query(manager->internalCollection()->database());
+    query.setForwardOnly(true);
+    if (!query.exec(QStringLiteral("SELECT id FROM library WHERE mixxx_deleted = 0 ORDER BY id"))) {
+        m_batch.queryError = true;
+        emit trackSenseBatchChanged();
+        return;
+    }
+    while (query.next()) {
+        m_batch.ids.append(TrackId(query.value(0)));
+    }
+    if (query.lastError().isValid()) {
+        m_batch.queryError = true;
+        emit trackSenseBatchChanged();
+        return;
+    }
+    m_batch.total = static_cast<int>(m_batch.ids.size());
+    m_batch.scope = static_cast<TrackSenseScope>(scope);
+    m_batch.replaceAll = replaceAll;
+    m_batch.cancel = std::make_shared<std::atomic_bool>(false);
+    emit trackSenseBatchChanged();
+    QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
+}
+
+void QmlMobileLibraryProxy::stopTrackSenseBatch() {
+    if (m_batch.cancel) {
+        m_batch.cancel->store(true);
+        emit trackSenseBatchChanged();
+    }
+}
+
+void QmlMobileLibraryProxy::scanNextTrack() {
+    // One decoder at a time. Track objects and the library connection stay
+    // on their owning thread. Only file access and DSP run on the worker.
+    const auto cancel = m_batch.cancel;
+    if (cancel->load() || m_batch.ids.isEmpty()) {
+        m_batch.stopped = cancel->load();
+        m_batch.ids.clear();
+        m_batch.cancel.reset();
+        emit trackSenseBatchChanged();
+        return;
+    }
+    auto* manager = trackCollectionManager();
+    const auto id = m_batch.ids.takeFirst();
+    const auto pTrack = manager ? manager->getTrackById(id) : TrackPointer();
+    if (!pTrack || pTrack->getLocation().isEmpty()) {
+        ++m_batch.failed;
+        emit trackSenseBatchChanged();
+        QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
+        return;
+    }
+    struct Outcome {
+        bool skip{false};
+        std::optional<analyzer::TrackSenseResult> result;
+        std::optional<analyzer::TrackSenseResult> previous;
+    };
+    const auto location = pTrack->getLocation();
+    const auto scope = m_batch.scope;
+    auto* watcher = new QFutureWatcher<Outcome>(this);
+    connect(watcher, &QFutureWatcher<Outcome>::finished, this, [this, watcher, pTrack, location, cancel] {
+        auto outcome = watcher->result();
+        watcher->deleteLater();
+        if (!cancel->load()) {
+            auto* currentManager = trackCollectionManager();
+            if (outcome.skip) {
+                ++m_batch.skipped;
+            } else if (!currentManager || !outcome.result || pTrack->getLocation() != location) {
+                ++m_batch.failed;
+            } else {
+                const auto oldCues = pTrack->getCuePoints();
+                const std::vector<analyzer::TrackSenseMagicCue> empty;
+                AnalyzerTrackSense::applyBatchCues(pTrack,
+                        &*outcome.result,
+                        outcome.previous ? outcome.previous->generatedCues : empty,
+                        m_batch.replaceAll);
+                // Do not commit replacement cues if the analysis cannot be written.
+                if (!analyzer::TrackSenseStore::save(location, *outcome.result)) {
+                    pTrack->setCuePoints(oldCues);
+                    ++m_batch.failed;
+                } else if (currentManager->saveTrack(pTrack) ==
+                        TrackCollectionManager::SaveTrackResult::Failed) {
+                    pTrack->setCuePoints(oldCues);
+                    if (outcome.previous) {
+                        analyzer::TrackSenseStore::save(location, *outcome.previous);
+                    } else {
+                        analyzer::TrackSenseStore::remove(location);
+                    }
+                    ++m_batch.failed;
+                } else {
+                    ++m_batch.saved;
+                    emit pTrack->trackSenseUpdated();
+                }
+            }
+            emit trackSenseBatchChanged();
+        }
+        QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
+    });
+    watcher->setFuture(QtConcurrent::run([pTrack, location, scope, cancel] {
+        Outcome outcome;
+        auto previous = analyzer::TrackSenseStore::load(location);
+        if (previous && (scope == Missing ||
+                (scope == Outdated &&
+                        previous->algorithmVersion >= analyzer::TrackSenseResult::kAlgorithmVersion))) {
+            outcome.skip = true;
+        } else if (!cancel->load()) {
+            outcome.previous = std::move(previous);
+            outcome.result = AnalyzerTrackSense::scanFile(pTrack, cancel.get());
+        }
+        return outcome;
+    }));
 }
 
 void QmlMobileLibraryProxy::analyzeAllTracks(bool redoBeats) const {

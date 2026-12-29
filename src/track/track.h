@@ -501,6 +501,7 @@ class Track : public QObject {
     void colorUpdated(const mixxx::RgbColor::optional_t& color);
     void ratingUpdated(int rating);
     void cuesUpdated();
+    void trackSenseUpdated();
 #ifdef __STEM__
     void stemsUpdated();
 #endif

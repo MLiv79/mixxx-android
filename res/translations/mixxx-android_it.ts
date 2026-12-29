@@ -6643,4 +6643,71 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
             <translation>IMPOSTAZIONI</translation>
         </message>
     </context>
+    <context>
+        <name>TrackSenseBatch</name>
+        <message>
+            <source>Stopping…</source>
+            <translation>Arresto in corso…</translation>
+        </message>
+        <message>
+            <source>Stop TrackSense Smart</source>
+            <translation>Interrompi TrackSense Smart</translation>
+        </message>
+        <message>
+            <source>TrackSense Smart · Analyze collection</source>
+            <translation>TrackSense Smart · Analizza libreria</translation>
+        </message>
+        <message>
+            <source>Could not read the collection.</source>
+            <translation>Impossibile leggere la libreria.</translation>
+        </message>
+        <message>
+            <source>Stopped</source>
+            <translation>Interrotta</translation>
+        </message>
+        <message>
+            <source>%1/%2 · Saved %3 · Skipped %4 · Failed %5</source>
+            <translation>%1/%2 · Salvati %3 · Saltati %4 · Errori %5</translation>
+        </message>
+        <message>
+            <source>Update sections and Hot Cues only. Stopping keeps completed tracks.</source>
+            <translation>Aggiorna solo sezioni e Hot Cue. Se interrompi, i brani completati restano salvati.</translation>
+        </message>
+        <message>
+            <source>Only tracks without TrackSense</source>
+            <translation>Solo brani senza TrackSense</translation>
+        </message>
+        <message>
+            <source>Missing or outdated analyses</source>
+            <translation>Analisi mancanti o obsolete</translation>
+        </message>
+        <message>
+            <source>All tracks</source>
+            <translation>Tutti i brani</translation>
+        </message>
+        <message>
+            <source>Replace manual Hot Cues too</source>
+            <translation>Sostituisci anche gli Hot Cue manuali</translation>
+        </message>
+        <message>
+            <source>This permanently replaces all Hot Cues on pads 1–8 for the selected tracks. Saved loops are kept.</source>
+            <translation>Sui brani selezionati verranno sostituiti definitivamente tutti gli Hot Cue dei pad 1–8. I loop salvati restano invariati.</translation>
+        </message>
+        <message>
+            <source>Manual, edited and unrecognized cues are kept. TrackSense updates its own cues and fills free pads.</source>
+            <translation>Gli Hot Cue manuali, modificati o di origine incerta vengono conservati. TrackSense aggiorna i propri cue e usa i pad liberi.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Annulla</translation>
+        </message>
+        <message>
+            <source>Replace and scan</source>
+            <translation>Sostituisci e analizza</translation>
+        </message>
+        <message>
+            <source>Start</source>
+            <translation>Avvia</translation>
+        </message>
+    </context>
 </TS>

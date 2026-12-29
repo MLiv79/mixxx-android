@@ -67,6 +67,13 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
     }
     QJsonObject root;
     root[QStringLiteral("v")] = result.version;
+    root[QStringLiteral("algorithm")] = result.algorithmVersion;
+    QJsonArray generated;
+    for (const auto& cue : result.generatedCues) {
+        generated.append(QJsonArray{cue.hotCueIndex, cue.startFrame, cue.label,
+                static_cast<int>(cue.colorRgb)});
+    }
+    root[QStringLiteral("generated")] = generated;
     root[QStringLiteral("sr")] = result.sampleRate;
     root[QStringLiteral("tf")] = result.totalFrames;
     root[QStringLiteral("bpm")] = result.bpm;
@@ -91,6 +98,17 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
     if (result.version < TrackSenseResult::kCurrentVersion) {
         // Analyzed again with the better structure detection
         return std::nullopt;
+    }
+    result.algorithmVersion = root.value(QStringLiteral("algorithm")).toInt(0);
+    const auto generated = root.value(QStringLiteral("generated")).toArray();
+    for (const auto& item : generated) {
+        const auto cue = item.toArray();
+        if (cue.size() == 4 && cue.at(0).toInt(-1) >= 0 && cue.at(0).toInt() < 8 &&
+                cue.at(1).toDouble(-1) >= 0 && !cue.at(2).toString().isEmpty() &&
+                cue.at(3).toInt(-1) >= 0 && cue.at(3).toInt() <= 0xffffff) {
+            result.generatedCues.push_back({cue.at(0).toInt(), cue.at(1).toDouble(),
+                    cue.at(2).toString(), static_cast<uint32_t>(cue.at(3).toInt())});
+        }
     }
     result.sampleRate = root.value(QStringLiteral("sr")).toDouble(0.0);
     result.totalFrames = root.value(QStringLiteral("tf")).toDouble(0.0);
@@ -124,22 +142,27 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
 }
 
 // static
-void TrackSenseStore::save(const QString& trackLocation, const TrackSenseResult& result) {
+bool TrackSenseStore::save(const QString& trackLocation, const TrackSenseResult& result) {
     if (trackLocation.isEmpty() || !result.isValid()) {
-        return;
+        return false;
     }
     QString path;
     {
-        std::unique_lock locker(s_lock);
-        s_memoryCache.insert(trackLocation, result);
+        std::shared_lock locker(s_lock);
         path = filePathForLocation(trackLocation);
     }
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
     const QByteArray payload = toJson(result);
-    if (file.open(QIODevice::WriteOnly) && file.write(payload) == payload.size()) {
-        file.commit();
+    if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size()) {
+        return false;
     }
+    std::unique_lock locker(s_lock);
+    if (!file.commit()) {
+        return false;
+    }
+    s_memoryCache.insert(trackLocation, new TrackSenseResult(result));
+    return true;
 }
 
 // static
@@ -149,10 +172,10 @@ std::optional<TrackSenseResult> TrackSenseStore::load(const QString& trackLocati
     }
     QString path;
     {
-        std::shared_lock locker(s_lock);
-        const auto it = s_memoryCache.constFind(trackLocation);
-        if (it != s_memoryCache.constEnd()) {
-            return *it;
+        // QCache promotes the entry on lookup.
+        std::unique_lock locker(s_lock);
+        if (const auto* cached = s_memoryCache.object(trackLocation)) {
+            return *cached;
         }
         path = filePathForLocation(trackLocation);
     }
@@ -163,7 +186,11 @@ std::optional<TrackSenseResult> TrackSenseStore::load(const QString& trackLocati
     const auto parsed = fromJson(file.readAll());
     if (parsed.has_value()) {
         std::unique_lock locker(s_lock);
-        s_memoryCache.insert(trackLocation, *parsed);
+        // A concurrent scan may have committed a newer result while reading.
+        if (const auto* cached = s_memoryCache.object(trackLocation)) {
+            return *cached;
+        }
+        s_memoryCache.insert(trackLocation, new TrackSenseResult(*parsed));
     }
     return parsed;
 }

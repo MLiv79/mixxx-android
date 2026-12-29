@@ -2,12 +2,17 @@
 #include "analyzer/analyzertracksense.h"
 
 #include <QRegularExpression>
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
+#include "analyzer/constants.h"
 #include "analyzer/tracksensestore.h"
+#include "sources/soundsourceproxy.h"
 #include "track/cue.h"
 #include "track/track.h"
 #include "util/color/rgbcolor.h"
+#include "util/samplebuffer.h"
 
 namespace mixxx {
 
@@ -18,7 +23,17 @@ const ConfigKey kTrackSenseAutoScanKey(
 const ConfigKey kTrackSenseMagicCuesKey(
         QStringLiteral("[TrackSense]"), QStringLiteral("AutoMagicCues"));
 
-bool isAiMagicCue(const CuePointer& pCue) {
+bool matchesGeneratedCue(const CuePointer& pCue,
+        const std::vector<analyzer::TrackSenseMagicCue>& previous) {
+    return std::any_of(previous.begin(), previous.end(), [&](const auto& old) {
+        return old.hotCueIndex == pCue->getHotCue() &&
+                old.label == pCue->getLabel() &&
+                RgbColor(old.colorRgb) == pCue->getColor() &&
+                std::abs(old.startFrame - pCue->getPosition().value()) < 0.5;
+    });
+}
+
+bool isLegacyMagicCue(const CuePointer& pCue) {
     const auto label = pCue->getLabel();
     static const QRegularExpression kMagicCueLabel(QStringLiteral(
             "^(Intro|Outro|Break|Bridge)( \\d+)?$|^(Build|Drop|Chorus|Verse)( \\d+)?$"));
@@ -80,16 +95,16 @@ void AnalyzerTrackSense::storeResults(TrackPointer pTrack) {
             firstSoundFrame = pN60->getPosition().value();
         }
     }
-    const analyzer::TrackSenseResult result = m_dsp.finalize(
+    analyzer::TrackSenseResult result = m_dsp.finalize(
             pTrack->getBeats(), pTrack->getBpm(), firstSoundFrame);
     if (!result.isValid()) {
         return;
     }
 
-    analyzer::TrackSenseStore::save(pTrack->getLocation(), result);
     const bool enableMagicCues =
             m_pConfig && m_pConfig->getValue(kTrackSenseMagicCuesKey, true);
-    applyStructureToTrack(pTrack, result, enableMagicCues, false);
+    applyStructureToTrack(pTrack, result, enableMagicCues, false, &result.generatedCues);
+    analyzer::TrackSenseStore::save(pTrack->getLocation(), result);
 }
 
 // static
@@ -97,11 +112,14 @@ void AnalyzerTrackSense::clearAiMagicCues(const TrackPointer& pTrack) {
     if (!pTrack) {
         return;
     }
+    const auto stored = analyzer::TrackSenseStore::load(pTrack->getLocation());
     const QList<CuePointer> existingCues = pTrack->getCuePoints();
     for (const CuePointer& pCue : existingCues) {
         if (pCue && pCue->getType() == CueType::HotCue &&
                 pCue->getHotCue() != Cue::kNoHotCue &&
-                isAiMagicCue(pCue)) {
+                (stored && stored->algorithmVersion > 0
+                                ? matchesGeneratedCue(pCue, stored->generatedCues)
+                                : isLegacyMagicCue(pCue))) {
             pTrack->removeCue(pCue);
         }
     }
@@ -112,7 +130,8 @@ void AnalyzerTrackSense::applyStructureToTrack(
         const TrackPointer& pTrack,
         const analyzer::TrackSenseResult& result,
         bool enableMagicCues,
-        bool replaceAiCues) {
+        bool replaceAiCues,
+        std::vector<analyzer::TrackSenseMagicCue>* pGenerated) {
     if (!pTrack || !result.isValid()) {
         return;
     }
@@ -169,7 +188,14 @@ void AnalyzerTrackSense::applyStructureToTrack(
     if (replaceAiCues) {
         clearAiMagicCues(pTrack);
     }
+    addMagicCues(pTrack, result, replaceAiCues, pGenerated);
+}
 
+void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
+        const analyzer::TrackSenseResult& result,
+        bool fillFreeSlots,
+        std::vector<analyzer::TrackSenseMagicCue>* pGenerated) {
+    const auto pBeats = pTrack->getBeats();
     // Collect occupied hotcue slots so manual user cues are NEVER overwritten
     const QList<CuePointer> existingCues = pTrack->getCuePoints();
     bool hasManualHotCue = false;
@@ -183,7 +209,7 @@ void AnalyzerTrackSense::applyStructureToTrack(
             }
         }
     }
-    if (!replaceAiCues && hasManualHotCue) {
+    if (!fillFreeSlots && hasManualHotCue) {
         return;
     }
 
@@ -204,17 +230,101 @@ void AnalyzerTrackSense::applyStructureToTrack(
         }
         // The DSP already chose the downbeat. The first beat in the file
         // may be a pickup, so it cannot define the phase of a second bar grid.
-        const double snappedFrame = snapToGrid(mc.startFrame);
+        auto position = audio::FramePos(mc.startFrame);
+        if (pBeats) {
+            const auto closest = pBeats->findClosestBeat(position);
+            if (closest.isValid()) {
+                position = closest;
+            }
+        }
         if (CuePointer pCue = pTrack->createAndAddCue(
                     CueType::HotCue,
                     slot,
-                    audio::FramePos(snappedFrame),
+                    position,
                     audio::kInvalidFramePos,
                     RgbColor(mc.colorRgb))) {
             pCue->setLabel(mc.label);
             slotOccupied[slot] = true;
+            if (pGenerated) {
+                pGenerated->push_back({slot, position.value(), mc.label, mc.colorRgb});
+            }
         }
     }
+}
+
+std::optional<analyzer::TrackSenseResult> AnalyzerTrackSense::scanFile(
+        const TrackPointer& pTrack, const std::atomic_bool* cancel) {
+    AudioSource::OpenParams openParams;
+    openParams.setChannelCount(kAnalysisMaxChannels);
+    AudioSourcePointer audioSource = SoundSourceProxy(pTrack).openAudioSource(openParams);
+    if (!audioSource) {
+        return std::nullopt;
+    }
+    const auto sr = audioSource->getSignalInfo().getSampleRate();
+    const auto ch = audioSource->getSignalInfo().getChannelCount();
+    if (!sr.isValid() || ch <= 0 || audioSource->frameLength() <= 0) {
+        return std::nullopt;
+    }
+
+    analyzer::TrackSenseDsp dsp;
+    dsp.initialize(
+            static_cast<double>(sr.value()),
+            static_cast<int>(ch),
+            static_cast<double>(audioSource->frameLength()));
+
+    SampleBuffer buffer(kAnalysisFramesPerChunk * ch);
+    IndexRange remaining = audioSource->frameIndexRange();
+    while (!remaining.empty()) {
+        if (cancel && cancel->load()) {
+            return std::nullopt;
+        }
+        const auto chunk = remaining.splitAndShrinkFront(
+                std::min<SINT>(kAnalysisFramesPerChunk, remaining.length()));
+        const auto readable = audioSource->readSampleFrames(
+                WritableSampleFrames(chunk, SampleBuffer::WritableSlice(buffer)));
+        const SINT readFrames = readable.frameIndexRange().length();
+        // Some decoders refine the end position while reading the last chunk.
+        const auto available = audioSource->frameIndexRange();
+        remaining = intersect(remaining, available);
+        if (readFrames != intersect(chunk, available).length()) {
+            return std::nullopt;
+        }
+        dsp.processSamples(buffer.data(), readFrames * static_cast<int>(ch));
+    }
+
+    double firstSound = 0.0;
+    if (const CuePointer pN60 = pTrack->findCueByType(CueType::N60dBSound)) {
+        if (pN60->getPosition().isValid()) {
+            firstSound = pN60->getPosition().value();
+        }
+    }
+    const auto res = dsp.finalize(pTrack->getBeats(), pTrack->getBpm(), firstSound);
+    if (!res.isValid()) {
+        return std::nullopt;
+    }
+    return res;
+}
+
+void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
+        analyzer::TrackSenseResult* pResult,
+        const std::vector<analyzer::TrackSenseMagicCue>& previous,
+        bool replaceAll) {
+    if (!pTrack || !pResult || !pResult->isValid()) {
+        return;
+    }
+    for (const auto& pCue : pTrack->getCuePoints()) {
+        if (!pCue || pCue->getType() != CueType::HotCue ||
+                pCue->getHotCue() < 0 || pCue->getHotCue() >= 8) {
+            continue;
+        }
+        // Never infer ownership from a name or color alone. A moved,
+        // relabeled, recolored or reassigned cue belongs to the user.
+        if (replaceAll || matchesGeneratedCue(pCue, previous)) {
+            pTrack->removeCue(pCue);
+        }
+    }
+    pResult->generatedCues.clear();
+    addMagicCues(pTrack, *pResult, true, &pResult->generatedCues);
 }
 
 void AnalyzerTrackSense::cleanup() {

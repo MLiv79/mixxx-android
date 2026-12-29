@@ -5939,4 +5939,71 @@ Do you want to select an input device?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>TrackSenseBatch</name>
+    <message>
+        <source>Stopping…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop TrackSense Smart</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TrackSense Smart · Analyze collection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the collection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1/%2 · Saved %3 · Skipped %4 · Failed %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update sections and Hot Cues only. Stopping keeps completed tracks.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only tracks without TrackSense</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing or outdated analyses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace manual Hot Cues too</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This permanently replaces all Hot Cues on pads 1–8 for the selected tracks. Saved loops are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manual, edited and unrecognized cues are kept. TrackSense updates its own cues and fills free pads.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace and scan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>
