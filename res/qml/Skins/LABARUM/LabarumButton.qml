@@ -9,11 +9,11 @@ Rectangle {
     property string subtext: ""
     property bool active: false
     property bool disabled: false
-    property color activeColor: "#2b92ff"
-    property color idleColor: "#141923"
+    property color activeColor: stageStyle.accent
+    property color idleColor: stageStyle.key
     property color pressedColor: "#232c3d"
-    property color borderColor: "#283244"
-    property color textColor: "#dce5f2"
+    property color borderColor: stageStyle.edge
+    property color textColor: (stageStyle.onyx ? stageStyle.text : "#dce5f2")
     property color activeTextColor: "#ffffff"
     property int fontSize: 10
     property bool bold: true
@@ -46,9 +46,9 @@ Rectangle {
 
     radius: buttonRadius
     border.width: 1
-    border.color: root.disabled ? "#1f2530" : (root.active ? Qt.lighter(root.activeColor, 1.3) : root.borderColor)
+    border.color: root.disabled ? (stageStyle.onyx ? stageStyle.edge : "#1f2530") : (root.active ? Qt.lighter(root.activeColor, 1.3) : root.borderColor)
     color: {
-        if (root.disabled) return "#0e1218";
+        if (root.disabled) return (stageStyle.onyx ? stageStyle.panel : "#0e1218");
         if (mouseArea.pressed) return root.active ? Qt.darker(root.activeColor, 1.15) : root.pressedColor;
         if (root.active) return Qt.darker(root.activeColor, 1.45);
         return root.idleColor;
@@ -97,7 +97,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: root.disabled ? "#8f9eb5" : (root.active ? root.activeTextColor : root.textColor)
+            color: root.disabled ? stageStyle.muted : (root.active ? root.activeTextColor : root.textColor)
             font.bold: root.bold
             font.pixelSize: root.fontSize
             text: root.text
@@ -107,7 +107,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: root.active ? "#e3efff" : "#7c8ba1"
+            color: root.active ? "#e3efff" : stageStyle.hint
             font.pixelSize: root.compact ? Math.max(7, root.fontSize - 2) : Math.max(9, root.fontSize - 2)
             text: root.subtext
         }

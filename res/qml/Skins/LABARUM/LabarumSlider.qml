@@ -12,7 +12,7 @@ Item {
     property bool centerBar: false
     property bool disabled: false
     property double defaultValue: horizontal ? 0.5 : 1.0
-    property color accentColor: "#2b92ff"
+    property color accentColor: stageStyle.accent
     property color capColor: "#d9e3f0"
     property string accessibleName: ""
 
@@ -54,8 +54,8 @@ Item {
         width: root.horizontal ? Math.max(8, parent.width - root.trackMargin * 2) : 4
         height: root.horizontal ? 4 : Math.max(8, parent.height - root.trackMargin * 2)
         radius: 2
-        color: "#090c11"
-        border.color: "#222a38"
+        color: (stageStyle.onyx ? stageStyle.panel : "#090c11")
+        border.color: (stageStyle.onyx ? stageStyle.edge : "#222a38")
         border.width: 1
 
         // Center detent mark (for crossfader) or active fill bar (for channel volume)
@@ -84,7 +84,7 @@ Item {
             height: parent.height * delta
             y: root.val >= 0.5 ? (parent.height * 0.5 - height) : (parent.height * 0.5)
             radius: 2
-            color: delta < 0.015 ? "#24e07a" : root.accentColor
+            color: delta < 0.015 ? stageStyle.play : root.accentColor
         }
     }
 

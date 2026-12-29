@@ -11,6 +11,14 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ## Modifiche integrate
 
+### Skin Android
+
+- **ONYX e ONYX √** — Due varianti basate su LABARUM con fondo nero,
+  forme d’onda più alte e barre TrackSense compatte. ONYX usa jog circolari
+  metallici e colori titanio e champagne. ONYX √ usa display touch rettangolari
+  e colori acciaio e rubino. Il selettore delle forme d’onda permette di
+  alternare i colori dei deck e le palette di Mixxx.
+
 ### Controller Hercules DJControl Inpulse 500
 
 - **Effetti** (`84ac1cd077`) — Selezione e intensità indipendenti sui deck 1

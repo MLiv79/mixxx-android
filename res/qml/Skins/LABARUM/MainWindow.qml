@@ -3,6 +3,7 @@ import "../.." as Skin
 import "../../Deck" as DeckComponent
 import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
+import QtCore as Core
 import QtQuick 2.12
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -20,6 +21,20 @@ Item {
 
     required property ApplicationWindow applicationWindow
     property var menuBar: null
+
+    Core.Settings {
+        id: stageSettings
+        category: "Onyx"
+        property bool deckWaveforms: true
+    }
+
+    // Shared by the deck, mixer and effects components in this creation context.
+    property string stageVariant: ""
+    StageStyle {
+        id: stageStyle
+        variant: root.stageVariant
+        deckWaveforms: stageSettings.deckWaveforms
+    }
 
     readonly property int numDecks: 4
     readonly property int numSamplers: 16
@@ -169,7 +184,32 @@ Item {
     readonly property var deck1Player: Mixxx.PlayerManager.getPlayer("[Channel1]")
     readonly property var deck2Player: Mixxx.PlayerManager.getPlayer("[Channel2]")
 
-    readonly property var skinTheme: ({
+    readonly property var skinTheme: stageStyle.onyx ? ({
+            accentColor: stageStyle.accent,
+            backgroundColor: "#000000",
+            sunkenBackgroundColor: "#000000",
+            darkGray: stageStyle.panel,
+            darkGray2: stageStyle.key,
+            darkGray3: stageStyle.edge,
+            darkGray4: stageStyle.panel,
+            textColor: stageStyle.text,
+            panelSplitterBackground: "#000000",
+            libraryScrollHandle: "#454545",
+            libraryScrollHandleHovered: "#666666",
+            libraryScrollHandlePressed: stageStyle.accent,
+            libraryScrollTrack: stageStyle.key,
+            libraryActionBackground: stageStyle.key,
+            libraryActionDisabledBackground: stageStyle.panel,
+            libraryActionText: stageStyle.text,
+            libraryActionDisabledText: stageStyle.muted,
+            libraryDeck1Background: Qt.darker(stageStyle.left, 1.6),
+            libraryDeck1Pressed: stageStyle.left,
+            libraryDeck2Background: Qt.darker(stageStyle.right, 1.6),
+            libraryDeck2Pressed: stageStyle.right,
+            libraryConfirmBackground: Qt.darker(stageStyle.accent, 1.6),
+            libraryKeyMatchColor: stageStyle.play,
+            libraryKeyMatchBackground: Qt.rgba(stageStyle.play.r, stageStyle.play.g, stageStyle.play.b, 0.1)
+        }) : ({
             "accentColor": "#2b92ff",
             "backgroundColor": "#090c12",
             "sunkenBackgroundColor": "#06080c",
@@ -286,7 +326,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#070a0f"
+        color: (stageStyle.onyx ? "#000000" : "#070a0f")
     }
 
     ColumnLayout {
@@ -301,8 +341,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: root.phoneLandscape ? 30 : (root.compact ? 32 : 36)
             radius: 6
-            color: "#0e131d"
-            border.color: "#1e2738"
+            color: stageStyle.header
+            border.color: stageStyle.headerBorder
             border.width: 1
 
             RowLayout {
@@ -332,8 +372,8 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 74
                             radius: 4
-                            color: "#131b2b"
-                            border.color: "#2b92ff"
+                            color: (stageStyle.onyx ? stageStyle.panel : "#131b2b")
+                            border.color: stageStyle.accent
                             border.width: 1
 
                             Text {
@@ -342,7 +382,7 @@ Item {
                                 font.bold: true
                                 font.pixelSize: 10
                                 font.letterSpacing: 1
-                                text: "LABARUM"
+                                text: stageStyle.onyx ? (stageStyle.digital ? "ONYX \u221a" : "ONYX") : "LABARUM"
                             }
                         }
 
@@ -354,7 +394,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 46 : 58
                             active: root.stationPanel === "" && root.viewMode === 0
-                            activeColor: "#2b92ff"
+                            activeColor: stageStyle.accent
                             text: "STAGE"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: {
@@ -369,7 +409,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 42 : 54
                             active: root.stationPanel === "" && root.viewMode === 1
-                            activeColor: "#2b92ff"
+                            activeColor: stageStyle.accent
                             text: "WAVE"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: {
@@ -384,7 +424,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 34 : 46
                             active: root.stationPanel === "" && root.viewMode === 2
-                            activeColor: "#2b92ff"
+                            activeColor: stageStyle.accent
                             text: "LIB"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: {
@@ -399,7 +439,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 30 : 42
                             active: root.stationPanel === "fx"
-                            activeColor: "#d455ff"
+                            activeColor: (stageStyle.onyx ? stageStyle.accent : "#d455ff")
                             text: "FX"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: root.toggleStation("fx")
@@ -411,7 +451,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 52 : 66
                             active: root.stationPanel === "groove"
-                            activeColor: "#24e07a"
+                            activeColor: stageStyle.play
                             text: "GROOVE"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: root.toggleStation("groove")
@@ -423,7 +463,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: (root.phoneLandscape || root.phone) ? 56 : 70
                             active: root.stationPanel === "samples"
-                            activeColor: "#ff951c"
+                            activeColor: stageStyle.cue
                             text: "SAMPLES"
                             fontSize: (root.phoneLandscape || root.phone) ? 10 : 11
                             onClicked: root.toggleStation("samples")
@@ -445,7 +485,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 38
                             active: root.show4Decks
-                            activeColor: "#b86bff"
+                            activeColor: stageStyle.effectParameter
                             text: root.show4Decks ? "4D" : "2D"
                             fontSize: 11
                             onClicked: root.show4Decks = !root.show4Decks
@@ -456,7 +496,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 38
                             active: root.zenMode
-                            activeColor: "#00e5ff"
+                            activeColor: (stageStyle.onyx ? stageStyle.accent : "#00e5ff")
                             text: "ZEN"
                             fontSize: 11
                             onClicked: root.zenMode = !root.zenMode
@@ -467,7 +507,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 76
                             active: root.dockedLib
-                            activeColor: "#24e07a"
+                            activeColor: stageStyle.play
                             text: root.dockedLib ? "LIB DOCK" : "LIB ▲"
                             fontSize: 11
                             onClicked: {
@@ -482,7 +522,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: root.phoneLandscape ? 54 : 68
                             active: root.showBeatFx
-                            activeColor: "#38bdf8"
+                            activeColor: stageStyle.fx
                             text: "BEAT FX"
                             fontSize: root.phoneLandscape ? 10 : 11
                             onClicked: {
@@ -499,7 +539,7 @@ Item {
                             visible: !root.phoneLandscape && root.itemShown("load1")
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 38
-                            activeColor: "#29a8ff"
+                            activeColor: stageStyle.left
                             text: "LD1"
                             fontSize: 11
                             onClicked: root.openQuickLoad("[Channel1]")
@@ -509,7 +549,7 @@ Item {
                             visible: !root.phoneLandscape && root.itemShown("load2")
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 38
-                            activeColor: "#ff7b24"
+                            activeColor: stageStyle.right
                             text: "LD2"
                             fontSize: 11
                             onClicked: root.openQuickLoad("[Channel2]")
@@ -518,12 +558,19 @@ Item {
                         Item { Layout.fillWidth: true; Layout.minimumWidth: 2 }
 
                         DeckComponent.WaveStyleButton {
+                            skinPalette: stageStyle.onyx ? ({
+                                idx: -1, name: root.stageVariant === "digital" ? "ONYX \u221a" : "ONYX",
+                                desc: qsTr("Deck colors"), low: stageStyle.left,
+                                mid: stageStyle.text, high: stageStyle.right
+                            }) : null
+                            useSkinPalette: stageStyle.tintWaves
+                            onSkinPaletteSelected: selected => stageSettings.deckWaveforms = selected
                             visible: root.itemShown("wavestyle")
                             Layout.preferredHeight: parent.height
                             compact: root.compact || root.phoneLandscape
-                            surfaceColor: "#141a26"
-                            borderColor: "#2a354a"
-                            accentColor: "#2b92ff"
+                            surfaceColor: (stageStyle.onyx ? stageStyle.key : "#141a26")
+                            borderColor: (stageStyle.onyx ? stageStyle.edge : "#2a354a")
+                            accentColor: stageStyle.accent
                         }
 
                         LabarumButton {
@@ -532,7 +579,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: root.phoneLandscape ? 30 : 38
                             active: d1QuantizeCtrl.value > 0 || d2QuantizeCtrl.value > 0
-                            activeColor: "#ff9d1c"
+                            activeColor: stageStyle.loop
                             text: "Q"
                             fontSize: root.phoneLandscape ? 10 : 11
                             onClicked: {
@@ -572,7 +619,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: root.phoneLandscape ? 42 : 52
                             active: headSplitControl.value > 0
-                            activeColor: "#ff951c"
+                            activeColor: stageStyle.cue
                             text: "SPLIT"
                             fontSize: root.phoneLandscape ? 10 : 11
                             onClicked: headSplitControl.value = headSplitControl.value > 0 ? 0 : 1
@@ -584,7 +631,7 @@ Item {
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 58
                             active: true
-                            activeColor: Mixxx.Stems.hold !== "" ? "#ffb020" : "#24e07a"
+                            activeColor: Mixxx.Stems.hold !== "" ? stageStyle.monitor : stageStyle.play
                             text: Mixxx.Stems.hold !== ""
                                 ? `⏸ ${Mixxx.Stems.pendingCount}`
                                 : `${Math.round(Mixxx.Stems.progress * 100)}%`
@@ -608,7 +655,7 @@ Item {
                     Layout.preferredHeight: parent.height
                     Layout.preferredWidth: root.phoneLandscape ? 30 : 34
                     active: settingsPopup.opened
-                    activeColor: "#2b92ff"
+                    activeColor: stageStyle.accent
                     text: "⚙"
                     fontSize: 12
                     onClicked: settingsPopup.open()
@@ -639,12 +686,21 @@ Item {
                         if (root.viewMode === 1) return Math.round(parent.height * 0.72);
                         if (root.zenMode) return Math.round(parent.height * 0.42);
                         if (root.phoneLandscape) return Math.max(66, Math.round(parent.height * 0.21));
+                        if (stageStyle.onyx && !root.show4Decks) {
+                            // Reserve space for the transport, pads and optional dock.
+                            const dock = root.libVisibleInStage ? (root.libDockTall ? 0.40 : 0.30) : 0;
+                            const ratio = dock ? (stageStyle.digital ? 0.24 : 0.22)
+                                               : (stageStyle.digital ? 0.37 : 0.35);
+                            const limit = parent.height * (1 - dock) - (dock ? 340 : 400);
+                            return Math.round(Math.max(parent.height * (dock ? 0.19 : 0.29),
+                                    Math.min(parent.height * ratio, limit)));
+                        }
                         if (root.libVisibleInStage) return Math.round(parent.height * (root.show4Decks ? 0.25 : 0.19));
                         return Math.round(parent.height * (root.show4Decks ? 0.36 : 0.29));
                     }
                     radius: 6
-                    color: "#06080d"
-                    border.color: "#1c2434"
+                    color: (stageStyle.onyx ? "#000000" : "#06080d")
+                    border.color: (stageStyle.onyx ? stageStyle.edge : "#1c2434")
                     border.width: 1
                     clip: true
 
@@ -661,6 +717,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 spacing: 1
                                 Skin.WaveformDisplay {
+                                    skinTint: stageStyle.tint(group)
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     group: "[Channel3]"
@@ -668,7 +725,8 @@ Item {
                                     stemModeActive: !!(deck3CardLoader.item && deck3CardLoader.item.padMode === 3)
                                 }
                                 DeckComponent.TrackSenseBar {
-                                    visible: !root.phoneLandscape
+                                    slim: stageStyle.onyx && root.viewMode === 0 && !root.show4Decks
+                                    visible: !root.phoneLandscape && (!slim || hasStructure)
                                     Layout.fillWidth: true
                                     compact: true
                                     group: "[Channel3]"
@@ -677,6 +735,7 @@ Item {
                         }
 
                         Skin.WaveformDisplay {
+                            skinTint: stageStyle.tint(group)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: "[Channel1]"
@@ -684,7 +743,8 @@ Item {
                             stemModeActive: deck1Card.padMode === 3
                         }
                         DeckComponent.TrackSenseBar {
-                            visible: !root.phoneLandscape
+                            slim: stageStyle.onyx && root.viewMode === 0 && !root.show4Decks
+                            visible: !root.phoneLandscape && (!slim || hasStructure)
                             Layout.fillWidth: true
                             compact: root.compact || root.show4Decks || root.libVisibleInStage
                             group: "[Channel1]"
@@ -697,13 +757,13 @@ Item {
                             readonly property bool bothLoaded: !!(root.deck1Player && root.deck1Player.trackLoaded && root.deck2Player && root.deck2Player.trackLoaded)
                             readonly property var keyInfo: bothLoaded
                                 ? root.keyCompatibility(Mixxx.KeyUtils.camelotFromKey(d1Key.value), Mixxx.KeyUtils.camelotFromKey(d2Key.value))
-                                : ({ label: "", color: "#7c8ba1" })
+                                : ({ label: "", color: stageStyle.hint })
                             readonly property double bpmDelta: d2BpmCtrl.value - d1BpmCtrl.value
 
                             visible: bothLoaded && (!root.phoneLandscape || root.height >= 410)
                             Layout.fillWidth: true
                             Layout.preferredHeight: root.phoneLandscape ? 14 : 16
-                            color: "#0d121b"
+                            color: (stageStyle.onyx ? stageStyle.panel : "#0d121b")
 
                             RowLayout {
                                 anchors.fill: parent
@@ -712,14 +772,14 @@ Item {
                                 spacing: 10
 
                                 Text {
-                                    color: "#29a8ff"
+                                    color: stageStyle.left
                                     font.bold: true
                                     font.pixelSize: 9
                                     text: `D1 ${d1BpmCtrl.value.toFixed(1)}`
                                 }
 
                                 Text {
-                                    color: Math.abs(syncBridge.bpmDelta) < 0.2 ? "#24e07a" : "#95a5bd"
+                                    color: Math.abs(syncBridge.bpmDelta) < 0.2 ? stageStyle.play : (stageStyle.onyx ? stageStyle.muted : "#95a5bd")
                                     font.bold: true
                                     font.pixelSize: 9
                                     text: `Δ ${(syncBridge.bpmDelta >= 0 ? "+" : "") + syncBridge.bpmDelta.toFixed(1)} BPM`
@@ -764,8 +824,8 @@ Item {
                                     Layout.preferredHeight: 13
                                     Layout.preferredWidth: psyncLabel.implicitWidth + 10
                                     radius: 3
-                                    color: psyncBridgeMouse.pressed ? "#2b92ff" : "#152338"
-                                    border.color: "#2b92ff"
+                                    color: psyncBridgeMouse.pressed ? stageStyle.accent : "#152338"
+                                    border.color: stageStyle.accent
                                     border.width: 1
 
                                     Text {
@@ -793,7 +853,7 @@ Item {
                                 }
 
                                 Text {
-                                    color: "#ff7b24"
+                                    color: stageStyle.right
                                     font.bold: true
                                     font.pixelSize: 9
                                     text: `D2 ${d2BpmCtrl.value.toFixed(1)}`
@@ -802,12 +862,14 @@ Item {
                         }
 
                         DeckComponent.TrackSenseBar {
-                            visible: !root.phoneLandscape
+                            slim: stageStyle.onyx && root.viewMode === 0 && !root.show4Decks
+                            visible: !root.phoneLandscape && (!slim || hasStructure)
                             Layout.fillWidth: true
                             compact: root.compact || root.show4Decks || root.libVisibleInStage
                             group: "[Channel2]"
                         }
                         Skin.WaveformDisplay {
+                            skinTint: stageStyle.tint(group)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: "[Channel2]"
@@ -823,12 +885,14 @@ Item {
                             sourceComponent: ColumnLayout {
                                 spacing: 1
                                 DeckComponent.TrackSenseBar {
-                                    visible: !root.phoneLandscape
+                                    slim: stageStyle.onyx && root.viewMode === 0 && !root.show4Decks
+                                    visible: !root.phoneLandscape && (!slim || hasStructure)
                                     Layout.fillWidth: true
                                     compact: true
                                     group: "[Channel4]"
                                 }
                                 Skin.WaveformDisplay {
+                                    skinTint: stageStyle.tint(group)
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     group: "[Channel4]"
@@ -865,7 +929,7 @@ Item {
                             LabarumButton {
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 active: !root.bankCDMobile
-                                activeColor: "#29a8ff"
+                                activeColor: stageStyle.left
                                 text: "DECK 1"
                                 fontSize: 11
                                 onClicked: root.bankCDMobile = false
@@ -873,7 +937,7 @@ Item {
                             LabarumButton {
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 active: root.bankCDMobile
-                                activeColor: "#24e07a"
+                                activeColor: stageStyle.play
                                 text: "DECK 3"
                                 fontSize: 11
                                 onClicked: root.bankCDMobile = true
@@ -886,7 +950,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: "[Channel1]"
-                            deckAccent: "#29a8ff"
+                            deckAccent: stageStyle.left
                             compact: root.compact || root.libVisibleInStage
                             zenMode: root.zenMode
                             onLoadRequested: g => root.openQuickLoad(g)
@@ -936,7 +1000,7 @@ Item {
                             LabarumButton {
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 active: !root.bankCDMobile
-                                activeColor: "#ff7b24"
+                                activeColor: stageStyle.right
                                 text: "DECK 2"
                                 fontSize: 11
                                 onClicked: root.bankCDMobile = false
@@ -944,7 +1008,7 @@ Item {
                             LabarumButton {
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 active: root.bankCDMobile
-                                activeColor: "#b86bff"
+                                activeColor: stageStyle.effectParameter
                                 text: "DECK 4"
                                 fontSize: 11
                                 onClicked: root.bankCDMobile = true
@@ -957,7 +1021,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: "[Channel2]"
-                            deckAccent: "#ff7b24"
+                            deckAccent: stageStyle.right
                             compact: root.compact || root.libVisibleInStage
                             rightSide: true
                             zenMode: root.zenMode
@@ -1001,8 +1065,8 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     radius: 6
-                    color: "#0e131d"
-                    border.color: "#1e2738"
+                    color: stageStyle.header
+                    border.color: stageStyle.headerBorder
                     border.width: 1
 
                     RowLayout {
@@ -1011,7 +1075,7 @@ Item {
                         anchors.rightMargin: 10
                         spacing: 10
 
-                        Text { color: "#29a8ff"; font.bold: true; font.pixelSize: 10; text: "DECK 1" }
+                        Text { color: stageStyle.left; font.bold: true; font.pixelSize: 10; text: "DECK 1" }
 
                         LabarumSlider {
                             Layout.fillWidth: true
@@ -1021,11 +1085,11 @@ Item {
                             key: "crossfader"
                             accessibleName: "Crossfader"
                             disabled: xfaderDisabledControl.value > 0
-                            accentColor: "#2b92ff"
+                            accentColor: stageStyle.accent
                             defaultValue: 0.5
                         }
 
-                        Text { color: "#ff7b24"; font.bold: true; font.pixelSize: 10; text: "DECK 2" }
+                        Text { color: stageStyle.right; font.bold: true; font.pixelSize: 10; text: "DECK 2" }
                     }
                 }
 
@@ -1038,8 +1102,8 @@ Item {
 
                     Repeater {
                         model: [
-                            { group: "[Channel1]", color: "#29a8ff", label: "DECK 1" },
-                            { group: "[Channel2]", color: "#ff7b24", label: "DECK 2" }
+                            { group: "[Channel1]", color: stageStyle.left, label: "DECK 1" },
+                            { group: "[Channel2]", color: stageStyle.right, label: "DECK 2" }
                         ]
 
                         Rectangle {
@@ -1051,7 +1115,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 6
-                            color: "#0e131d"
+                            color: stageStyle.header
                             border.color: modelData.color
                             border.width: 1
 
@@ -1109,7 +1173,7 @@ Item {
                                             group: waveDeckStrip.modelData.group
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
-                                            color: "#8f9eb5"
+                                            color: stageStyle.muted
                                             font.pixelSize: root.phoneLandscape ? 9 : 10
                                             text: waveDeckStrip.wp?.trackLoaded
                                                 ? `${wBpm.value.toFixed(1)} BPM · ${camelot || "--"} · ${waveDeckStrip.wp.currentTrack?.artist || ""}`
@@ -1123,7 +1187,7 @@ Item {
                                         Layout.minimumWidth: 32
                                         Layout.fillHeight: true
                                         active: wCue.value > 0
-                                        activeColor: "#ff951c"
+                                        activeColor: stageStyle.cue
                                         text: "CUE"
                                         fontSize: root.phoneLandscape ? 9 : 11
                                         onPressed: wCue.value = 1
@@ -1135,7 +1199,7 @@ Item {
                                         Layout.minimumWidth: 38
                                         Layout.fillHeight: true
                                         active: wPlay.value > 0
-                                        activeColor: "#24e07a"
+                                        activeColor: stageStyle.play
                                         text: wPlay.value > 0 ? (root.phoneLandscape ? "||" : "|| PAUSE") : "PLAY"
                                         fontSize: root.phoneLandscape ? 9 : 11
                                         onClicked: wPlay.value = wPlay.value > 0 ? 0 : 1
@@ -1146,7 +1210,7 @@ Item {
                                         Layout.minimumWidth: 32
                                         Layout.fillHeight: true
                                         active: wSync.value > 0
-                                        activeColor: "#29a8ff"
+                                        activeColor: stageStyle.left
                                         text: "SYNC"
                                         fontSize: root.phoneLandscape ? 9 : 11
                                         onClicked: wSync.value = wSync.value > 0 ? 0 : 1
@@ -1166,8 +1230,8 @@ Item {
                                         Layout.minimumWidth: root.phoneLandscape ? 56 : 90
                                         Layout.fillHeight: true
                                         radius: 4
-                                        color: "#06090f"
-                                        border.color: "#1e2738"
+                                        color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
+                                        border.color: stageStyle.headerBorder
                                         border.width: 1
                                         clip: true
 
@@ -1249,8 +1313,8 @@ Item {
 
                         Repeater {
                             model: [
-                                { group: "[Channel1]", color: "#29a8ff", label: "D1" },
-                                { group: "[Channel2]", color: "#ff7b24", label: "D2" }
+                                { group: "[Channel1]", color: stageStyle.left, label: "D1" },
+                                { group: "[Channel2]", color: stageStyle.right, label: "D2" }
                             ]
 
                             Rectangle {
@@ -1262,7 +1326,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 radius: 5
-                                color: "#0e131d"
+                                color: stageStyle.header
                                 border.color: modelData.color
                                 border.width: 1
 
@@ -1303,7 +1367,7 @@ Item {
                                         Layout.preferredWidth: 42
                                         Layout.fillHeight: true
                                         active: libPlay.value > 0
-                                        activeColor: "#24e07a"
+                                        activeColor: stageStyle.play
                                         text: libPlay.value > 0 ? "||" : "PLAY"
                                         onClicked: libPlay.value = libPlay.value > 0 ? 0 : 1
                                     }
@@ -1322,7 +1386,7 @@ Item {
                         Layout.maximumHeight: 20
                         radius: 4
                         color: "#0e1420"
-                        border.color: "#1e2738"
+                        border.color: stageStyle.headerBorder
                         border.width: 1
 
                         RowLayout {
@@ -1332,7 +1396,7 @@ Item {
                             spacing: 6
 
                             Text {
-                                color: "#24e07a"
+                                color: stageStyle.play
                                 font.bold: true
                                 font.pixelSize: 9
                                 text: "LIB DOCK · TRACKS / CRATES / DEEZER / USB"
@@ -1344,7 +1408,7 @@ Item {
                                 Layout.preferredWidth: 42
                                 Layout.preferredHeight: 16
                                 active: root.libDockTall
-                                activeColor: "#2b92ff"
+                                activeColor: stageStyle.accent
                                 text: root.libDockTall ? "SLIM" : "TALL"
                                 fontSize: 9
                                 onClicked: root.libDockTall = !root.libDockTall
@@ -1353,7 +1417,7 @@ Item {
                             LabarumButton {
                                 Layout.preferredWidth: 42
                                 Layout.preferredHeight: 16
-                                activeColor: "#2b92ff"
+                                activeColor: stageStyle.accent
                                 text: "FULL"
                                 fontSize: 9
                                 onClicked: root.viewMode = 2
@@ -1432,9 +1496,9 @@ Item {
                 anchors.fill: parent
                 sourceComponent: Skin.SamplerStation {
                     panelColor: "#090c12"
-                    headerColor: "#0e131d"
+                    headerColor: stageStyle.header
                     cardColor: "#141a27"
-                    borderColor: "#222b3d"
+                    borderColor: (stageStyle.onyx ? stageStyle.edge : "#222b3d")
                     onCloseRequested: root.stationPanel = ""
                     onPickLibraryForSampler: samplerNum => root.openQuickLoad("[Sampler" + samplerNum + "]")
                 }
@@ -1493,7 +1557,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         active: root.stationPanel === "mixer"
-                        activeColor: "#38bdf8"
+                        activeColor: stageStyle.fx
                         text: "MIXER"
                         fontSize: 11
                         onClicked: root.stationPanel = (root.stationPanel === "mixer" ? "" : "mixer")
@@ -1502,7 +1566,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         active: root.stationPanel === "beatfx"
-                        activeColor: "#b86bff"
+                        activeColor: stageStyle.effectParameter
                         text: "BEAT FX"
                         fontSize: 11
                         onClicked: root.stationPanel = (root.stationPanel === "beatfx" ? "" : "beatfx")
@@ -1511,7 +1575,7 @@ Item {
                         Layout.preferredWidth: 46
                         Layout.fillHeight: true
                         active: root.bankCDMobile
-                        activeColor: "#24e07a"
+                        activeColor: stageStyle.play
                         text: root.bankCDMobile ? "C/D" : "A/B"
                         fontSize: 10
                         onClicked: {
@@ -1528,8 +1592,8 @@ Item {
                     Layout.minimumHeight: 70
                     Layout.maximumHeight: 92
                     radius: 6
-                    color: "#06080d"
-                    border.color: "#1c2434"
+                    color: (stageStyle.onyx ? "#000000" : "#06080d")
+                    border.color: (stageStyle.onyx ? stageStyle.edge : "#1c2434")
                     border.width: 1
                     clip: true
 
@@ -1539,6 +1603,7 @@ Item {
                         spacing: 1
 
                         Skin.WaveformDisplay {
+                            skinTint: stageStyle.tint(group)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: root.bankCDMobile ? "[Channel3]" : "[Channel1]"
@@ -1546,6 +1611,7 @@ Item {
                             stemModeActive: !root.phoneDeckB && phoneDeckCard.padMode === 3
                         }
                         Skin.WaveformDisplay {
+                            skinTint: stageStyle.tint(group)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             group: root.bankCDMobile ? "[Channel4]" : "[Channel2]"
@@ -1562,7 +1628,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     group: root.bankCDMobile ? (root.phoneDeckB ? "[Channel4]" : "[Channel3]") : (root.phoneDeckB ? "[Channel2]" : "[Channel1]")
-                    deckAccent: root.bankCDMobile ? (root.phoneDeckB ? "#b86bff" : "#24e07a") : (root.phoneDeckB ? "#ff7b24" : "#29a8ff")
+                    deckAccent: root.bankCDMobile ? (root.phoneDeckB ? "#b86bff" : "#24e07a") : (root.phoneDeckB ? stageStyle.right : stageStyle.left)
                     compact: true
                     rightSide: root.phoneDeckB
                     zenMode: false
@@ -1637,8 +1703,8 @@ Item {
 
                 Repeater {
                     model: [
-                        { group: "[Channel1]", color: "#29a8ff", label: "DECK 1" },
-                        { group: "[Channel2]", color: "#ff7b24", label: "DECK 2" }
+                        { group: "[Channel1]", color: stageStyle.left, label: "DECK 1" },
+                        { group: "[Channel2]", color: stageStyle.right, label: "DECK 2" }
                     ]
 
                     Item {
@@ -1694,7 +1760,7 @@ Item {
                                     Layout.preferredWidth: 42
                                     Layout.fillHeight: true
                                     active: pwCue.value > 0
-                                    activeColor: "#ff951c"
+                                    activeColor: stageStyle.cue
                                     text: "CUE"
                                     fontSize: 11
                                     onPressed: pwCue.value = 1
@@ -1704,7 +1770,7 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     active: pwPlay.value > 0
-                                    activeColor: "#24e07a"
+                                    activeColor: stageStyle.play
                                     text: pwPlay.value > 0 ? "PAUSE" : "PLAY"
                                     fontSize: 11
                                     onClicked: pwPlay.value = pwPlay.value > 0 ? 0 : 1
@@ -1713,7 +1779,7 @@ Item {
                                     Layout.preferredWidth: 44
                                     Layout.fillHeight: true
                                     active: pwSync.value > 0
-                                    activeColor: "#29a8ff"
+                                    activeColor: stageStyle.left
                                     text: "SYNC"
                                     fontSize: 11
                                     onClicked: pwSync.value = pwSync.value > 0 ? 0 : 1
@@ -1721,6 +1787,7 @@ Item {
                             }
 
                             Skin.WaveformDisplay {
+                                skinTint: stageStyle.tint(group)
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 group: phoneWaveDeck.modelData.group

@@ -13,7 +13,7 @@ Item {
     property string accessibleName: ""
     property string killKey: ""
     property bool killInverted: false
-    property color accentColor: "#2b92ff"
+    property color accentColor: stageStyle.accent
     property double defaultValue: 0.5
     property bool compact: false
     property int knobSize: compact ? 24 : 32
@@ -79,9 +79,9 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: "#0b0e14"
+                color: (stageStyle.onyx ? stageStyle.panel : "#0b0e14")
                 border.width: 2
-                border.color: root.killed ? "#ff3b5c" : (dragMouse.pressed ? Qt.lighter(root.accentColor, 1.3) : (Math.abs(root.val - root.defaultValue) > 0.02 ? root.accentColor : "#2c3647"))
+                border.color: root.killed ? "#ff3b5c" : (dragMouse.pressed ? Qt.lighter(root.accentColor, 1.3) : (Math.abs(root.val - root.defaultValue) > 0.02 ? root.accentColor : (stageStyle.onyx ? stageStyle.edge : "#2c3647")))
             }
 
             // Center 12-o'clock reference tick
@@ -103,9 +103,9 @@ Item {
                 width: Math.max(8, parent.width - (root.knobSize <= 18 ? 6 : 8))
                 height: width
                 radius: width / 2
-                color: dragMouse.pressed ? "#252e3f" : "#18202c"
+                color: dragMouse.pressed ? "#252e3f" : (stageStyle.onyx ? stageStyle.key : "#18202c")
                 border.width: 1
-                border.color: "#323d50"
+                border.color: (stageStyle.onyx ? stageStyle.edge : "#323d50")
 
                 // Rotating indicator needle
                 Item {
@@ -170,7 +170,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                color: root.killed ? "#ff6b84" : "#95a5bd"
+                color: root.killed ? "#ff6b84" : (stageStyle.onyx ? stageStyle.muted : "#95a5bd")
                 font.bold: true
                 font.pixelSize: root.compact ? (root.knobSize <= 17 ? 7 : 8) : 9
                 text: root.label

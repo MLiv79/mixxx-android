@@ -19,17 +19,17 @@ Rectangle {
 
     // Adapt knobs into 2 columns when vertical height is shared with LIB DOCK or smaller screens,
     // and into 2 compact rows (HI/MID/LOW + TRIM/CFX) on short phones so faders keep full travel!
-    readonly property bool twoColKnobs: height > 0 && height < 475
+    readonly property bool twoColKnobs: height > 0 && height < (stageStyle.onyx ? 560 : 475)
     readonly property bool tightHeight: height > 0 && height < 380
     readonly property bool phoneShort: height > 0 && height < 320
 
     readonly property string leftGroup: (show4decks && bankCD) ? "[Channel3]" : "[Channel1]"
     readonly property string rightGroup: (show4decks && bankCD) ? "[Channel4]" : "[Channel2]"
-    readonly property color leftColor: (show4decks && bankCD) ? "#24e07a" : "#29a8ff"
-    readonly property color rightColor: (show4decks && bankCD) ? "#b86bff" : "#ff7b24"
+    readonly property color leftColor: (show4decks && bankCD) ? "#24e07a" : stageStyle.left
+    readonly property color rightColor: (show4decks && bankCD) ? "#b86bff" : stageStyle.right
 
-    color: "#0b0f17"
-    border.color: "#1e2636"
+    color: stageStyle.panel
+    border.color: stageStyle.panelBorder
     border.width: 1
     radius: 8
     clip: true
@@ -51,8 +51,8 @@ Rectangle {
 
         width: 6
         radius: 2
-        color: "#07090d"
-        border.color: "#1b2230"
+        color: (stageStyle.onyx ? stageStyle.panel : "#07090d")
+        border.color: (stageStyle.onyx ? stageStyle.edge : "#1b2230")
         border.width: 1
 
         Mixxx.ControlProxy {
@@ -176,8 +176,8 @@ Rectangle {
 
                     background: Rectangle {
                         radius: 3
-                        color: qfxEnableCtrl.value > 0 ? "#0c2230" : "#111622"
-                        border.color: qfxEnableCtrl.value > 0 ? "#24d4ff" : "#283347"
+                        color: qfxEnableCtrl.value > 0 ? "#0c2230" : stageStyle.pad
+                        border.color: qfxEnableCtrl.value > 0 ? stageStyle.filter : (stageStyle.onyx ? stageStyle.edge : "#283347")
                         border.width: 1
                     }
                     contentItem: Text {
@@ -187,7 +187,7 @@ Rectangle {
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
-                        color: qfxEnableCtrl.value > 0 ? "#7de8ff" : "#8b9bb3"
+                        color: qfxEnableCtrl.value > 0 ? (stageStyle.onyx ? stageStyle.accent : "#7de8ff") : "#8b9bb3"
                         font: cfxBox.font
                         text: cfxBox.displayText || "FILTER"
                     }
@@ -198,8 +198,8 @@ Rectangle {
                         implicitHeight: Math.min(200, contentItem.implicitHeight + 6)
                         padding: 3
                         background: Rectangle {
-                            color: "#0b0f17"
-                            border.color: "#24d4ff"
+                            color: stageStyle.panel
+                            border.color: stageStyle.filter
                             border.width: 1
                             radius: 5
                         }
@@ -263,7 +263,7 @@ Rectangle {
                     key: "parameter3"
                     killKey: "button_parameter3"
                     label: "HI"
-                    accentColor: "#dce6f5"
+                    accentColor: stageStyle.text
                     defaultValue: 0.5
                 }
                 LabarumKnob {
@@ -274,7 +274,7 @@ Rectangle {
                     key: "parameter2"
                     killKey: "button_parameter2"
                     label: "MID"
-                    accentColor: "#dce6f5"
+                    accentColor: stageStyle.text
                     defaultValue: 0.5
                 }
                 LabarumKnob {
@@ -285,7 +285,7 @@ Rectangle {
                     key: "parameter1"
                     killKey: "button_parameter1"
                     label: "LOW"
-                    accentColor: "#dce6f5"
+                    accentColor: stageStyle.text
                     defaultValue: 0.5
                 }
                 LabarumKnob {
@@ -299,7 +299,7 @@ Rectangle {
                     killKey: "enabled"
                     killInverted: true
                     label: qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF"
-                    accentColor: "#24d4ff"
+                    accentColor: stageStyle.filter
                     defaultValue: 0.5
                 }
             }
@@ -317,19 +317,19 @@ Rectangle {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
                         group: ch.eqGroup; key: "parameter3"; killKey: "button_parameter3"
-                        label: "HI"; accentColor: "#dce6f5"; defaultValue: 0.5
+                        label: "HI"; accentColor: stageStyle.text; defaultValue: 0.5
                     }
                     LabarumKnob {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
                         group: ch.eqGroup; key: "parameter2"; killKey: "button_parameter2"
-                        label: "MID"; accentColor: "#dce6f5"; defaultValue: 0.5
+                        label: "MID"; accentColor: stageStyle.text; defaultValue: 0.5
                     }
                     LabarumKnob {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
                         group: ch.eqGroup; key: "parameter1"; killKey: "button_parameter1"
-                        label: "LOW"; accentColor: "#dce6f5"; defaultValue: 0.5
+                        label: "LOW"; accentColor: stageStyle.text; defaultValue: 0.5
                     }
                 }
 
@@ -348,7 +348,7 @@ Rectangle {
                         compact: true; knobSize: 16
                         group: ch.qfxGroup; key: "super1"; killKey: "enabled"; killInverted: true
                         label: qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF"
-                        accentColor: "#24d4ff"; defaultValue: 0.5
+                        accentColor: stageStyle.filter; defaultValue: 0.5
                     }
                 }
             }
@@ -367,7 +367,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     active: pflCtrl.value > 0
-                    activeColor: "#ff9d1c"
+                    activeColor: stageStyle.loop
                     text: "CUE"
                     fontSize: root.phoneShort ? 9 : 10
                     onClicked: pflCtrl.value = pflCtrl.value > 0 ? 0 : 1
@@ -380,7 +380,7 @@ Rectangle {
                     Layout.preferredWidth: root.phoneShort ? 26 : 32
                     Layout.fillHeight: true
                     active: assignState !== 1
-                    activeColor: assignState === 0 ? "#29a8ff" : "#ff7b24"
+                    activeColor: assignState === 0 ? stageStyle.left : stageStyle.right
                     text: assignState === 0 ? "A" : (assignState === 2 ? "B" : "THRU")
                     fontSize: root.phoneShort ? 9 : 10
                     onClicked: orientCtrl.value = (assignState + 1) % 3
@@ -431,8 +431,8 @@ Rectangle {
             Layout.preferredHeight: Layout.minimumHeight
             Layout.maximumHeight: Layout.minimumHeight
             radius: 5
-            color: "#111622"
-            border.color: "#222b3c"
+            color: stageStyle.pad
+            border.color: (stageStyle.onyx ? stageStyle.edge : "#222b3c")
             border.width: 1
             clip: true
 
@@ -448,7 +448,7 @@ Rectangle {
                     group: "[Master]"
                     key: "headMix"
                     label: "MIX"
-                    accentColor: "#ffb020"
+                    accentColor: stageStyle.monitor
                     defaultValue: 0.5
                 }
                 LabarumKnob {
@@ -458,7 +458,7 @@ Rectangle {
                     group: "[Master]"
                     key: "headGain"
                     label: "PHN"
-                    accentColor: "#ffb020"
+                    accentColor: stageStyle.monitor
                     defaultValue: 0.5
                 }
                 LabarumKnob {
@@ -468,7 +468,7 @@ Rectangle {
                     group: "[Master]"
                     key: "gain"
                     label: "MAIN"
-                    accentColor: "#24e07a"
+                    accentColor: stageStyle.play
                     defaultValue: 0.5
                 }
 
@@ -526,7 +526,7 @@ Rectangle {
             Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                color: "#1e2636"
+                color: stageStyle.panelBorder
             }
 
             ChannelStrip {
@@ -544,8 +544,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: root.phoneShort ? 22 : (root.tightHeight ? 26 : 32)
             radius: 5
-            color: "#111622"
-            border.color: xfaderDisabledControl.value > 0 ? "#4a2512" : "#222b3c"
+            color: stageStyle.pad
+            border.color: xfaderDisabledControl.value > 0 ? "#4a2512" : (stageStyle.onyx ? stageStyle.edge : "#222b3c")
             border.width: 1
 
             LabarumSlider {
@@ -557,7 +557,7 @@ Rectangle {
                 key: "crossfader"
                 accessibleName: "Crossfader"
                 disabled: xfaderDisabledControl.value > 0
-                accentColor: "#2b92ff"
+                accentColor: stageStyle.accent
                 defaultValue: 0.5
             }
 

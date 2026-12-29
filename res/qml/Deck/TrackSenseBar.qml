@@ -9,17 +9,18 @@ Rectangle {
     id: root
 
     required property string group
+    property bool slim: false
     property bool compact: false
     readonly property var player: Mixxx.PlayerManager.getPlayer(root.group)
     readonly property bool trackLoaded: !!(player && player.trackLoaded)
     readonly property bool hasStructure: !!(player && player.hasTrackSense)
     readonly property bool analyzing: !!(player && player.trackSenseAnalyzing)
 
-    color: "#101318"
+    color: root.slim ? "#000000" : "#101318"
     border.color: "#222936"
-    border.width: 1
+    border.width: root.slim ? 0 : 1
     radius: 4
-    implicitHeight: root.compact ? 20 : 24
+    implicitHeight: root.slim ? 16 : root.compact ? 20 : 24
     visible: root.trackLoaded
 
     function nextPreTriggerAction(currentAction) {
@@ -104,7 +105,7 @@ Rectangle {
         // Phrase Meter: bars 1..barsPerPhrase in the active musical phrase
         Row {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.implicitHeight - 6
+            Layout.preferredHeight: root.slim ? 6 : root.implicitHeight - 6
             spacing: 2
             visible: root.hasStructure
 
@@ -143,7 +144,7 @@ Rectangle {
             color: rescanMouse.pressed ? "#0c4a6e" : "#151d28"
             border.color: root.analyzing ? "#38bdf8" : "#2d3a4b"
             border.width: 1
-            visible: root.hasStructure
+            visible: root.hasStructure && !root.slim
 
             Text {
                 id: rescanLbl

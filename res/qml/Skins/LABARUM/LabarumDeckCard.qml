@@ -20,8 +20,9 @@ Rectangle {
     id: root
 
     required property string group
-    property color deckAccent: "#29a8ff"
+    property color deckAccent: stageStyle.left
     property bool compact: false
+    readonly property bool wideDisplay: stageStyle.digital && width >= 340 && height >= 365
     property bool rightSide: false
     property bool zenMode: false
 
@@ -33,7 +34,7 @@ Rectangle {
     readonly property bool trackLoaded: !!(player && player.trackLoaded)
     readonly property bool hasTrackSense: !!(player && player.hasTrackSense)
     readonly property bool analyzingSense: !!(player && player.trackSenseAnalyzing)
-    readonly property color auraColor: (trackLoaded && hasTrackSense) ? player.currentSectionColor : root.deckAccent
+    readonly property color auraColor: (!stageStyle.onyx && trackLoaded && hasTrackSense) ? player.currentSectionColor : root.deckAccent
 
     // Responsive thresholds: width-aware (narrowDeck / veryNarrowDeck) + height-aware
     // (ultraCompact for tablet w/ LIB DOCK, phoneShort for smartphone landscape ~230-315dp).
@@ -48,8 +49,8 @@ Rectangle {
     property bool rollMode: false
     property bool showElapsed: false
 
-    color: "#0b0f17"
-    border.color: trackLoaded ? (playingControl.value > 0 ? root.auraColor : Qt.darker(root.auraColor, 1.5)) : "#1f2736"
+    color: stageStyle.panel
+    border.color: trackLoaded ? (playingControl.value > 0 ? root.auraColor : Qt.darker(root.auraColor, 1.5)) : (stageStyle.onyx ? stageStyle.edge : "#1f2736")
     border.width: (trackLoaded && playingControl.value > 0) ? 2 : 1
     radius: 8
     clip: true
@@ -129,7 +130,7 @@ Rectangle {
         anchors.right: parent.right
         height: root.trackLoaded ? 3 : 2
         radius: 2
-        color: root.trackLoaded ? root.auraColor : "#1f2736"
+        color: root.trackLoaded ? root.auraColor : (stageStyle.onyx ? stageStyle.edge : "#1f2736")
     }
 
     ColumnLayout {
@@ -151,7 +152,7 @@ Rectangle {
                 Layout.preferredWidth: artSize
                 Layout.preferredHeight: artSize
                 radius: 5
-                color: "#141a26"
+                color: (stageStyle.onyx ? stageStyle.key : "#141a26")
                 border.color: root.deckAccent
                 border.width: 1
                 clip: true
@@ -190,7 +191,7 @@ Rectangle {
                 Text {
                     visible: !root.trackLoaded
                     anchors.centerIn: parent
-                    color: "#7c8ba1"
+                    color: stageStyle.hint
                     font.bold: true
                     font.pixelSize: 9
                     text: "LOAD"
@@ -209,7 +210,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    color: root.trackLoaded ? "#f2f6fc" : "#647287"
+                    color: root.trackLoaded ? (stageStyle.onyx ? stageStyle.text : "#f2f6fc") : (stageStyle.onyx ? stageStyle.muted : "#647287")
                     font.bold: true
                     font.pixelSize: root.ultraCompact ? 10 : 12
                     text: root.trackLoaded ? (root.track.title || qsTr("Untitled Track")) : qsTr("Tap to load Deck %1").arg(root.group.charAt(root.group.length - 2))
@@ -231,7 +232,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        color: "#8f9eb5"
+                        color: stageStyle.muted
                         font.pixelSize: root.ultraCompact ? 9 : 10
                         text: root.trackLoaded ? (root.track.artist || "") : qsTr("Drag from LIB DOCK or tap")
                     }
@@ -242,15 +243,15 @@ Rectangle {
                         Layout.preferredHeight: 15
                         Layout.preferredWidth: keyTextLabel.implicitWidth + 8
                         radius: 3
-                        color: "#151d2b"
-                        border.color: keylockControl.value > 0 ? "#24e07a" : "#2d384c"
+                        color: (stageStyle.onyx ? stageStyle.key : "#151d2b")
+                        border.color: keylockControl.value > 0 ? stageStyle.play : "#2d384c"
                         border.width: 1
 
                         Skin.KeyShiftLabel {
                             id: keyTextLabel
                             group: root.group
                             anchors.centerIn: parent
-                            color: keylockControl.value > 0 ? "#6effaf" : "#dce6f5"
+                            color: keylockControl.value > 0 ? "#6effaf" : stageStyle.text
                             font.bold: true
                             font.pixelSize: 9
                         }
@@ -265,8 +266,8 @@ Rectangle {
                         Layout.minimumWidth: 32
                         disabled: root.analyzingSense
                         active: root.hasTrackSense || root.analyzingSense
-                        activeColor: root.analyzingSense ? "#38bdf8" : "#24e07a"
-                        text: root.analyzingSense ? "SCAN.." : (root.hasTrackSense ? "AI OK" : "SCAN")
+                        activeColor: root.analyzingSense ? stageStyle.fx : stageStyle.play
+                        text: root.analyzingSense ? "SCAN.." : (root.hasTrackSense ? "AI OK" : (stageStyle.onyx ? "AI CUE" : "SCAN"))
                         subtext: ""
                         fontSize: root.narrowDeck ? 8 : 9
                         onClicked: {
@@ -346,30 +347,43 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: root.ultraCompact ? 16 : (root.compact ? 24 : 30)
             radius: 4
-            color: "#06090f"
-            border.color: "#1a2232"
+            color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
+            border.color: (stageStyle.onyx ? stageStyle.edge : "#1a2232")
             border.width: 1
             clip: true
 
             MixxxControls.WaveformOverview {
+                id: overview
                 anchors.fill: parent
                 anchors.margins: 1
                 group: root.group
+
+                Binding {
+                    when: stageStyle.tintWaves && (root.group === "[Channel1]" || root.group === "[Channel2]")
+                    overview.colorLow: Qt.darker(root.deckAccent, 1.45)
+                    overview.colorMid: root.deckAccent
+                    overview.colorHigh: Qt.lighter(root.deckAccent, 1.35)
+                }
             }
         }
 
         // ---- 3. Pioneer CDJ Platter + Loop Strip + Vertical Tempo Pitch Slider ----
         // Layout mirrors naturally on rightSide: Tempo outside, Jog center, Loops & Utility inside!
-        RowLayout {
+        GridLayout {
+            columns: root.wideDisplay ? 2 : 3
+            rowSpacing: 3
             visible: !root.zenMode
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: root.phoneShort ? 74 : (root.ultraCompact ? 96 : 122)
+            Layout.maximumHeight: stageStyle.onyx && !stageStyle.digital && !root.ultraCompact
+                    ? Math.max(164, Math.round(root.height * 0.34)) : Infinity
             layoutDirection: root.rightSide ? Qt.RightToLeft : Qt.LeftToRight
-            spacing: root.veryNarrowDeck ? 2 : (root.phoneShort ? 3 : 4)
+            columnSpacing: root.veryNarrowDeck ? 2 : (root.phoneShort ? 3 : 4)
 
             // Vertical Tempo Pitch Column (Outside Edge like real CDJs)
             ColumnLayout {
+                Layout.rowSpan: root.wideDisplay ? 2 : 1
                 Layout.fillHeight: true
                 Layout.preferredWidth: root.veryNarrowDeck ? 26 : (root.phoneShort ? 28 : (root.ultraCompact ? 34 : 38))
                 Layout.minimumWidth: 24
@@ -383,7 +397,7 @@ Rectangle {
                     Layout.preferredHeight: root.phoneShort ? 15 : 18
                     Layout.minimumHeight: 14
                     active: Math.abs(rateControl.value) > 0.005
-                    activeColor: "#38bdf8"
+                    activeColor: stageStyle.fx
                     text: "0%"
                     fontSize: root.phoneShort ? 8 : 9
                     onClicked: rateControl.value = 0.0
@@ -429,18 +443,22 @@ Rectangle {
 
             // Inner Pioneer Loop & Tempo/Utility Column (close to center mixer)
             // Capped width & ergonomic height so buttons stay balanced on portrait & tiny landscape phones.
-            ColumnLayout {
+            GridLayout {
+                columns: root.wideDisplay ? 6 : 1
+                columnSpacing: 3
                 readonly property int colW: root.veryNarrowDeck ? 72 : (root.phoneShort ? 84 : (root.narrowDeck ? 90 : (root.compact ? 104 : 112)))
                 Layout.fillHeight: true
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: colW
+                Layout.fillWidth: true
+                Layout.preferredWidth: root.wideDisplay ? 1 : colW
                 Layout.minimumWidth: Math.min(68, colW)
-                Layout.maximumWidth: colW + 8
-                Layout.maximumHeight: 236
-                spacing: root.phoneShort ? 2 : 3
+                Layout.maximumWidth: root.wideDisplay ? Infinity : colW + 8
+                Layout.maximumHeight: root.wideDisplay ? 66 : 236
+                rowSpacing: root.phoneShort ? 2 : 3
 
                 // Row 1: Manual Loop IN / OUT (strict 50/50 equal widths)
                 RowLayout {
+                    Layout.columnSpan: root.wideDisplay ? 3 : 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -449,7 +467,7 @@ Rectangle {
                     LabarumButton {
                         compact: true
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                        activeColor: "#ff9d1c"
+                        activeColor: stageStyle.loop
                         text: "IN"
                         fontSize: root.phoneShort ? 9 : 10
                         onClicked: { loopInCtrl.value = 1; loopInCtrl.value = 0; }
@@ -457,7 +475,7 @@ Rectangle {
                     LabarumButton {
                         compact: true
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                        activeColor: "#ff9d1c"
+                        activeColor: stageStyle.loop
                         text: "OUT"
                         fontSize: root.phoneShort ? 9 : 10
                         onClicked: { loopOutCtrl.value = 1; loopOutCtrl.value = 0; }
@@ -466,6 +484,7 @@ Rectangle {
 
                 // Row 2: Auto Loop 4-Beat + Reloop/Exit (strict 50/50 equal widths)
                 RowLayout {
+                    Layout.columnSpan: root.wideDisplay ? 3 : 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -493,6 +512,7 @@ Rectangle {
 
                 // Row 3: Loop 1/2 | 2x (strict 50/50 equal widths)
                 RowLayout {
+                    Layout.columnSpan: root.wideDisplay ? 2 : 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -516,6 +536,7 @@ Rectangle {
 
                 // Row 4: MT (Keylock) / Q (Quantize) / SLP (Slip) — 3 clean equal-width buttons (never ellipsized!)
                 RowLayout {
+                    Layout.columnSpan: root.wideDisplay ? 2 : 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -525,7 +546,7 @@ Rectangle {
                         compact: true
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                         active: keylockControl.value > 0
-                        activeColor: "#24e07a"
+                        activeColor: stageStyle.play
                         text: "MT"
                         fontSize: root.phoneShort ? 8 : 9
                         onClicked: keylockControl.value = keylockControl.value > 0 ? 0 : 1
@@ -534,7 +555,7 @@ Rectangle {
                         compact: true
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                         active: quantizeControl.value > 0
-                        activeColor: "#ff9d1c"
+                        activeColor: stageStyle.loop
                         text: "Q"
                         fontSize: root.phoneShort ? 8 : 9
                         onClicked: quantizeControl.value = quantizeControl.value > 0 ? 0 : 1
@@ -552,6 +573,7 @@ Rectangle {
 
                 // Row 5: Pitch Bend / Nudge < / > — real touchable 50/50 buttons (no 14dp slivers!)
                 RowLayout {
+                    Layout.columnSpan: root.wideDisplay ? 2 : 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -676,8 +698,8 @@ Rectangle {
 
                         color: padTouch.pressed
                             ? "#ffffff"
-                            : (hc.isSet ? Qt.darker(hc.color, 1.55) : "#111622")
-                        border.color: root.cueEditMode && hc.isSet ? "#ff3b5c" : (hc.isSet ? hc.color : "#222b3d")
+                            : (hc.isSet ? Qt.darker(hc.color, 1.55) : stageStyle.pad)
+                        border.color: root.cueEditMode && hc.isSet ? "#ff3b5c" : (hc.isSet ? hc.color : (stageStyle.onyx ? stageStyle.edge : "#222b3d"))
                         border.width: hc.isSet ? 2 : 1
 
                         Accessible.role: Accessible.Button
@@ -705,7 +727,7 @@ Rectangle {
                             Text {
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
-                                color: padTouch.pressed ? "#000000" : (hc.isSet ? "#ffffff" : "#5e6d84")
+                                color: padTouch.pressed ? "#000000" : (hc.isSet ? "#ffffff" : (stageStyle.onyx ? stageStyle.muted : "#5e6d84"))
                                 font.bold: true
                                 font.pixelSize: root.ultraCompact ? 9 : 11
                                 text: root.cueEditMode && hc.isSet ? ("× " + (cuePad.index + 1)) : (cuePad.index + 1)
@@ -773,7 +795,7 @@ Rectangle {
                         Layout.minimumWidth: 0
                         Layout.minimumHeight: 0
                         active: loopOnCtrl.value > 0
-                        activeColor: root.rollMode ? "#00e5ff" : "#24e07a"
+                        activeColor: root.rollMode ? (stageStyle.onyx ? stageStyle.accent : "#00e5ff") : stageStyle.play
                         text: modelData.label
                         subtext: root.phoneShort ? "" : (root.rollMode ? "ROLL" : "LOOP")
                         fontSize: root.phoneShort ? 10 : 10
@@ -804,7 +826,7 @@ Rectangle {
                     Layout.minimumWidth: 0
                     Layout.minimumHeight: 0
                     active: loopEnabledControl.value > 0
-                    activeColor: "#ff9d1c"
+                    activeColor: stageStyle.loop
                     text: loopEnabledControl.value > 0 ? "EXIT" : "REL"
                     fontSize: root.phoneShort ? 9 : 10
                     onClicked: {
@@ -844,7 +866,7 @@ Rectangle {
                         Layout.fillHeight: true
                         Layout.minimumWidth: 0
                         Layout.minimumHeight: 0
-                        activeColor: "#ff9d1c"
+                        activeColor: stageStyle.loop
                         text: modelData.label
                         fontSize: root.phoneShort ? 9 : 10
 
@@ -958,8 +980,8 @@ Rectangle {
                     visible: stemCountControl.value === 0
                     anchors.fill: parent
                     radius: 5
-                    color: "#101520"
-                    border.color: "#242e40"
+                    color: (stageStyle.onyx ? stageStyle.panel : "#101520")
+                    border.color: (stageStyle.onyx ? stageStyle.edge : "#242e40")
                     border.width: 1
 
                     ColumnLayout {
@@ -994,7 +1016,7 @@ Rectangle {
                                 Layout.maximumWidth: 105
                                 Layout.minimumWidth: 0
                                 active: true
-                                activeColor: "#24e07a"
+                                activeColor: stageStyle.play
                                 text: "SPLEETER"
                                 fontSize: root.phoneShort ? 9 : 10
                                 onClicked: Mixxx.Stems.separateTrack(root.track.trackLocationUrl, "spleeter", false)
@@ -1007,7 +1029,7 @@ Rectangle {
                                 Layout.maximumWidth: 105
                                 Layout.minimumWidth: 0
                                 active: true
-                                activeColor: "#29a8ff"
+                                activeColor: stageStyle.left
                                 text: "HTDEMUCS"
                                 fontSize: root.phoneShort ? 9 : 10
                                 onClicked: Mixxx.Stems.separateTrack(root.track.trackLocationUrl, "htdemucs", false)
@@ -1058,7 +1080,7 @@ Rectangle {
                             anchors.fill: parent
                             compact: root.ultraCompact || root.phoneShort
                             active: smplSlot.playing
-                            activeColor: smplSlot.loaded ? "#ff7b24" : "#3a4559"
+                            activeColor: smplSlot.loaded ? stageStyle.right : "#3a4559"
                             text: smplSlot.loaded ? `S${smplSlot.sNum}` : `+ S${smplSlot.sNum}`
                             subtext: root.phoneShort ? "" : (smplSlot.playing ? "PLAY" : (smplSlot.loaded ? "HIT" : "LOAD"))
                             fontSize: root.phoneShort ? 9 : 10
@@ -1141,7 +1163,7 @@ Rectangle {
                         anchors.fill: parent
                         compact: root.ultraCompact || root.phoneShort
                         active: cfxPadEn.value > 0
-                        activeColor: "#24d4ff"
+                        activeColor: stageStyle.filter
                         text: "CFX"
                         subtext: root.phoneShort ? "" : (cfxPadEn.value > 0 ? "ACTIVE" : "BYPASS")
                         fontSize: root.phoneShort ? 9 : 10
@@ -1154,7 +1176,7 @@ Rectangle {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: pitchCtrl.value <= -0.5
-                    activeColor: "#38bdf8"
+                    activeColor: stageStyle.fx
                     text: "-1 st"
                     subtext: root.phoneShort ? "" : `${pitchCtrl.value >= 0 ? "+" : ""}${Math.round(pitchCtrl.value)}`
                     fontSize: root.phoneShort ? 9 : 10
@@ -1164,7 +1186,7 @@ Rectangle {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: Math.abs(pitchCtrl.value) < 0.1
-                    activeColor: "#24e07a"
+                    activeColor: stageStyle.play
                     text: "0 st"
                     subtext: root.phoneShort ? "" : "RESET"
                     fontSize: root.phoneShort ? 9 : 10
@@ -1174,7 +1196,7 @@ Rectangle {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: pitchCtrl.value >= 0.5
-                    activeColor: "#38bdf8"
+                    activeColor: stageStyle.fx
                     text: "+1 st"
                     subtext: root.phoneShort ? "" : `${pitchCtrl.value >= 0 ? "+" : ""}${Math.round(pitchCtrl.value)}`
                     fontSize: root.phoneShort ? 9 : 10
@@ -1183,7 +1205,7 @@ Rectangle {
                 LabarumButton {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                    activeColor: "#24e07a"
+                    activeColor: stageStyle.play
                     text: (root.phoneShort || root.narrowDeck) ? "K.SYNC" : "KEY SYNC"
                     subtext: root.phoneShort ? "" : "MATCH"
                     fontSize: root.phoneShort ? 8 : 9
@@ -1207,8 +1229,10 @@ Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 72
                 Layout.minimumWidth: 0
+                idleColor: stageStyle.onyx ? Qt.darker(activeColor, 1.4) : "#141923"
+                borderColor: stageStyle.onyx ? activeColor : "#283244"
                 active: cueControl.value > 0 || cueIndicatorCtrl.value > 0
-                activeColor: "#ff951c"
+                activeColor: stageStyle.cue
                 text: "CUE"
                 fontSize: root.ultraCompact ? 10 : 12
                 onPressed: cueControl.value = 1
@@ -1221,8 +1245,10 @@ Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 112
                 Layout.minimumWidth: 0
+                idleColor: stageStyle.onyx ? Qt.darker(activeColor, 1.4) : "#141923"
+                borderColor: stageStyle.onyx ? activeColor : "#283244"
                 active: playingControl.value > 0
-                activeColor: "#24e07a"
+                activeColor: stageStyle.play
                 text: playingControl.value > 0 ? "|| PAUSE" : "PLAY"
                 fontSize: root.ultraCompact ? 10 : 12
                 onClicked: playingControl.value = playingControl.value > 0 ? 0 : 1
@@ -1235,7 +1261,7 @@ Rectangle {
                 Layout.preferredWidth: 74
                 Layout.minimumWidth: 0
                 active: syncControl.value > 0 || syncLeaderCtrl.value > 0
-                activeColor: syncLeaderCtrl.value > 0 ? "#ffb320" : "#29a8ff"
+                activeColor: syncLeaderCtrl.value > 0 ? "#ffb320" : stageStyle.left
                 text: syncLeaderCtrl.value > 0 ? "MASTER" : "SYNC"
                 fontSize: root.ultraCompact ? 9 : 11
                 onClicked: syncControl.value = syncControl.value > 0 ? 0 : 1

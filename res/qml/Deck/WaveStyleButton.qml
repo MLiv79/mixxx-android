@@ -16,12 +16,16 @@ Rectangle {
     property color textColor: "#e6edf7"
     property bool compact: false
 
-    readonly property int currentPalette: Mixxx.Config.waveformPalette
+    property var skinPalette: null
+    property bool useSkinPalette: false
+    signal skinPaletteSelected(bool selected)
+
+    readonly property int currentPalette: useSkinPalette ? -1 : Mixxx.Config.waveformPalette
     readonly property int currentType: Mixxx.Config.waveformType
 
-    readonly property color lowSwatch: currentPalette === 0 ? "#2154D7" : (currentPalette === 2 ? "#1F5EFF" : (currentPalette === 3 ? "#2B6CFF" : (currentPalette === 4 ? "#0068FF" : "#FF2E2E")))
-    readonly property color midSwatch: currentPalette === 0 ? "#97632D" : (currentPalette === 2 ? "#FF8C1A" : (currentPalette === 3 ? "#28E066" : (currentPalette === 4 ? "#00E858" : "#22E668")))
-    readonly property color highSwatch: currentPalette === 0 ? "#D5C2A2" : (currentPalette === 2 ? "#D9F4FF" : (currentPalette === 3 ? "#FF3344" : (currentPalette === 4 ? "#F5FAFF" : "#2B92FF")))
+    readonly property color lowSwatch: useSkinPalette && skinPalette ? skinPalette.low : currentPalette === 0 ? "#2154D7" : (currentPalette === 2 ? "#1F5EFF" : (currentPalette === 3 ? "#2B6CFF" : (currentPalette === 4 ? "#0068FF" : "#FF2E2E")))
+    readonly property color midSwatch: useSkinPalette && skinPalette ? skinPalette.mid : currentPalette === 0 ? "#97632D" : (currentPalette === 2 ? "#FF8C1A" : (currentPalette === 3 ? "#28E066" : (currentPalette === 4 ? "#00E858" : "#22E668")))
+    readonly property color highSwatch: useSkinPalette && skinPalette ? skinPalette.high : currentPalette === 0 ? "#D5C2A2" : (currentPalette === 2 ? "#D9F4FF" : (currentPalette === 3 ? "#FF3344" : (currentPalette === 4 ? "#F5FAFF" : "#2B92FF")))
 
     function shortTypeName() {
         switch (root.currentType) {
@@ -118,13 +122,13 @@ Rectangle {
             }
 
             Repeater {
-                model: [
+                model: (root.skinPalette ? [root.skinPalette] : []).concat([
                     { idx: 1, name: "RGB Pro", desc: "Bass Red · Mid Green · High Blue", low: "#FF2E2E", mid: "#22E668", high: "#2B92FF" },
                     { idx: 2, name: "RGB Club (Pioneer)", desc: "Bass Blue · Mid Amber · High Cyan", low: "#1F5EFF", mid: "#FF8C1A", high: "#D9F4FF" },
                     { idx: 4, name: "Denon DJ (Engine)", desc: "Bass Blue · Mid Green · High White", low: "#0068FF", mid: "#00E858", high: "#F5FAFF" },
                     { idx: 3, name: "RGB Mixxx (B/G/R)", desc: "Bass Blue · Mid Green · High Red", low: "#2B6CFF", mid: "#28E066", high: "#FF3344" },
                     { idx: 0, name: "Actual (Warm)", desc: "Classic Mixxx Blue / Amber / Cream", low: "#2154D7", mid: "#97632D", high: "#D5C2A2" }
-                ]
+                ])
 
                 Rectangle {
                     id: palRow
@@ -182,7 +186,10 @@ Rectangle {
                         id: palMouse
                         anchors.fill: parent
                         onClicked: {
-                            Mixxx.Config.waveformPalette = palRow.modelData.idx;
+                            if (root.skinPalette)
+                                root.skinPaletteSelected(palRow.modelData.idx === -1);
+                            if (palRow.modelData.idx >= 0)
+                                Mixxx.Config.waveformPalette = palRow.modelData.idx;
                         }
                     }
                 }
