@@ -1309,6 +1309,22 @@ Cue</translation>
     <context>
         <name>DeezerView</name>
         <message>
+            <source>Checking Deezer…</source>
+            <translation>Ricerca su Deezer…</translation>
+        </message>
+        <message>
+            <source>No match on Deezer</source>
+            <translation>Non trovato su Deezer</translation>
+        </message>
+        <message>
+            <source>Deezer error</source>
+            <translation>Errore Deezer</translation>
+        </message>
+        <message>
+            <source>Chart unavailable. Retry or select another source.</source>
+            <translation>Classifica non disponibile. Riprova o scegli un’altra fonte.</translation>
+        </message>
+        <message>
             <source>Worldwide</source>
             <translation>Mondo</translation>
         </message>

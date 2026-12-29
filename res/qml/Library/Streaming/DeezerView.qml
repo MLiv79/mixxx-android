@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore as Core
 import QtQuick.Controls 2.15
 import QtQuick.Layouts
 import Mixxx 1.0 as Mixxx
@@ -7,6 +8,68 @@ import "../.." as Skin
 
 Item {
     id: root
+
+    component ChartMenu: ComboBox {
+        id: menuControl
+        Layout.preferredHeight: 34
+        enabled: !root.isBusy
+        textRole: "name"
+        currentIndex: -1
+        onActivated: root.openChart()
+        background: Rectangle {
+            color: menuControl.pressed ? "#512da8" : "#261a40"
+            border.color: "#9064cf"
+            radius: 5
+        }
+        contentItem: Text {
+            text: menuControl.displayText
+            color: "#e1bee7"
+            font.bold: true
+            font.pixelSize: 12
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        indicator: Skin.Triangle {
+            x: menuControl.width - width - 8
+            anchors.verticalCenter: parent.verticalCenter
+            rotation: 90
+            color: "#d1c4e9"
+        }
+        leftPadding: 10
+        rightPadding: 24
+        popup: Popup {
+            y: menuControl.height + 3
+            width: Math.max(menuControl.width, 170)
+            implicitHeight: Math.min(320, root.height - 110, chartList.contentHeight + 4)
+            padding: 2
+            background: Rectangle {
+                color: "#211b33"
+                border.color: "#9064cf"
+                radius: 5
+            }
+            contentItem: ListView {
+                id: chartList
+                clip: true
+                model: menuControl.delegateModel
+                currentIndex: menuControl.highlightedIndex
+                ScrollBar.vertical: ScrollBar {}
+            }
+        }
+        delegate: ItemDelegate {
+            width: chartList.width
+            height: 40
+            highlighted: menuControl.highlightedIndex === index
+            contentItem: Text {
+                text: modelData.name
+                color: "#ffffff"
+                font.pixelSize: 13
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                color: parent.highlighted ? "#512da8" : "transparent"
+            }
+        }
+    }
 
     property string currentGenre: "Top"
     property var tracksModel: []
@@ -18,35 +81,108 @@ Item {
     property real previewPosition: 0
     property int chartIndex: -1
     readonly property var charts: [
-        { name: qsTr("Worldwide"), playlist: "3155776842" },
-        { name: qsTr("Italy"), playlist: "1116187241" },
-        { name: qsTr("United Kingdom"), playlist: "1111142221" },
-        { name: qsTr("USA"), playlist: "1313621735" },
-        { name: qsTr("Spain"), playlist: "1116190041" },
-        { name: qsTr("France"), playlist: "1109890291" },
-        { name: qsTr("Germany"), playlist: "1111143121" },
-        { name: qsTr("Switzerland"), playlist: "1313617925" },
-        { name: qsTr("Austria"), playlist: "1313615765" },
-        { name: qsTr("Belgium"), playlist: "1266968331" },
-        { name: qsTr("Netherlands"), playlist: "1266971851" },
-        { name: qsTr("Portugal"), playlist: "1362519755" },
-        { name: qsTr("Brazil"), playlist: "1111141961" },
-        { name: qsTr("Argentina"), playlist: "1279119721" },
-        { name: qsTr("Mexico"), playlist: "1111142361" },
-        { name: qsTr("Canada"), playlist: "1652248171" },
-        { name: qsTr("Australia"), playlist: "1313616925" },
-        { name: qsTr("Japan"), playlist: "1362508955" }
+        { name: qsTr("Worldwide"), deezer: "3155776842",
+          spotify: "37i9dQZEVXbMDoHDwVN2tF", apple: "top-100-global/pl.d25f5d1181894928af76c85c967f8f31" },
+        { name: qsTr("Italy"), deezer: "1116187241",
+          spotify: "37i9dQZEVXbIQnj7RRhdSX", apple: "top-100-italy/pl.737e067787df485a8062e2c4927d94db" },
+        { name: qsTr("United Kingdom"), deezer: "1111142221",
+          spotify: "37i9dQZEVXbLnolsZ8PSNw", apple: "top-100-uk/pl.c2273b7e89b44121b3093f67228918e7" },
+        { name: qsTr("USA"), deezer: "1313621735",
+          spotify: "37i9dQZEVXbLRQDuF5jeBp", apple: "top-100-usa/pl.606afcbb70264d2eb2b51d8dbcfa6a12" },
+        { name: qsTr("Spain"), deezer: "1116190041",
+          spotify: "37i9dQZEVXbNFJfN1Vw8d9", apple: "top-100-spain/pl.0d656d7feae64198bc5fb1b02786ed75" },
+        { name: qsTr("France"), deezer: "1109890291",
+          spotify: "37i9dQZEVXbIPWwFssbupI", apple: "top-100-france/pl.6e8cfd81d51042648fa36c9df5236b8d" },
+        { name: qsTr("Germany"), deezer: "1111143121",
+          spotify: "37i9dQZEVXbJiZcmkrIHGU", apple: "top-100-germany/pl.c10a2c113db14685a0b09fa5834d8e8b" },
+        { name: qsTr("Switzerland"), deezer: "1313617925",
+          spotify: "37i9dQZEVXbJiyhoAPEfMK", apple: "top-100-switzerland/pl.bb1f5218a0f04de3877c4f9ccd63d260" },
+        { name: qsTr("Austria"), deezer: "1313615765",
+          spotify: "37i9dQZEVXbKNHh6NIXu36", apple: "top-100-austria/pl.f34430d010a843128337927bba98048b" },
+        { name: qsTr("Belgium"), deezer: "1266968331",
+          spotify: "37i9dQZEVXbJNSeeHswcKB", apple: "top-100-belgium/pl.cefe84f7916b4cae8b21b0a78e948380" },
+        { name: qsTr("Netherlands"), deezer: "1266971851",
+          spotify: "37i9dQZEVXbKCF6dqVpDkS", apple: "top-100-netherlands/pl.26fb1998d54a4b3192be548529a97f8e" },
+        { name: qsTr("Portugal"), deezer: "1362519755",
+          spotify: "37i9dQZEVXbKyJS56d1pgi", apple: "top-100-portugal/pl.5437c1490ac74e9e9505fc7d1f201655" },
+        { name: qsTr("Brazil"), deezer: "1111141961",
+          spotify: "37i9dQZEVXbMXbN3EUUhlg", apple: "top-100-brazil/pl.11ac7cc7d09741c5822e8c66e5c7edbb" },
+        { name: qsTr("Argentina"), deezer: "1279119721",
+          spotify: "37i9dQZEVXbMMy2roB9myp", apple: "top-100-argentina/pl.7ae8594e422f44658e58212d876d9323" },
+        { name: qsTr("Mexico"), deezer: "1111142361",
+          spotify: "37i9dQZEVXbO3qyFxbkOE1", apple: "top-100-mexico/pl.df3f10ca27b1479087de2cd3f9f6716b" },
+        { name: qsTr("Canada"), deezer: "1652248171",
+          spotify: "37i9dQZEVXbKj23U1GF4IR", apple: "top-100-canada/pl.79bac9045a2540e0b195e983df8ba569" },
+        { name: qsTr("Australia"), deezer: "1313616925",
+          spotify: "37i9dQZEVXbJPcfkRz0wJ0", apple: "top-100-australia/pl.18be1cf04dfd4ffb9b6b0453e8fae8f1" },
+        { name: qsTr("Japan"), deezer: "1362508955",
+          spotify: "37i9dQZEVXbKXQ4mDTEBXq", apple: "top-100-japan/pl.043a2c9876114d95a4659988497567be" }
     ]
 
-    function openChart(index) {
+    readonly property var providers: [
+        { name: "Spotify · Top 50", key: "spotify" },
+        { name: "Apple Music · Top 100", key: "apple" },
+        { name: "Deezer · Top 100", key: "deezer" }
+    ]
+    property bool initialLoad: true
+    property string pending: ""
+
+    Core.Settings {
+        id: preferences
+        location: Core.StandardPaths.writableLocation(Core.StandardPaths.AppConfigLocation) + "/deezer-charts.ini"
+        category: "DeezerCharts"
+        property string provider: "spotify"
+        property string country: "1116187241"
+    }
+
+    ChartLoader {
+        id: chartLoader
+        list: tracksList
+        onLoaded: tracks => root.showChart(tracks)
+        onFailed: {
+            root.pending = "";
+            root.isBusy = false;
+            root.statusMessage = qsTr("Chart unavailable. Retry or select another source.");
+        }
+        onResolved: (row, track) => {
+            if (track.id)
+                track.isCached = Mixxx.StreamingManager.isTrackCached("deezer", track.id);
+            chartLoader.update(row, track);
+        }
+    }
+
+    function showChart(tracks) {
+        root.pending = "";
+        root.isBusy = false;
+        root.chartIndex = chartsMenu.currentIndex;
+        root.tracksModel = tracks;
+        tracksList.positionViewAtBeginning();
+        root.statusMessage = providerMenu.currentText + " · " + chartsMenu.currentText;
+    }
+
+    function openChart() {
         if (root.isBusy)
             return;
-        root.isBusy = true;
+        root.initialLoad = false;
+        root.beginRequest("chart");
         root.currentGenre = "";
         searchInput.clear();
         root.statusMessage = "";
-        chartsMenu.currentIndex = index;
-        Mixxx.StreamingManager.getDeezerPlaylist(root.charts[index].playlist);
+        const country = charts[chartsMenu.currentIndex];
+        const provider = providers[providerMenu.currentIndex].key;
+        preferences.provider = provider;
+        preferences.country = country.deezer;
+        if (provider === "deezer") {
+            pending = "playlist";
+            Mixxx.StreamingManager.getDeezerPlaylist(country.deezer);
+        } else {
+            chartLoader.load(provider === "spotify", country[provider]);
+        }
+    }
+
+    function loadWhenVisible() {
+        if (visible && initialLoad && chartsMenu.currentIndex >= 0 && providerMenu.currentIndex >= 0)
+            openChart();
     }
 
     function stopPreview() {
@@ -57,6 +193,8 @@ Item {
     }
 
     function togglePreview(track) {
+        if (!track.id || !track.streamUrl)
+            return;
         const sameTrack = root.previewId === track.id;
         root.stopPreview();
         if (!sameTrack) {
@@ -69,11 +207,19 @@ Item {
     onVisibleChanged: {
         if (!visible)
             root.stopPreview();
+        else
+            root.loadWhenVisible();
     }
-    onIsBusyChanged: {
-        if (isBusy)
-            root.stopPreview();
+    function beginRequest(kind) {
+        root.stopPreview();
+        chartLoader.cancel();
+        root.tracksModel = [];
+        chartLoader.matches = {};
+        root.chartIndex = -1;
+        root.pending = kind;
+        root.isBusy = true;
     }
+
     Component.onDestruction: root.stopPreview()
 
     Connections {
@@ -84,16 +230,15 @@ Item {
         }
 
         function onDeezerPlaylistFinished(success, playlistTitle, tracks, errorString) {
-            root.isBusy = false;
-            if (!success) {
-                chartsMenu.currentIndex = root.chartIndex;
-                root.statusMessage = qsTr("❌ Error: %1").arg(errorString);
+            if (root.pending !== "playlist")
                 return;
+            if (success)
+                root.showChart(tracks);
+            else {
+                root.pending = "";
+                root.isBusy = false;
+                root.statusMessage = qsTr("❌ Error: %1").arg(errorString);
             }
-            root.chartIndex = chartsMenu.currentIndex;
-            root.tracksModel = tracks;
-            tracksList.positionViewAtBeginning();
-            root.statusMessage = qsTr("%1 tracks found on Deezer").arg(tracks.length);
         }
 
         function onDeezerPreviewStopped(errorMessage) {
@@ -104,24 +249,14 @@ Item {
         }
 
         function onDeezerSearchFinished(success, tracks, errorString) {
+            if (root.pending !== "search")
+                return;
+            root.pending = "";
             root.isBusy = false;
             if (success) {
-                root.chartIndex = -1;
-                chartsMenu.currentIndex = -1;
                 root.tracksModel = tracks;
+                tracksList.positionViewAtBeginning();
                 root.statusMessage = qsTr("%1 tracks found on Deezer").arg(tracks.length);
-            } else {
-                root.statusMessage = qsTr("❌ Error: %1").arg(errorString);
-            }
-        }
-
-        function onDeezerChartFinished(success, tracks, errorString) {
-            root.isBusy = false;
-            if (success) {
-                root.chartIndex = -1;
-                chartsMenu.currentIndex = -1;
-                root.tracksModel = tracks;
-                root.statusMessage = qsTr("%1 top chart tracks loaded").arg(tracks.length);
             } else {
                 root.statusMessage = qsTr("❌ Error: %1").arg(errorString);
             }
@@ -140,12 +275,16 @@ Item {
 
             var currentTracks = root.tracksModel.slice();
             for (var i = 0; i < currentTracks.length; i++) {
+                const match = chartLoader.matches[i];
+                if (match && match.id === trackId)
+                    chartLoader.update(i, Object.assign({}, match, { isCached: true }));
                 if (currentTracks[i].id === trackId) {
                     currentTracks[i].isCached = true;
                     break;
                 }
             }
-            root.tracksModel = currentTracks;
+            if (!chartLoader.resolving)
+                root.tracksModel = currentTracks;
             root.statusMessage = qsTr("✔ Track ready and loaded into %1").arg(targetDeck === "[Channel1]" ? qsTr("Deck 1") : (targetDeck === "[Channel2]" ? qsTr("Deck 2") : qsTr("cache")));
         }
 
@@ -158,8 +297,10 @@ Item {
     }
 
     Component.onCompleted: {
-        root.isBusy = true;
-        Mixxx.StreamingManager.getDeezerChart();
+        providerMenu.currentIndex = Math.max(0, providers.findIndex(p => p.key === preferences.provider));
+        const country = charts.findIndex(c => c.deezer === preferences.country);
+        chartsMenu.currentIndex = country < 0 ? 1 : country;
+        root.loadWhenVisible();
     }
 
     ColumnLayout {
@@ -228,10 +369,7 @@ Item {
                     font.pixelSize: 11
                     text: root.isBusy ? qsTr("🔄 Loading...") : qsTr("📈 Top Charts")
                     enabled: !root.isBusy
-                    onClicked: {
-                        root.isBusy = true;
-                        Mixxx.StreamingManager.getDeezerChart();
-                    }
+                    onClicked: root.openChart()
                 }
 
                 Skin.Button {
@@ -448,7 +586,7 @@ Item {
                     onAccepted: {
                         if (!root.isBusy && text.trim() !== "") {
                             root.currentGenre = "";
-                            root.isBusy = true;
+                            root.beginRequest("search");
                             root.statusMessage = qsTr("Searching Deezer...");
                             Mixxx.StreamingManager.searchDeezer(text);
                         }
@@ -468,76 +606,23 @@ Item {
                     onClicked: {
                         if (searchInput.text.trim() !== "") {
                             root.currentGenre = "";
-                            root.isBusy = true;
+                            root.beginRequest("search");
                             root.statusMessage = qsTr("Searching Deezer...");
                             Mixxx.StreamingManager.searchDeezer(searchInput.text);
                         }
                     }
                 }
 
-                ComboBox {
+                ChartMenu {
+                    id: providerMenu
+                    Layout.preferredWidth: Math.min(176, root.width * 0.25)
+                    model: root.providers
+                }
+
+                ChartMenu {
                     id: chartsMenu
-                    Layout.preferredWidth: Math.min(182, root.width * 0.31)
-                    Layout.preferredHeight: 34
-                    enabled: !root.isBusy
+                    Layout.preferredWidth: Math.min(145, root.width * 0.21)
                     model: root.charts
-                    textRole: "name"
-                    currentIndex: -1
-                    displayText: currentIndex < 0 ? "Top 100" : "Top 100 · " + currentText
-                    onActivated: index => root.openChart(index)
-                    background: Rectangle {
-                        color: chartsMenu.pressed ? "#512da8" : "#261a40"
-                        border.color: "#9064cf"
-                        radius: 5
-                    }
-                    contentItem: Text {
-                        text: chartsMenu.displayText
-                        color: "#e1bee7"
-                        font.bold: true
-                        font.pixelSize: 12
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                    }
-                    indicator: Skin.Triangle {
-                        x: chartsMenu.width - width - 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        rotation: 90
-                        color: "#d1c4e9"
-                    }
-                    leftPadding: 10
-                    rightPadding: 24
-                    popup: Popup {
-                        y: chartsMenu.height + 3
-                        width: Math.max(chartsMenu.width, 170)
-                        implicitHeight: Math.min(320, root.height - 110, chartList.contentHeight + 4)
-                        padding: 2
-                        background: Rectangle {
-                            color: "#211b33"
-                            border.color: "#9064cf"
-                            radius: 5
-                        }
-                        contentItem: ListView {
-                            id: chartList
-                            clip: true
-                            model: chartsMenu.delegateModel
-                            currentIndex: chartsMenu.highlightedIndex
-                            ScrollBar.vertical: ScrollBar {}
-                        }
-                    }
-                    delegate: ItemDelegate {
-                        width: chartList.width
-                        height: 40
-                        highlighted: chartsMenu.highlightedIndex === index
-                        contentItem: Text {
-                            text: modelData.name
-                            color: "#ffffff"
-                            font.pixelSize: 13
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            color: parent.highlighted ? "#512da8" : "transparent"
-                        }
-                    }
                 }
 
                 Flickable {
@@ -577,7 +662,7 @@ Item {
                                     enabled: !root.isBusy
                                     onClicked: {
                                         root.currentGenre = modelData;
-                                        root.isBusy = true;
+                                        root.beginRequest("search");
                                         root.statusMessage = qsTr("Searching %1 on Deezer...").arg(modelData);
                                         searchInput.text = modelData;
                                         Mixxx.StreamingManager.searchDeezer(modelData);
@@ -623,8 +708,8 @@ Item {
                     border.color: "#251d38"
                     border.width: 1
 
-                    readonly property var track: modelData
-                    readonly property bool previewActive: root.previewId === track.id
+                    readonly property var track: chartLoader.matches[index] || modelData
+                    readonly property bool previewActive: !!track.id && root.previewId === track.id
                     readonly property bool previewPlaying: previewActive && root.previewPosition > 0
                     readonly property real downloadProg: root.downloadProgressMap[track.id] !== undefined ? root.downloadProgressMap[track.id] : -1
                     readonly property bool isDownloading: downloadProg >= 0
@@ -684,7 +769,9 @@ Item {
                                 spacing: 6
 
                                 Text {
-                                    text: track.artist + (track.album ? (" • " + track.album) : "")
+                                    text: track.id ? track.artist + (track.album ? (" • " + track.album) : "")
+                                            : (track.error ? qsTr("Deezer error") : track.unavailable
+                                               ? qsTr("No match on Deezer") : qsTr("Checking Deezer…")) + " · " + track.artist
                                     font.pixelSize: 11
                                     color: "#b388ff"
                                     elide: Text.ElideRight
@@ -798,7 +885,7 @@ Item {
                             font.pixelSize: 11
                             arrowLeft: true
                             text: "D1"
-                            enabled: !trackDelegate.isDownloading
+                            enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading
                             onClicked: {
                                 Mixxx.StreamingManager.downloadAndLoad(
                                     track.streamUrl, "deezer", track.id, track.title, track.artist, "[Channel1]", false
@@ -816,7 +903,7 @@ Item {
                             font.pixelSize: 11
                             arrowRight: true
                             text: "D2"
-                            enabled: !trackDelegate.isDownloading
+                            enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading
                             onClicked: {
                                 Mixxx.StreamingManager.downloadAndLoad(
                                     track.streamUrl, "deezer", track.id, track.title, track.artist, "[Channel2]", false
