@@ -123,6 +123,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Identità** (`b4ae5e1f0f`) — Nome Mixxx DB e pacchetto `org.mixxx.db`.
   Aggiornati notifiche, servizi, permessi USB e script di installazione.
   Il controllo aggiornamenti consulta le release di `MLiv79/mixxx-android`.
+- **Icona e avvio** — L’icona trasparente raffigura un vinile con due forme
+  d’onda blu e ciano. All’avvio il vinile appare al centro su fondo blu notte.
 - **Archiviazione** (`b4ae5e1f0f`) — Accesso rapido a `MixxxDB` dalla libreria.
   La cartella ospita mapping, backup, log, QML esterno, file ARL di Deezer e
   banchi GrooveStation e FxStation. Registrazioni e copie Rekordbox usano

@@ -54,7 +54,7 @@
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Mixxx DB"
-        android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+        android:theme="@style/MixxxDB"
         android:requestLegacyExternalStorage="true"
         android:allowBackup="false">
         <!-- configChanges includes touchscreen/colorMode/
@@ -91,7 +91,7 @@
 
           <meta-data
                 android:name="android.app.splash_screen_drawable"
-                android:value="@drawable/ic_launcher_foreground" />
+                android:value="@drawable/mixxx_db_splash" />
 
           <meta-data
                 android:name="android.app.arguments"
