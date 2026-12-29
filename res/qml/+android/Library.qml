@@ -152,8 +152,8 @@ Item {
                 visible: root.compactDock && root.librarySourceMode === 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: "#edf3fc"
-                placeholderTextColor: "#7c8ba1"
+                color: (Theme.workspace.text ?? "#edf3fc")
+                placeholderTextColor: (Theme.workspace.muted ?? "#7c8ba1")
                 placeholderText: qsTr("Search your local collection...")
                 font.pixelSize: 11
                 leftPadding: 10
@@ -162,8 +162,8 @@ Item {
                 bottomPadding: 2
                 background: Rectangle {
                     radius: 4
-                    color: "#0e131d"
-                    border.color: dockSearchField.activeFocus ? "#2b92ff" : "#253042"
+                    color: (Theme.workspace.button ?? "#0e131d")
+                    border.color: dockSearchField.activeFocus ? (Theme.workspace.accent ?? "#2b92ff") : (Theme.workspace.edge ?? "#253042")
                     border.width: 1
                 }
                 onTextChanged: {
@@ -181,11 +181,11 @@ Item {
                     width: 20
                     height: 20
                     radius: 10
-                    color: "#222c3d"
+                    color: (Theme.workspace.raised ?? "#222c3d")
 
                     Text {
                         anchors.centerIn: parent
-                        color: "#dce6f5"
+                        color: (Theme.workspace.text ?? "#dce6f5")
                         font.bold: true
                         font.pixelSize: 12
                         text: "×"
@@ -244,8 +244,8 @@ Item {
                 anchors.leftMargin: 4
                 anchors.rightMargin: 4
                 anchors.topMargin: root.compactDock ? 0 : 3
-                color: "#edf3fc"
-                placeholderTextColor: "#7c8ba1"
+                color: (Theme.workspace.text ?? "#edf3fc")
+                placeholderTextColor: (Theme.workspace.muted ?? "#7c8ba1")
                 placeholderText: qsTr("Search your local collection...")
                 font.pixelSize: 12
                 leftPadding: 10
@@ -253,8 +253,8 @@ Item {
                 background: Rectangle {
                     implicitHeight: 34
                     radius: 4
-                    color: "#111622"
-                    border.color: searchField.activeFocus ? "#2b92ff" : "#253042"
+                    color: (Theme.workspace.button ?? "#111622")
+                    border.color: searchField.activeFocus ? (Theme.workspace.accent ?? "#2b92ff") : (Theme.workspace.edge ?? "#253042")
                     border.width: 1
                 }
                 onTextChanged: {
@@ -273,11 +273,11 @@ Item {
                     width: 22
                     height: 22
                     radius: 11
-                    color: "#222c3d"
+                    color: (Theme.workspace.raised ?? "#222c3d")
 
                     Text {
                         anchors.centerIn: parent
-                        color: "#dce6f5"
+                        color: (Theme.workspace.text ?? "#dce6f5")
                         font.bold: true
                         font.pixelSize: 13
                         text: "×"

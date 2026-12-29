@@ -185,7 +185,7 @@ Rectangle {
                             id: background
 
                             anchors.fill: parent
-                            color: depth == 0 ? Theme.midGray2 : 'transparent'
+                            color: depth == 0 ? (Theme.workspace.button ?? Theme.midGray2) : 'transparent'
 
                             MouseArea {
                                 id: rowMouseArea
@@ -210,7 +210,7 @@ Rectangle {
                                 anchors.leftMargin: 10 + 15 * depth
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                color: current ? Theme.midGray : 'transparent'
+                                color: current ? (Theme.workspace.selected ?? Theme.midGray) : 'transparent'
                                 width: 25
 
                                 // The features give the name of their icon

@@ -1,4 +1,5 @@
 import QtQuick
+import "Theme"
 import QtQuick.Shapes
 import Mixxx 1.0 as Mixxx
 
@@ -14,7 +15,7 @@ Item {
     property string hint: ""
     property bool bipolar: false
     property real defaultValue: bipolar ? 0 : 0.5
-    property color accentColor: "#00e5ff"
+    property color accentColor: (Theme.workspace.accent ?? "#00e5ff")
     // Shown instead of the percentage
     property string valueText: ""
     readonly property real value: control.value
@@ -44,9 +45,9 @@ Item {
 
             anchors.fill: parent
             anchors.margins: parent.width * 0.12
-            border.color: "#3a4150"
+            border.color: (Theme.workspace.edge ?? "#3a4150")
             border.width: 1
-            color: (dragHandler.active || tapHandler.pressed) ? "#262c38" : "#1a1f29"
+            color: (dragHandler.active || tapHandler.pressed) ? (Theme.workspace.pressed ?? "#262c38") : (Theme.workspace.button ?? "#1a1f29")
             radius: width / 2
 
             // The pointer
@@ -74,7 +75,7 @@ Item {
             ShapePath {
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
-                strokeColor: "#2a303b"
+                strokeColor: (Theme.workspace.raised ?? "#2a303b")
                 strokeWidth: Math.max(3, dial.width * 0.06)
 
                 PathAngleArc {
@@ -104,7 +105,7 @@ Item {
         }
         Text {
             anchors.centerIn: parent
-            color: "#cfd8dc"
+            color: (Theme.workspace.text ?? "#cfd8dc")
             font.bold: true
             font.pixelSize: Math.max(9, dial.width * 0.16)
             text: root.valueText.length > 0 ? root.valueText : (root.bipolar ? (root.value > 0 ? "+" : "") + Math.round(root.value * 100) : Math.round(root.value * 100))
@@ -148,7 +149,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: dial.bottom
         anchors.topMargin: 2
-        color: "#90a4ae"
+        color: (Theme.workspace.muted ?? "#90a4ae")
         font.bold: true
         font.pixelSize: Math.max(9, Math.min(13, root.width * 0.12))
         // Narrow knobs: the hint shrinks instead of overflowing

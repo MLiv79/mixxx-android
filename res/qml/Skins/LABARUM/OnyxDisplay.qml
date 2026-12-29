@@ -41,10 +41,9 @@ Item {
         width: parent.width - 8
         height: parent.height * 0.22
         Repeater {
-            model: [display.pitch, display.timeText]
+            model: 2
             Text {
                 required property int index
-                required property string modelData
                 width: parent.width / 2
                 height: parent.height
                 fontSizeMode: Text.Fit
@@ -54,7 +53,7 @@ Item {
                 color: index === 0 ? display.accent : "#dddddd"
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: modelData
+                text: index === 0 ? display.pitch : display.timeText
             }
         }
     }

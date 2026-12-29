@@ -1,4 +1,5 @@
 import QtQuick
+import "Theme"
 import QtQuick.Layouts
 import Mixxx 1.0 as Mixxx
 import "." as Skin
@@ -33,7 +34,7 @@ Rectangle {
     property int stepPage: 0 // 0: steps 1-16, 1: steps 17-32 on narrow screens
     property int synthOctave: 3 // Base octave (C3 = 48: audible on a phone speaker)
 
-    color: "#0b0e13"
+    color: (Theme.workspace.background ?? "#0b0e13")
 
     // Touches on the gaps don't reach the library under the panel. Not a
     // MouseArea: it would take the mouse of the first finger from the others.
@@ -47,22 +48,22 @@ Rectangle {
 
         property string text: ""
         property bool active: false
-        property color activeColor: "#76ff03"
+        property color activeColor: (Theme.workspace.accent ?? "#76ff03")
         property bool enabledLook: true
         signal clicked
         signal pressed
         signal released
 
-        border.color: active ? activeColor : "#323a48"
+        border.color: active ? activeColor : (Theme.workspace.edge ?? "#323a48")
         border.width: active ? 2 : 1
-        color: buttonTap.pressed ? "#2a3240" : (active ? Qt.darker(activeColor, 2.6) : "#161b24")
+        color: buttonTap.pressed ? (Theme.workspace.pressed ?? "#2a3240") : (active ? Qt.darker(activeColor, 2.6) : (Theme.workspace.button ?? "#161b24"))
         opacity: enabledLook ? 1 : 0.4
         radius: 4
 
         Text {
             anchors.fill: parent
             anchors.margins: 2
-            color: button.active ? "#ffffff" : "#b0bec5"
+            color: button.active ? "#ffffff" : (Theme.workspace.text ?? "#b0bec5")
             font.bold: true
             font.pixelSize: Math.max(8, Math.min(13, button.height * 0.36))
             fontSizeMode: Text.Fit
@@ -201,7 +202,7 @@ Rectangle {
             spacing: root.narrow ? 2 : 4
 
             Text {
-                color: "#b2ff59"
+                color: (Theme.workspace.accent ?? "#b2ff59")
                 font.bold: true
                 font.letterSpacing: 1
                 font.pixelSize: 13
@@ -221,7 +222,7 @@ Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 92
                 active: viewModeControl.value === 1
-                activeColor: activeTrackControl.value >= 6 ? "#b388ff" : "#ffd740"
+                activeColor: activeTrackControl.value >= 6 ? "#b388ff" : (Theme.workspace.cue ?? "#ffd740")
                 text: activeTrackControl.value >= 6 ? "SYNTH KEYS" : "FINGER DRUM"
                 onClicked: viewModeControl.value = 1
             }
@@ -248,7 +249,7 @@ Rectangle {
             GrooveButton {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 60
-                activeColor: "#e040fb"
+                activeColor: (Theme.workspace.accent ?? "#e040fb")
                 text: "CAPTURE"
                 onPressed: captureControl.value = 1
                 onReleased: captureControl.value = 0
@@ -257,7 +258,7 @@ Rectangle {
             Item { Layout.preferredWidth: 4 }
 
             Text {
-                color: "#78909c"
+                color: (Theme.workspace.muted ?? "#78909c")
                 font.bold: true
                 font.pixelSize: 9
                 text: "PAT"
@@ -269,7 +270,7 @@ Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: root.narrow ? 22 : 26
                     active: patternControl.value === index
-                    activeColor: "#40c4ff"
+                    activeColor: (Theme.workspace.left ?? "#40c4ff")
                     text: index + 1
                     onClicked: patternControl.value = index
                 }
@@ -278,7 +279,7 @@ Rectangle {
             Item { Layout.preferredWidth: 4 }
 
             Text {
-                color: "#78909c"
+                color: (Theme.workspace.muted ?? "#78909c")
                 font.bold: true
                 font.pixelSize: 9
                 text: "KIT"
@@ -291,7 +292,7 @@ Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: root.narrow ? 22 : 26
                     active: kitControl.value === index
-                    activeColor: "#ffd740"
+                    activeColor: (Theme.workspace.cue ?? "#ffd740")
                     enabledLook: index === 0 || kitSounds.value > 0
                     text: index + 1
                     onClicked: kitControl.value = index
@@ -413,7 +414,7 @@ Rectangle {
                             Layout.preferredWidth: root.narrow ? 68 : 88
                             border.color: trackRow.isSelected ? "#ffffff" : trackRow.trackColor
                             border.width: trackRow.isSelected ? 2 : 1
-                            color: trackRow.isSelected ? Qt.darker(trackRow.trackColor, 2.0) : "#161b24"
+                            color: trackRow.isSelected ? Qt.darker(trackRow.trackColor, 2.0) : (Theme.workspace.button ?? "#161b24")
                             clip: true
                             radius: 4
 
@@ -483,7 +484,7 @@ Rectangle {
                             Layout.fillHeight: true
                             Layout.preferredWidth: 20
                             active: soloControl.value > 0
-                            activeColor: "#ffd740"
+                            activeColor: (Theme.workspace.cue ?? "#ffd740")
                             text: "S"
                             onClicked: soloControl.value = soloControl.value > 0 ? 0 : 1
                         }
@@ -510,12 +511,12 @@ Rectangle {
 
                                 Layout.fillHeight: true
                                 Layout.fillWidth: true
-                                border.color: current ? "#ffffff" : (velocity > 0 ? trackRow.trackColor : "#2a313d")
+                                border.color: current ? "#ffffff" : (velocity > 0 ? trackRow.trackColor : (Theme.workspace.edge ?? "#2a313d"))
                                 border.width: current ? 2 : 1
                                 opacity: inLength ? 1.0 : 0.25
                                 color: velocity > 0
                                         ? Qt.rgba(trackRow.trackColor.r, trackRow.trackColor.g, trackRow.trackColor.b, 0.35 + 0.65 * velocity)
-                                        : (Math.floor(stepNum / 4) % 2 === 0 ? "#161b24" : "#1d2430")
+                                        : (Math.floor(stepNum / 4) % 2 === 0 ? (Theme.workspace.button ?? "#161b24") : (Theme.workspace.raised ?? "#1d2430"))
                                 radius: 3
 
                                 Mixxx.ControlProxy {
@@ -561,7 +562,7 @@ Rectangle {
                         // Standard MPC pad layout: bottom left is 0, top right is 15
                         readonly property int padIdx: (3 - Math.floor(index / 4)) * 4 + (index % 4)
                         readonly property bool isAssignedTrack: padIdx < 6
-                        readonly property color padColor: isAssignedTrack ? root.colors[padIdx] : "#37474f"
+                        readonly property color padColor: isAssignedTrack ? root.colors[padIdx] : (Theme.workspace.pressed ?? "#37474f")
                         readonly property bool isSelectedInActiveTrack: sampleActiveTrackControl.value === padIdx
 
                         Mixxx.ControlProxy {
@@ -620,7 +621,7 @@ Rectangle {
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                color: "#90a4ae"
+                                color: (Theme.workspace.muted ?? "#90a4ae")
                                 font.pixelSize: 9
                                 text: drumPad.isSelectedInActiveTrack ? "ASSIGNED" : ""
                             }
@@ -684,7 +685,7 @@ Rectangle {
                     Item { Layout.preferredWidth: 6 }
 
                     Text {
-                        color: "#90a4ae"
+                        color: (Theme.workspace.muted ?? "#90a4ae")
                         font.bold: true
                         font.pixelSize: 9
                         text: "OCTAVE:"
@@ -711,7 +712,7 @@ Rectangle {
                     Item { Layout.preferredWidth: 6 }
 
                     Text {
-                        color: "#90a4ae"
+                        color: (Theme.workspace.muted ?? "#90a4ae")
                         font.bold: true
                         font.pixelSize: 9
                         text: "PRESET:"
@@ -771,7 +772,7 @@ Rectangle {
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
-                                    color: isRoot ? "#ffffff" : "#90a4ae"
+                                    color: isRoot ? "#ffffff" : (Theme.workspace.muted ?? "#90a4ae")
                                     font.pixelSize: 8
                                     text: isRoot ? "ROOT" : ""
                                 }
@@ -835,7 +836,7 @@ Rectangle {
                     Skin.FxStationKnob {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
-                        accentColor: "#b2ff59"
+                        accentColor: (Theme.workspace.accent ?? "#b2ff59")
                         defaultValue: 0
                         group: "[GrooveStation]"
                         key: "swing"
@@ -845,7 +846,7 @@ Rectangle {
                     Skin.FxStationKnob {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
-                        accentColor: "#b2ff59"
+                        accentColor: (Theme.workspace.accent ?? "#b2ff59")
                         defaultValue: 0.8
                         group: "[GrooveStation]"
                         key: "volume"
@@ -855,7 +856,7 @@ Rectangle {
 
                 // Synth macro knobs (when in Synth mode) or Note Repeat
                 Text {
-                    color: "#78909c"
+                    color: (Theme.workspace.muted ?? "#78909c")
                     font.bold: true
                     font.pixelSize: 9
                     text: activeTrackControl.value >= 6 ? "SYNTH MACROS" : "NOTE REPEAT"

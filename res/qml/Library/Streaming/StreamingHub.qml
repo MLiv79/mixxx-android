@@ -23,8 +23,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: root.showAllPlatforms ? 48 : 0
             visible: root.showAllPlatforms
-            color: "#12151c"
-            border.color: "#222734"
+            color: (Theme.workspace.panel ?? "#12151c")
+            border.color: (Theme.workspace.edge ?? "#222734")
             border.width: root.showAllPlatforms ? 1 : 0
             clip: true
 
@@ -50,9 +50,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 145
-                            activeColor: "#ff5500"
-                            backgroundColor: root.activePlatform === 0 ? "#4a1c0d" : "#1a212d"
-                            normalColor: root.activePlatform === 0 ? "#ff7733" : "#ffab91"
+                            activeColor: (Theme.workspace.accent ?? "#ff5500")
+                            backgroundColor: root.activePlatform === 0 ? (Theme.workspace.selected ?? "#4a1c0d") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 0 ? (Theme.workspace.accent ?? "#ff7733") : (Theme.workspace.muted ?? "#ffab91")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("☁️ SOUNDCLOUD")
@@ -62,9 +62,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 125
-                            activeColor: "#b388ff"
-                            backgroundColor: root.activePlatform === 1 ? "#311b92" : "#1a212d"
-                            normalColor: root.activePlatform === 1 ? "#b388ff" : "#d1c4e9"
+                            activeColor: (Theme.workspace.accent ?? "#b388ff")
+                            backgroundColor: root.activePlatform === 1 ? (Theme.workspace.selected ?? "#311b92") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 1 ? (Theme.workspace.accent ?? "#b388ff") : (Theme.workspace.muted ?? "#d1c4e9")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("🎧 DEEZER")
@@ -74,9 +74,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 135
-                            activeColor: "#00ff88"
-                            backgroundColor: root.activePlatform === 2 ? "#004d40" : "#1a212d"
-                            normalColor: root.activePlatform === 2 ? "#00ff88" : "#a7ffeb"
+                            activeColor: (Theme.workspace.accent ?? "#00ff88")
+                            backgroundColor: root.activePlatform === 2 ? (Theme.workspace.selected ?? "#004d40") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 2 ? (Theme.workspace.accent ?? "#00ff88") : (Theme.workspace.muted ?? "#a7ffeb")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("⚡ BEATPORT")
@@ -86,9 +86,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 165
-                            activeColor: "#1db954"
-                            backgroundColor: root.activePlatform === 3 ? "#0f381c" : "#1a212d"
-                            normalColor: root.activePlatform === 3 ? "#1db954" : "#a5d6a7"
+                            activeColor: (Theme.workspace.accent ?? "#1db954")
+                            backgroundColor: root.activePlatform === 3 ? (Theme.workspace.selected ?? "#0f381c") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 3 ? (Theme.workspace.accent ?? "#1db954") : (Theme.workspace.muted ?? "#a5d6a7")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("🟢 SPOTIFY / APPLE")
@@ -98,9 +98,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 175
-                            activeColor: "#00e5ff"
-                            backgroundColor: root.activePlatform === 4 ? "#00363a" : "#1a212d"
-                            normalColor: root.activePlatform === 4 ? "#00e5ff" : "#80d8ff"
+                            activeColor: (Theme.workspace.accent ?? "#00e5ff")
+                            backgroundColor: root.activePlatform === 4 ? (Theme.workspace.selected ?? "#00363a") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 4 ? (Theme.workspace.accent ?? "#00e5ff") : (Theme.workspace.muted ?? "#80d8ff")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("🏠 NAVIDROME / SUBSONIC")
@@ -110,9 +110,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 120
-                            activeColor: "#ea80fc"
-                            backgroundColor: root.activePlatform === 5 ? "#4a148c" : "#1a212d"
-                            normalColor: root.activePlatform === 5 ? "#ea80fc" : "#e1bee7"
+                            activeColor: (Theme.workspace.accent ?? "#ea80fc")
+                            backgroundColor: root.activePlatform === 5 ? (Theme.workspace.selected ?? "#4a148c") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 5 ? (Theme.workspace.accent ?? "#ea80fc") : (Theme.workspace.muted ?? "#e1bee7")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("🔥 AUDIUS")
@@ -122,9 +122,9 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: 140
-                            activeColor: "#ffb300"
-                            backgroundColor: root.activePlatform === 6 ? "#4a3b00" : "#1a212d"
-                            normalColor: root.activePlatform === 6 ? "#ffb300" : "#ffe082"
+                            activeColor: (Theme.workspace.accent ?? "#ffb300")
+                            backgroundColor: root.activePlatform === 6 ? (Theme.workspace.selected ?? "#4a3b00") : (Theme.workspace.button ?? "#1a212d")
+                            normalColor: root.activePlatform === 6 ? (Theme.workspace.accent ?? "#ffb300") : (Theme.workspace.muted ?? "#ffe082")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("🔗 DIRECT URL")
@@ -138,8 +138,8 @@ Item {
                     Layout.preferredHeight: 34
                     Layout.preferredWidth: 105
                     radius: 4
-                    color: root.targetDeck === "[Channel1]" ? "#0d47a1" : "#bf360c"
-                    border.color: root.targetDeck === "[Channel1]" ? "#00b0ff" : "#ff6d00"
+                    color: root.targetDeck === "[Channel1]" ? (Theme.workspace.leftBackground ?? "#0d47a1") : (Theme.workspace.rightBackground ?? "#bf360c")
+                    border.color: root.targetDeck === "[Channel1]" ? (Theme.workspace.left ?? "#00b0ff") : (Theme.workspace.right ?? "#ff6d00")
                     border.width: 1
 
                     RowLayout {
@@ -149,7 +149,7 @@ Item {
 
                         Text {
                             text: qsTr("Target:")
-                            color: "#b0bec5"
+                            color: (Theme.workspace.text ?? "#b0bec5")
                             font.pixelSize: 10
                         }
 

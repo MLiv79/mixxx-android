@@ -2,6 +2,7 @@
 // Custom 16-pad (2 banks x 8 pads) touch sampler deck backed by Mixxx [Sampler1..16].
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Theme"
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
@@ -187,13 +188,13 @@ Rectangle {
         property bool active: false
         property color activeColor: root.accentColor
         property bool indicatorDot: false
-        property color indicatorColor: "#69f0ae"
+        property color indicatorColor: (Theme.workspace.play ?? "#69f0ae")
         property bool enabledLook: true
         signal clicked
 
-        border.color: active ? activeColor : "#323a48"
+        border.color: active ? activeColor : (Theme.workspace.edge ?? "#323a48")
         border.width: active ? 2 : 1
-        color: stBtnMouse.pressed ? "#2a3240" : (active ? Qt.darker(activeColor, 2.7) : root.buttonColor)
+        color: stBtnMouse.pressed ? (Theme.workspace.pressed ?? "#2a3240") : (active ? Qt.darker(activeColor, 2.7) : root.buttonColor)
         opacity: enabledLook ? 1.0 : 0.4
         radius: 4
 
@@ -212,7 +213,7 @@ Rectangle {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                color: stBtn.active ? "#ffffff" : "#cfd8dc"
+                color: stBtn.active ? "#ffffff" : (Theme.workspace.text ?? "#cfd8dc")
                 font.bold: true
                 font.pixelSize: root.compactWidth ? 10 : 11
                 text: stBtn.text
@@ -341,7 +342,7 @@ Rectangle {
         }
         color: {
             if (!pad.loaded) {
-                return padArea.pressed ? "#1d2330" : root.cardColor;
+                return padArea.pressed ? (Theme.workspace.pressed ?? "#1d2330") : root.cardColor;
             }
             if (padArea.pressed) {
                 return Qt.darker(pad.padAccent, 2.0);
@@ -349,7 +350,7 @@ Rectangle {
             if (pad.playing) {
                 return Qt.darker(pad.padAccent, 2.8);
             }
-            return "#181f2b";
+            return (Theme.workspace.button ?? "#181f2b");
         }
 
         // Top accent stripe for quick visual bank scan.
@@ -358,7 +359,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 3
-            color: pad.loaded ? pad.padAccent : "#2a3140"
+            color: pad.loaded ? pad.padAccent : (Theme.workspace.edge ?? "#2a3140")
             opacity: pad.loaded ? (pad.playing ? 1.0 : 0.75) : 0.6
         }
 
@@ -394,14 +395,14 @@ Rectangle {
                     height: topRow.height - 4
                     radius: 3
                     anchors.verticalCenter: parent.verticalCenter
-                    color: pad.loaded ? Qt.rgba(pad.padAccent.r, pad.padAccent.g, pad.padAccent.b, 0.22) : "#202633"
-                    border.color: pad.loaded ? pad.padAccent : "#343d4e"
+                    color: pad.loaded ? Qt.rgba(pad.padAccent.r, pad.padAccent.g, pad.padAccent.b, 0.22) : (Theme.workspace.button ?? "#202633")
+                    border.color: pad.loaded ? pad.padAccent : (Theme.workspace.edge ?? "#343d4e")
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
                         text: pad.samplerNumber < 10 ? "0" + pad.samplerNumber : "" + pad.samplerNumber
-                        color: pad.loaded ? "#ffffff" : "#78909c"
+                        color: pad.loaded ? "#ffffff" : (Theme.workspace.muted ?? "#78909c")
                         font.bold: true
                         font.pixelSize: 10
                     }
@@ -410,7 +411,7 @@ Rectangle {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: pad.metaBadge
-                    color: "#90a4ae"
+                    color: (Theme.workspace.muted ?? "#90a4ae")
                     font.pixelSize: 9
                     visible: pad.metaBadge.length > 0 && pad.width >= 150
                 }
@@ -450,14 +451,14 @@ Rectangle {
                     height: topRow.height - 2
                     radius: 3
                     visible: pad.loaded
-                    color: pad.looping ? "#1565c0" : "#1f2633"
-                    border.color: pad.looping ? "#4fc3f7" : "#343d4e"
+                    color: pad.looping ? (Theme.workspace.selected ?? "#1565c0") : (Theme.workspace.button ?? "#1f2633")
+                    border.color: pad.looping ? (Theme.workspace.left ?? "#4fc3f7") : (Theme.workspace.edge ?? "#343d4e")
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
                         text: root.compactWidth ? "LP" : "LOOP"
-                        color: pad.looping ? "#ffffff" : "#90a4ae"
+                        color: pad.looping ? "#ffffff" : (Theme.workspace.muted ?? "#90a4ae")
                         font.bold: true
                         font.pixelSize: 8
                     }
@@ -473,14 +474,14 @@ Rectangle {
                     height: topRow.height - 2
                     radius: 3
                     visible: pad.loaded
-                    color: pad.pflActive ? "#ef6c00" : "#1f2633"
-                    border.color: pad.pflActive ? "#ffd180" : "#343d4e"
+                    color: pad.pflActive ? (Theme.workspace.selected ?? "#ef6c00") : (Theme.workspace.button ?? "#1f2633")
+                    border.color: pad.pflActive ? (Theme.workspace.cue ?? "#ffd180") : (Theme.workspace.edge ?? "#343d4e")
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
                         text: "PFL"
-                        color: pad.pflActive ? "#ffffff" : "#90a4ae"
+                        color: pad.pflActive ? "#ffffff" : (Theme.workspace.muted ?? "#90a4ae")
                         font.bold: true
                         font.pixelSize: 8
                     }
@@ -495,14 +496,14 @@ Rectangle {
                     width: topRow.height
                     height: topRow.height - 2
                     radius: 3
-                    color: menuMouse.pressed ? "#37474f" : "#1f2633"
-                    border.color: "#3a4558"
+                    color: menuMouse.pressed ? (Theme.workspace.pressed ?? "#37474f") : (Theme.workspace.button ?? "#1f2633")
+                    border.color: (Theme.workspace.edge ?? "#3a4558")
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
                         text: "⋯"
-                        color: "#eceff1"
+                        color: (Theme.workspace.text ?? "#eceff1")
                         font.bold: true
                         font.pixelSize: 13
                     }
@@ -534,7 +535,7 @@ Rectangle {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: pad.loaded ? pad.displayName : qsTr("+ SAMPLE")
-                    color: pad.loaded ? "#ffffff" : "#78909c"
+                    color: pad.loaded ? "#ffffff" : (Theme.workspace.muted ?? "#78909c")
                     font.bold: true
                     font.pixelSize: root.compactHeight ? 11 : (pad.loaded ? 13 : 12)
                     elide: Text.ElideRight
@@ -546,7 +547,7 @@ Rectangle {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: pad.loaded ? pad.subtitleText : qsTr("Tap to load or customize")
-                    color: pad.loaded ? "#b0bec5" : "#546e7a"
+                    color: pad.loaded ? (Theme.workspace.text ?? "#b0bec5") : (Theme.workspace.muted ?? "#546e7a")
                     font.pixelSize: root.compactHeight ? 9 : 10
                     elide: Text.ElideRight
                     visible: text.length > 0
@@ -609,14 +610,14 @@ Rectangle {
             anchors.bottom: parent.bottom
             height: pad.loaded ? (root.compactHeight ? 18 : 22) : 0
             visible: pad.loaded
-            color: "#0e131b"
+            color: (Theme.workspace.panel ?? "#0e131b")
 
             Rectangle {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 1
-                color: "#222b3a"
+                color: (Theme.workspace.raised ?? "#222b3a")
             }
 
             // Fill indicator proportional to normalized pregain [0..1]
@@ -635,7 +636,7 @@ Rectangle {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: 1
-                color: "#546e7a"
+                color: (Theme.workspace.muted ?? "#546e7a")
             }
 
             RowLayout {
@@ -645,14 +646,14 @@ Rectangle {
 
                 Text {
                     text: "GAIN"
-                    color: "#78909c"
+                    color: (Theme.workspace.muted ?? "#78909c")
                     font.bold: true
                     font.pixelSize: 8
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     text: Math.round(pregainControl.value * 100) + "%"
-                    color: "#cfd8dc"
+                    color: (Theme.workspace.text ?? "#cfd8dc")
                     font.bold: true
                     font.pixelSize: 9
                 }
@@ -714,8 +715,8 @@ Rectangle {
                     Layout.preferredHeight: 20
                     Layout.preferredWidth: countLbl.implicitWidth + 12
                     radius: 3
-                    color: "#1a202c"
-                    border.color: "#2c3648"
+                    color: (Theme.workspace.button ?? "#1a202c")
+                    border.color: (Theme.workspace.edge ?? "#2c3648")
                     border.width: 1
                     visible: !root.compactWidth
 
@@ -723,7 +724,7 @@ Rectangle {
                         id: countLbl
                         anchors.centerIn: parent
                         text: root.loadedCount + "/16"
-                        color: "#90a4ae"
+                        color: (Theme.workspace.muted ?? "#90a4ae")
                         font.bold: true
                         font.pixelSize: 10
                     }
@@ -766,7 +767,7 @@ Rectangle {
                         height: parent.height
                         width: root.compactWidth ? 36 : 46
                         active: root.playMode === "trigger"
-                        activeColor: "#00e5ff"
+                        activeColor: (Theme.workspace.accent ?? "#00e5ff")
                         text: "HIT"
                         onClicked: root.playMode = "trigger"
                     }
@@ -774,7 +775,7 @@ Rectangle {
                         height: parent.height
                         width: root.compactWidth ? 40 : 50
                         active: root.playMode === "gate"
-                        activeColor: "#ffd740"
+                        activeColor: (Theme.workspace.cue ?? "#ffd740")
                         text: "GATE"
                         onClicked: root.playMode = "gate"
                     }
@@ -782,7 +783,7 @@ Rectangle {
                         height: parent.height
                         width: root.compactWidth ? 48 : 62
                         active: root.playMode === "toggle"
-                        activeColor: "#69f0ae"
+                        activeColor: (Theme.workspace.play ?? "#69f0ae")
                         text: "PLAY/ST"
                         onClicked: root.playMode = "toggle"
                     }
@@ -838,7 +839,7 @@ Rectangle {
             Layout.preferredHeight: 26
             visible: root.statusMessage.length > 0
             color: root.statusIsError ? "#4a1218" : "#103824"
-            border.color: root.statusIsError ? "#ff5252" : "#69f0ae"
+            border.color: root.statusIsError ? "#ff5252" : (Theme.workspace.play ?? "#69f0ae")
             border.width: 1
             radius: 4
 
@@ -896,8 +897,8 @@ Rectangle {
         }
 
         background: Rectangle {
-            color: "#141922"
-            border.color: "#364258"
+            color: (Theme.workspace.button ?? "#141922")
+            border.color: (Theme.workspace.edge ?? "#364258")
             border.width: 2
             radius: 8
         }
@@ -945,7 +946,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
                         active: true
-                        activeColor: "#ff9100"
+                        activeColor: (Theme.workspace.cue ?? "#ff9100")
                         text: qsTr("📂 DEVICE FILE")
                         onClicked: {
                             const target = padMenuPopup.padNumber;
@@ -958,7 +959,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
                         active: true
-                        activeColor: "#00e5ff"
+                        activeColor: (Theme.workspace.accent ?? "#00e5ff")
                         text: qsTr("🎵 MIXXX LIBRARY")
                         onClicked: {
                             const target = padMenuPopup.padNumber;
@@ -971,13 +972,13 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: "#252e3d"
+                    color: (Theme.workspace.raised ?? "#252e3d")
                 }
 
                 // Custom label
                 Text {
                     text: qsTr("Custom pad name")
-                    color: "#90a4ae"
+                    color: (Theme.workspace.muted ?? "#90a4ae")
                     font.bold: true
                     font.pixelSize: 11
                 }
@@ -1002,7 +1003,7 @@ Rectangle {
                         Layout.preferredWidth: 68
                         Layout.preferredHeight: 38
                         active: true
-                        activeColor: "#69f0ae"
+                        activeColor: (Theme.workspace.play ?? "#69f0ae")
                         text: qsTr("SAVE")
                         onClicked: {
                             Mixxx.MobileLibrary.setSamplerPadMeta(padMenuPopup.padNumber, customNameField.text, padMenuPopup.selectedColor);
@@ -1014,7 +1015,7 @@ Rectangle {
                 // Custom color swatches
                 Text {
                     text: qsTr("Pad color")
-                    color: "#90a4ae"
+                    color: (Theme.workspace.muted ?? "#90a4ae")
                     font.bold: true
                     font.pixelSize: 11
                 }
@@ -1034,9 +1035,9 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 28
                             radius: 4
-                            color: swatchRect.modelData.length > 0 ? swatchRect.modelData : "#242c3a"
+                            color: swatchRect.modelData.length > 0 ? swatchRect.modelData : (Theme.workspace.raised ?? "#242c3a")
                             border.width: swatchRect.isSelected ? 2 : 1
-                            border.color: swatchRect.isSelected ? "#ffffff" : "#3a4558"
+                            border.color: swatchRect.isSelected ? "#ffffff" : (Theme.workspace.edge ?? "#3a4558")
 
                             Text {
                                 anchors.centerIn: parent
@@ -1065,7 +1066,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
                         active: syncControlProxy.value > 0
-                        activeColor: "#40c4ff"
+                        activeColor: (Theme.workspace.left ?? "#40c4ff")
                         text: "SYNC BPM"
                         enabledLook: padMenuPopup.padLoaded
                         onClicked: syncControlProxy.value = syncControlProxy.value > 0 ? 0 : 1

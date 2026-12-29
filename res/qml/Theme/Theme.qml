@@ -2,6 +2,9 @@ pragma Singleton
 import QtQuick 2.12
 
 QtObject {
+    // Optional skin overrides for shared library and performance panels.
+    property var workspace: ({})
+
     property color accentColor: "#3a60be"
     property color backgroundColor: "#1e1e20"
     property color blue: "#01dcfc"

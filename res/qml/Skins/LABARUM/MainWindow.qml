@@ -188,6 +188,24 @@ Item {
     readonly property var deck2Player: Mixxx.PlayerManager.getPlayer("[Channel2]")
 
     readonly property var skinTheme: stageStyle.onyx ? ({
+            workspace: {
+                background: "#000000",
+                panel: stageStyle.panel,
+                button: stageStyle.key,
+                raised: "#202020",
+                edge: stageStyle.edge,
+                pressed: "#363636",
+                text: stageStyle.text,
+                muted: stageStyle.muted,
+                accent: stageStyle.accent,
+                selected: Qt.darker(stageStyle.accent, 3.2),
+                left: stageStyle.left,
+                right: stageStyle.right,
+                leftBackground: Qt.darker(stageStyle.left, 2.2),
+                rightBackground: Qt.darker(stageStyle.right, 2.2),
+                play: stageStyle.play,
+                cue: stageStyle.cue
+            },
             accentColor: stageStyle.accent,
             backgroundColor: "#000000",
             sunkenBackgroundColor: "#000000",
@@ -201,6 +219,19 @@ Item {
             libraryScrollHandleHovered: "#666666",
             libraryScrollHandlePressed: stageStyle.accent,
             libraryScrollTrack: stageStyle.key,
+            librarySourceBarBackground: stageStyle.panel,
+            librarySourceBarBorder: stageStyle.edge,
+            librarySourceTabBackground: stageStyle.key,
+            librarySourceTabText: stageStyle.muted,
+            libraryLocalTabColor: stageStyle.accent,
+            libraryLocalTabBackground: Qt.darker(stageStyle.accent, 3.2),
+            libraryStreamingTabColor: stageStyle.accent,
+            libraryStreamingTabText: stageStyle.muted,
+            libraryStreamingTabBackground: Qt.darker(stageStyle.accent, 3.2),
+            librarySuccessColor: stageStyle.play,
+            libraryKeyHarmonicColor: stageStyle.left,
+            libraryKeyHarmonicText: stageStyle.left,
+            libraryKeyHarmonicBackground: Qt.rgba(stageStyle.left.r, stageStyle.left.g, stageStyle.left.b, 0.12),
             libraryActionBackground: stageStyle.key,
             libraryActionDisabledBackground: stageStyle.panel,
             libraryActionText: stageStyle.text,
@@ -479,7 +510,7 @@ Item {
                                         || root.itemShown("fx") || root.itemShown("load1") || root.itemShown("load2"))
                             Layout.preferredHeight: parent.height
                             Layout.preferredWidth: 1
-                            color: "#232c3d"
+                            color: stageStyle.onyx ? stageStyle.edge : "#232c3d"
                         }
 
                         // Contextual Stage / Booth Controls (placed after fixed view tabs!)
@@ -1385,7 +1416,7 @@ Item {
                         Layout.preferredHeight: 20
                         Layout.maximumHeight: 20
                         radius: 4
-                        color: "#0e1420"
+                        color: stageStyle.onyx ? stageStyle.panel : "#0e1420"
                         border.color: stageStyle.headerBorder
                         border.width: 1
 
@@ -1426,7 +1457,7 @@ Item {
                             LabarumButton {
                                 Layout.preferredWidth: 34
                                 Layout.preferredHeight: 16
-                                activeColor: "#ff6d00"
+                                activeColor: stageStyle.onyx ? stageStyle.cue : "#ff6d00"
                                 text: "HIDE"
                                 fontSize: 9
                                 onClicked: root.setLibraryDock(false)
@@ -1492,9 +1523,11 @@ Item {
                 visible: root.stationPanel === "samples"
                 anchors.fill: parent
                 sourceComponent: Skin.SamplerStation {
-                    panelColor: "#090c12"
+                    panelColor: stageStyle.onyx ? "#000000" : "#090c12"
                     headerColor: stageStyle.header
-                    cardColor: "#141a27"
+                    cardColor: stageStyle.onyx ? stageStyle.key : "#141a27"
+                    buttonColor: stageStyle.onyx ? "#202020" : "#1c222d"
+                    accentColor: stageStyle.onyx ? stageStyle.cue : "#ff9100"
                     borderColor: (stageStyle.onyx ? stageStyle.edge : "#222b3d")
                     onCloseRequested: root.stationPanel = ""
                     onPickLibraryForSampler: samplerNum => root.openQuickLoad("[Sampler" + samplerNum + "]")

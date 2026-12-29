@@ -17,13 +17,13 @@ Item {
         currentIndex: -1
         onActivated: root.openChart()
         background: Rectangle {
-            color: menuControl.pressed ? "#512da8" : "#261a40"
-            border.color: "#9064cf"
+            color: menuControl.pressed ? (Theme.workspace.selected ?? "#512da8") : (Theme.workspace.button ?? "#261a40")
+            border.color: (Theme.workspace.accent ?? "#9064cf")
             radius: 5
         }
         contentItem: Text {
             text: menuControl.displayText
-            color: "#e1bee7"
+            color: (Theme.workspace.text ?? "#e1bee7")
             font.bold: true
             font.pixelSize: 12
             verticalAlignment: Text.AlignVCenter
@@ -33,7 +33,7 @@ Item {
             x: menuControl.width - width - 8
             anchors.verticalCenter: parent.verticalCenter
             rotation: 90
-            color: "#d1c4e9"
+            color: (Theme.workspace.text ?? "#d1c4e9")
         }
         leftPadding: 10
         rightPadding: 24
@@ -43,8 +43,8 @@ Item {
             implicitHeight: Math.min(320, root.height - 110, chartList.contentHeight + 4)
             padding: 2
             background: Rectangle {
-                color: "#211b33"
-                border.color: "#9064cf"
+                color: (Theme.workspace.button ?? "#211b33")
+                border.color: (Theme.workspace.accent ?? "#9064cf")
                 radius: 5
             }
             contentItem: ListView {
@@ -66,7 +66,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                color: parent.highlighted ? "#512da8" : "transparent"
+                color: parent.highlighted ? (Theme.workspace.selected ?? "#512da8") : "transparent"
             }
         }
     }
@@ -311,8 +311,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 46
-            color: "#181424"
-            border.color: "#2a1e44"
+            color: (Theme.workspace.panel ?? "#181424")
+            border.color: (Theme.workspace.edge ?? "#2a1e44")
             border.width: 1
 
             RowLayout {
@@ -326,16 +326,16 @@ Item {
                     font.bold: true
                     font.pixelSize: 13
                     font.letterSpacing: 1
-                    color: "#b388ff"
+                    color: (Theme.workspace.accent ?? "#b388ff")
                 }
 
                 Rectangle {
                     Layout.preferredHeight: 22
                     Layout.preferredWidth: liveText.implicitWidth + 14
                     radius: 11
-                    color: "#22b388ff"
+                    color: (Theme.workspace.selected ?? "#22b388ff")
                     visible: root.width >= 800
-                    border.color: "#b388ff"
+                    border.color: (Theme.workspace.accent ?? "#b388ff")
                     border.width: 1
 
                     Text {
@@ -343,7 +343,7 @@ Item {
                         anchors.centerIn: parent
                         font.pixelSize: 10
                         font.bold: true
-                        color: "#b388ff"
+                        color: (Theme.workspace.accent ?? "#b388ff")
                         text: qsTr("● Global Catalog & Charts")
                     }
                 }
@@ -354,7 +354,7 @@ Item {
                     visible: root.statusMessage !== ""
                     text: root.statusMessage
                     font.pixelSize: 11
-                    color: "#b0bec5"
+                    color: (Theme.workspace.text ?? "#b0bec5")
                     elide: Text.ElideRight
                     Layout.maximumWidth: 320
                 }
@@ -362,8 +362,8 @@ Item {
                 Skin.Button {
                     Layout.preferredHeight: 32
                     Layout.preferredWidth: 120
-                    activeColor: "#b388ff"
-                    backgroundColor: "#311b92"
+                    activeColor: (Theme.workspace.accent ?? "#b388ff")
+                    backgroundColor: (Theme.workspace.selected ?? "#311b92")
                     normalColor: "#ffffff"
                     font.bold: true
                     font.pixelSize: 11
@@ -376,9 +376,9 @@ Item {
                     id: arlSettingsBtn
                     Layout.preferredHeight: 32
                     Layout.preferredWidth: 90
-                    activeColor: "#b388ff"
-                    backgroundColor: root.showSettings ? "#4a148c" : "#241838"
-                    normalColor: root.showSettings ? "#e1bee7" : "#b388ff"
+                    activeColor: (Theme.workspace.accent ?? "#b388ff")
+                    backgroundColor: root.showSettings ? (Theme.workspace.selected ?? "#4a148c") : (Theme.workspace.button ?? "#241838")
+                    normalColor: root.showSettings ? (Theme.workspace.text ?? "#e1bee7") : (Theme.workspace.accent ?? "#b388ff")
                     font.bold: true
                     font.pixelSize: 11
                     text: root.showSettings ? qsTr("✕ Cerrar") : qsTr("⚙️ ARL")
@@ -393,8 +393,8 @@ Item {
             Layout.preferredHeight: root.showSettings ? settingsCol.implicitHeight + 16 : 0
             visible: root.showSettings
             clip: true
-            color: "#120e1c"
-            border.color: "#311b92"
+            color: (Theme.workspace.background ?? "#120e1c")
+            border.color: (Theme.workspace.selected ?? "#311b92")
             border.width: root.showSettings ? 1 : 0
 
             ColumnLayout {
@@ -411,7 +411,7 @@ Item {
                         text: qsTr("Cookie ARL de Deezer:")
                         font.pixelSize: 11
                         font.bold: true
-                        color: "#b388ff"
+                        color: (Theme.workspace.accent ?? "#b388ff")
                     }
 
                     Rectangle {
@@ -419,7 +419,7 @@ Item {
                         Layout.preferredWidth: arlBadgeText.implicitWidth + 10
                         radius: 9
                         color: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? "#00e67622" : "#ff525222"
-                        border.color: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? "#00e676" : "#ff5252"
+                        border.color: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? (Theme.workspace.play ?? "#00e676") : "#ff5252"
                         border.width: 1
 
                         Text {
@@ -427,7 +427,7 @@ Item {
                             anchors.centerIn: parent
                             font.pixelSize: 9
                             font.bold: true
-                            color: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? "#00e676" : "#ff8a80"
+                            color: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? (Theme.workspace.play ?? "#00e676") : "#ff8a80"
                             text: (Mixxx.StreamingManager && Mixxx.StreamingManager.deezerArl.length > 20) ? qsTr("● Configurada") : qsTr("● Sin ARL (usando matching)")
                         }
                     }
@@ -448,8 +448,8 @@ Item {
                         font.pixelSize: 11
                         text: Mixxx.StreamingManager ? Mixxx.StreamingManager.deezerArl : ""
                         background: Rectangle {
-                            color: "#1c142c"
-                            border.color: "#3d2466"
+                            color: (Theme.workspace.button ?? "#1c142c")
+                            border.color: (Theme.workspace.edge ?? "#3d2466")
                             border.width: 1
                             radius: 4
                         }
@@ -458,8 +458,8 @@ Item {
                     Skin.Button {
                         Layout.preferredHeight: 34
                         Layout.preferredWidth: 80
-                        activeColor: "#b388ff"
-                        backgroundColor: "#4a148c"
+                        activeColor: (Theme.workspace.accent ?? "#b388ff")
+                        backgroundColor: (Theme.workspace.selected ?? "#4a148c")
                         normalColor: "#ffffff"
                         font.bold: true
                         font.pixelSize: 11
@@ -481,7 +481,7 @@ Item {
                         text: qsTr("Audio quality:")
                         font.pixelSize: 11
                         font.bold: true
-                        color: "#b388ff"
+                        color: (Theme.workspace.accent ?? "#b388ff")
                     }
 
                     Skin.ComboBox {
@@ -518,7 +518,7 @@ Item {
                     Text {
                         text: qsTr("Servidor Deemix (opcional):")
                         font.pixelSize: 11
-                        color: "#9575cd"
+                        color: (Theme.workspace.accent ?? "#9575cd")
                     }
 
                     TextField {
@@ -530,8 +530,8 @@ Item {
                         font.pixelSize: 11
                         text: Mixxx.StreamingManager ? Mixxx.StreamingManager.deemixServerUrl : ""
                         background: Rectangle {
-                            color: "#1c142c"
-                            border.color: "#3d2466"
+                            color: (Theme.workspace.button ?? "#1c142c")
+                            border.color: (Theme.workspace.edge ?? "#3d2466")
                             border.width: 1
                             radius: 4
                         }
@@ -540,8 +540,8 @@ Item {
                     Skin.Button {
                         Layout.preferredHeight: 30
                         Layout.preferredWidth: 80
-                        activeColor: "#b388ff"
-                        backgroundColor: "#311b92"
+                        activeColor: (Theme.workspace.accent ?? "#b388ff")
+                        backgroundColor: (Theme.workspace.selected ?? "#311b92")
                         normalColor: "#ffffff"
                         font.bold: true
                         font.pixelSize: 11
@@ -561,8 +561,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 46
-            color: "#14111f"
-            border.color: "#231a38"
+            color: (Theme.workspace.panel ?? "#14111f")
+            border.color: (Theme.workspace.edge ?? "#231a38")
             border.width: 1
 
             RowLayout {
@@ -578,8 +578,8 @@ Item {
                     color: "#ffffff"
                     font.pixelSize: 13
                     background: Rectangle {
-                        color: "#211b33"
-                        border.color: searchInput.activeFocus ? "#b388ff" : "#372c54"
+                        color: (Theme.workspace.button ?? "#211b33")
+                        border.color: searchInput.activeFocus ? (Theme.workspace.accent ?? "#b388ff") : (Theme.workspace.edge ?? "#372c54")
                         border.width: 1
                         radius: 4
                     }
@@ -596,8 +596,8 @@ Item {
                 Skin.Button {
                     Layout.preferredHeight: 34
                     Layout.preferredWidth: 80
-                    activeColor: "#d1c4e9"
-                    backgroundColor: "#512da8"
+                    activeColor: (Theme.workspace.text ?? "#d1c4e9")
+                    backgroundColor: (Theme.workspace.selected ?? "#512da8")
                     normalColor: "#ffffff"
                     font.bold: true
                     font.pixelSize: 11
@@ -644,8 +644,8 @@ Item {
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: genreLabel.implicitWidth + 16
                                 radius: 14
-                                color: root.currentGenre === modelData ? "#7c4dff" : "#211a33"
-                                border.color: root.currentGenre === modelData ? "#b388ff" : "#382959"
+                                color: root.currentGenre === modelData ? (Theme.workspace.selected ?? "#7c4dff") : (Theme.workspace.button ?? "#211a33")
+                                border.color: root.currentGenre === modelData ? (Theme.workspace.accent ?? "#b388ff") : (Theme.workspace.edge ?? "#382959")
                                 border.width: 1
 
                                 Text {
@@ -654,7 +654,7 @@ Item {
                                     text: modelData
                                     font.pixelSize: 10
                                     font.bold: true
-                                    color: root.currentGenre === modelData ? "#ffffff" : "#d1c4e9"
+                                    color: root.currentGenre === modelData ? "#ffffff" : (Theme.workspace.text ?? "#d1c4e9")
                                 }
 
                                 MouseArea {
@@ -679,7 +679,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "#0f0d17"
+            color: (Theme.workspace.background ?? "#0f0d17")
 
             ListView {
                 id: tracksList
@@ -696,7 +696,7 @@ Item {
                         implicitWidth: 10
                         implicitHeight: 40
                         radius: 5
-                        color: dzScroll.pressed ? "#b388ff" : "#3d3257"
+                        color: dzScroll.pressed ? (Theme.workspace.accent ?? "#b388ff") : (Theme.workspace.edge ?? "#3d3257")
                     }
                 }
 
@@ -704,8 +704,8 @@ Item {
                     id: trackDelegate
                     width: tracksList.width
                     height: 58
-                    color: index % 2 === 0 ? "#151221" : "#110e1a"
-                    border.color: "#251d38"
+                    color: index % 2 === 0 ? (Theme.workspace.panel ?? "#151221") : (Theme.workspace.background ?? "#110e1a")
+                    border.color: (Theme.workspace.edge ?? "#251d38")
                     border.width: 1
 
                     readonly property var track: chartLoader.matches[index] || modelData
@@ -727,14 +727,14 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: 12
                             font.bold: true
-                            color: "#b388ff"
+                            color: (Theme.workspace.accent ?? "#b388ff")
                         }
 
                         Rectangle {
                             Layout.preferredWidth: 42
                             Layout.preferredHeight: 42
                             radius: 4
-                            color: "#251d38"
+                            color: (Theme.workspace.edge ?? "#251d38")
                             clip: true
 
                             Image {
@@ -773,7 +773,7 @@ Item {
                                             : (track.error ? qsTr("Deezer error") : track.unavailable
                                                ? qsTr("No match on Deezer") : qsTr("Checking Deezer…")) + " · " + track.artist
                                     font.pixelSize: 11
-                                    color: "#b388ff"
+                                    color: (Theme.workspace.accent ?? "#b388ff")
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -784,7 +784,7 @@ Item {
                             visible: trackDelegate.width >= 630 && track.bpm !== undefined && track.bpm > 0
                             Layout.preferredHeight: 18
                             Layout.preferredWidth: bpmText.implicitWidth + 8
-                            color: "#261a40"
+                            color: (Theme.workspace.button ?? "#261a40")
                             radius: 3
 
                             Text {
@@ -793,7 +793,7 @@ Item {
                                 text: Math.round(track.bpm) + " BPM"
                                 font.pixelSize: 9
                                 font.bold: true
-                                color: "#b388ff"
+                                color: (Theme.workspace.accent ?? "#b388ff")
                             }
                         }
 
@@ -810,8 +810,8 @@ Item {
                                 width: 34
                                 height: 34
                                 radius: 17
-                                color: previewTap.pressed || trackDelegate.previewActive ? "#7e37c6" : "#352052"
-                                border.color: "#b388ff"
+                                color: previewTap.pressed || trackDelegate.previewActive ? (Theme.workspace.selected ?? "#7e37c6") : (Theme.workspace.button ?? "#352052")
+                                border.color: (Theme.workspace.accent ?? "#b388ff")
                                 Skin.Triangle {
                                     anchors.centerIn: parent
                                     anchors.horizontalCenterOffset: 1
@@ -850,7 +850,7 @@ Item {
                                 return m + ":" + (sec < 10 ? "0" : "") + sec;
                             }
                             font.pixelSize: 11
-                            color: "#90a4ae"
+                            color: (Theme.workspace.muted ?? "#90a4ae")
                         }
 
                         Item {
@@ -859,13 +859,13 @@ Item {
                             Rectangle {
                                 visible: trackDelegate.track.isCached
                                 anchors.fill: parent
-                                color: "#00e676"
+                                color: (Theme.workspace.play ?? "#00e676")
                                 radius: 2
                                 Accessible.name: qsTr("Downloaded")
                                 Rectangle {
                                     x: 4; width: 10; height: 7
                                     color: trackDelegate.color
-                                    Rectangle { x: 6; y: 1; width: 2; height: 5; color: "#00e676" }
+                                    Rectangle { x: 6; y: 1; width: 2; height: 5; color: (Theme.workspace.play ?? "#00e676") }
                                 }
                                 Rectangle {
                                     x: 3; y: 10; width: 12; height: 7
@@ -878,8 +878,8 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 34
                             Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
-                            activeColor: "#64b5f6"
-                            backgroundColor: "#1565c0"
+                            activeColor: (Theme.workspace.left ?? "#64b5f6")
+                            backgroundColor: (Theme.workspace.leftBackground ?? "#1565c0")
                             normalColor: "#ffffff"
                             font.bold: true
                             font.pixelSize: 11
@@ -896,8 +896,8 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 34
                             Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
-                            activeColor: "#ffb74d"
-                            backgroundColor: "#e65100"
+                            activeColor: (Theme.workspace.right ?? "#ffb74d")
+                            backgroundColor: (Theme.workspace.rightBackground ?? "#e65100")
                             normalColor: "#ffffff"
                             font.bold: true
                             font.pixelSize: 11
@@ -919,7 +919,7 @@ Item {
                         height: 3
                         visible: trackDelegate.previewPlaying
                         width: parent.width * root.previewPosition
-                        color: "#ab74ff"
+                        color: (Theme.workspace.accent ?? "#ab74ff")
                     }
 
                     Rectangle {
@@ -928,7 +928,7 @@ Item {
                         height: 3
                         visible: trackDelegate.isDownloading
                         width: parent.width * Math.max(0.05, trackDelegate.downloadProg)
-                        color: "#b388ff"
+                        color: (Theme.workspace.accent ?? "#b388ff")
                     }
                 }
 
@@ -960,7 +960,7 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Search for tracks or browse top charts above")
-                            color: "#78909c"
+                            color: (Theme.workspace.muted ?? "#78909c")
                             font.pixelSize: 12
                         }
                     }
@@ -984,7 +984,7 @@ Item {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("Connecting to Deezer...")
-                        color: "#b388ff"
+                        color: (Theme.workspace.accent ?? "#b388ff")
                         font.bold: true
                         font.pixelSize: 13
                     }

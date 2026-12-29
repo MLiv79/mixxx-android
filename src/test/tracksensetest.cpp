@@ -193,6 +193,34 @@ TEST(TrackSenseTest, DetectsCompleteEdmTrackStructureAccurately) {
     EXPECT_EQ(cues.back().label, QStringLiteral("Outro"));
 }
 
+TEST(TrackSenseTest, MagicCuesFollowLocalTransitionsOffThePhraseGrid) {
+    constexpr int sampleRate = 16000;
+    constexpr int bpm = 128;
+    constexpr int framesPerBeat = sampleRate * 60 / bpm;
+    constexpr int samplesPerBeat = framesPerBeat * 2;
+    auto pcm = synthesizeStructuredTrack(sampleRate, bpm);
+    // Extend the quiet section three beats in each direction while leaving
+    // the other phrases intact. No single global offset can fit both edges.
+    std::copy_n(pcm.begin() + 128 * samplesPerBeat,
+            3 * samplesPerBeat, pcm.begin() + 125 * samplesPerBeat);
+    std::copy_n(pcm.begin() + 189 * samplesPerBeat,
+            3 * samplesPerBeat, pcm.begin() + 192 * samplesPerBeat);
+
+    TrackSenseDsp dsp;
+    dsp.initialize(sampleRate, 2, pcm.size() / 2);
+    dsp.processSamples(pcm.data(), static_cast<int>(pcm.size()));
+    const auto result = dsp.finalize(nullptr, bpm, 0.0);
+    const auto cues = TrackSenseDsp::generateMagicCues(result);
+    for (int beat : {125, 195}) {
+        EXPECT_TRUE(std::any_of(cues.begin(), cues.end(), [beat](const auto& cue) {
+            return std::abs(cue.startFrame - beat * framesPerBeat) < 2.0;
+        })) << beat;
+    }
+    for (std::size_t i = 1; i < result.sections.size(); ++i) {
+        EXPECT_EQ(result.sections[i - 1].endFrame, result.sections[i].startFrame);
+    }
+}
+
 TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());

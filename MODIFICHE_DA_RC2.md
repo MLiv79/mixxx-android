@@ -5,13 +5,13 @@ Il registro confronta `manu-development` con il tag **`v1.13.0-rc2-android`**
 Sono incluse le personalizzazioni sviluppate prima del merge della RC2 e ancora
 presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
-## In lavorazione
-
-- Aggiornamento del registro e delle istruzioni in `AGENTS.md`.
-
 ## Modifiche integrate
 
 ### Skin Android
+
+- **Tema e jog** — Libreria, streaming, caricamento rapido, FX, Groove e
+  sampler seguono la palette della skin. I jog LABARUM caricano solo la
+  grafica selezionata.
 
 - **Hot Cue** — In tutte le skin Android, incluse ONYX e ONYX √, a deck
   fermo si tiene premuto il pad per il preascolto. Al rilascio si torna al
@@ -77,7 +77,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   gli altri deck.
 - **TrackSense Smart** — Corretto un riallineamento che poteva spostare gli
   Hot Cue automatici di un beat. Migliorato il riconoscimento del primo beat
-  della battuta nei brani con attacco sfalsato. In Impostazioni → Libreria
+  della battuta nei brani con attacco sfalsato. La versione 2 cerca cambi
+  persistenti di energia e bassi entro sette beat da ciascun confine interno
+  tra sezioni per posizionare gli Hot Cue. In Impostazioni → Libreria
   si possono analizzare tutti i brani, solo quelli senza analisi o anche
   quelli con una versione precedente dell’algoritmo. La scansione mostra
   i progressi e si può interrompere senza perdere i risultati completati.
@@ -138,6 +140,7 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   o corrispondenza esatta della cache.
 - **Flusso Git** (`b4ae5e1f0f`) — Documentate in [AGENTS.md](AGENTS.md) le
   regole per push, verifica remota, build manuali e operazioni su upstream.
+  Il registro si aggiorna nello stesso commit delle modifiche approvate.
 
 ## Come aggiornare il registro
 

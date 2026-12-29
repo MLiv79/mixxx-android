@@ -72,7 +72,7 @@ Item {
     readonly property real playAngle: posValid
         ? (360.0 * ((rps / Math.PI) * (spinnyPos.playPosition * totalFrames / sampleRateCtrl.value) % 1.0))
         : 0.0
-    readonly property real slipAngle: (posValid && slipCtrl.value > 0)
+    readonly property real slipAngle: (!digital && posValid && slipCtrl.value > 0)
         ? (360.0 * ((rps / Math.PI) * (spinnyPos.slipPosition * totalFrames / sampleRateCtrl.value) % 1.0))
         : 0.0
 
@@ -98,7 +98,7 @@ Item {
 
         Loader {
             anchors.fill: parent
-            active: root.digital
+            active: root.digital && root.visible
             sourceComponent: OnyxDisplay {
                 accent: root.accentColor
                 bpm: root.trackLoaded ? bpmCtrl.value.toFixed(2) : "--.--"
@@ -111,162 +111,166 @@ Item {
             }
         }
 
-        // A static brushed bezel. Only the playback marker rotates.
+        // Keep gestures on the platter, but only instantiate the selected artwork.
         Loader {
             anchors.fill: parent
-            active: root.metal
-            sourceComponent: Rectangle {
-                radius: width / 2
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#888888" }
-                    GradientStop { position: 0.24; color: "#252525" }
-                    GradientStop { position: 0.52; color: "#494949" }
-                    GradientStop { position: 0.82; color: "#191919" }
-                    GradientStop { position: 1; color: "#777777" }
-                }
-            }
-        }
-
-        // Pioneer illuminated outer jog ring
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: Math.max(4, Math.round(root.wheelSize * 0.06))
-            radius: width / 2
-            visible: !root.digital
-            color: root.metal ? "#191919" : "#0d121c"
-            Repeater {
-                model: root.metal ? 60 : 0
-                Item {
-                    required property int index
+            active: !root.digital
+            sourceComponent: Item {
+                // A static brushed bezel. Only the playback marker rotates.
+                Loader {
                     anchors.fill: parent
-                    rotation: index * 6
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 3
-                        width: 1
-                        height: root.wheelSize * (index % 5 === 0 ? 0.055 : 0.025)
-                        color: index % 5 === 0 ? "#bbbbbb" : "#656565"
+                    active: root.metal
+                    sourceComponent: Rectangle {
+                        radius: width / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#888888" }
+                            GradientStop { position: 0.24; color: "#252525" }
+                            GradientStop { position: 0.52; color: "#494949" }
+                            GradientStop { position: 0.82; color: "#191919" }
+                            GradientStop { position: 1; color: "#777777" }
+                        }
                     }
                 }
-            }
-            border.color: root.activeRingColor
-            border.width: 2
-        }
 
-        // Tactile vinyl grooves (lightweight concentric circles, 0 shader overhead)
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.round(root.wheelSize * 0.72)
-            height: width
-            radius: width / 2
-            visible: !root.digital
-            color: root.metal ? "#222222" : "#111724"
-            border.color: root.metal ? "#424242" : "#1e283a"
-            border.width: 1
-        }
-
-        // Ghost Slip rotating position marker (purple)
-        Item {
-            id: ghostHost
-
-            visible: !root.digital && root.trackLoaded && slipCtrl.value > 0 && root.posValid
-            anchors.centerIn: parent
-            width: Math.round(root.wheelSize * 0.80)
-            height: width
-            // Rotación alrededor del CENTRO del propio ítem (transformOrigin
-            // por defecto). El `transform: Rotation { origin.x: width/2 }`
-            // anterior resolvía `width` contra la raíz del componente y el eje
-            // quedaba descentrado: la aguja orbitaba fuera del plato.
-            rotation: root.slipAngle
-
-            Rectangle {
-                width: 3
-                height: Math.round(parent.height * 0.13)
-                radius: 1.5
-                anchors.top: parent.top
-                anchors.topMargin: 3
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: "#c084fc"
-                opacity: 0.75
-            }
-        }
-
-        // Live Platter rotating marker needle (driven by Mixxx.SpinnyPosition)
-        Item {
-            id: needleHost
-
-            visible: !root.digital && root.trackLoaded
-            anchors.centerIn: parent
-            width: Math.round(root.wheelSize * 0.81)
-            height: width
-            rotation: root.playAngle
-
-            Rectangle {
-                width: Math.max(3, Math.round(root.wheelSize * 0.032))
-                height: Math.round(parent.height * 0.13)
-                radius: width / 2
-                anchors.top: parent.top
-                anchors.topMargin: 3
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: root.activeRingColor
-            }
-        }
-
-        // Center CDJ-3000 OLED Display Cutout
-        Rectangle {
-            id: oledScreen
-            visible: !root.digital
-
-            anchors.centerIn: parent
-            width: Math.round(root.wheelSize * 0.56)
-            height: width
-            radius: width / 2
-            color: root.metal ? "#000000" : "#06090f"
-            border.color: playCtrl.value > 0 ? root.activeRingColor : "#2b364a"
-            border.width: 1.5
-
-            Column {
-                anchors.centerIn: parent
-                width: parent.width - 8
-                spacing: 0
-
-                Text {
-                    visible: root.wheelSize >= 86
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    color: syncLeaderCtrl.value > 0 ? "#ffb320" : (slipCtrl.value > 0 ? "#c084fc" : (loopCtrl.value > 0 ? "#24e07a" : root.accentColor))
-                    font.bold: true
-                    font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.14))
-                    text: syncLeaderCtrl.value > 0 ? "MASTER" : (slipCtrl.value > 0 ? "SLIP" : (loopCtrl.value > 0 ? "LOOP" : (syncCtrl.value > 0 ? "SYNC" : "CDJ")))
+                // Pioneer illuminated outer jog ring
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: Math.max(4, Math.round(root.wheelSize * 0.06))
+                    radius: width / 2
+                    color: root.metal ? "#191919" : "#0d121c"
+                    Repeater {
+                        model: root.metal ? 60 : 0
+                        Item {
+                            required property int index
+                            anchors.fill: parent
+                            rotation: index * 6
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 3
+                                width: 1
+                                height: root.wheelSize * (index % 5 === 0 ? 0.055 : 0.025)
+                                color: index % 5 === 0 ? "#bbbbbb" : "#656565"
+                            }
+                        }
+                    }
+                    border.color: root.activeRingColor
+                    border.width: 2
                 }
 
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    color: root.trackLoaded ? "#ffffff" : "#7c8ba1"
-                    font.bold: true
-                    font.pixelSize: Math.max(9, Math.round(oledScreen.width * (root.metal ? 0.215 : 0.25)))
-                    text: root.trackLoaded ? bpmCtrl.value.toFixed(root.metal ? 2 : 1) : "--.-"
+                // Tactile vinyl grooves (lightweight concentric circles, 0 shader overhead)
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.round(root.wheelSize * 0.72)
+                    height: width
+                    radius: width / 2
+                    color: root.metal ? "#222222" : "#111724"
+                    border.color: root.metal ? "#424242" : "#1e283a"
+                    border.width: 1
                 }
 
-                Text {
-                    visible: root.wheelSize >= 86
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    color: root.metal ? root.accentColor : Math.abs(root.ratePercent) > 0.05 ? "#38bdf8" : "#7e8da3"
-                    font.bold: true
-                    font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.145))
-                    text: root.trackLoaded ? ((root.ratePercent >= 0 ? "+" : "") + root.ratePercent.toFixed(1) + "%") : "+0.0%"
+                // Ghost Slip rotating position marker (purple)
+                Item {
+                    id: ghostHost
+
+                    visible: root.trackLoaded && slipCtrl.value > 0 && root.posValid
+                    anchors.centerIn: parent
+                    width: Math.round(root.wheelSize * 0.80)
+                    height: width
+                    // Rotación alrededor del CENTRO del propio ítem (transformOrigin
+                    // por defecto). El `transform: Rotation { origin.x: width/2 }`
+                    // anterior resolvía `width` contra la raíz del componente y el eje
+                    // quedaba descentrado: la aguja orbitaba fuera del plato.
+                    rotation: root.slipAngle
+
+                    Rectangle {
+                        width: 3
+                        height: Math.round(parent.height * 0.13)
+                        radius: 1.5
+                        anchors.top: parent.top
+                        anchors.topMargin: 3
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: "#c084fc"
+                        opacity: 0.75
+                    }
                 }
 
-                Text {
-                    visible: root.wheelSize >= 106
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    color: "#cbd5e1"
-                    font.bold: true
-                    font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.14))
-                    text: root.timeDisplay
+                // Live Platter rotating marker needle (driven by Mixxx.SpinnyPosition)
+                Item {
+                    id: needleHost
+
+                    visible: root.trackLoaded
+                    anchors.centerIn: parent
+                    width: Math.round(root.wheelSize * 0.81)
+                    height: width
+                    rotation: root.playAngle
+
+                    Rectangle {
+                        width: Math.max(3, Math.round(root.wheelSize * 0.032))
+                        height: Math.round(parent.height * 0.13)
+                        radius: width / 2
+                        anchors.top: parent.top
+                        anchors.topMargin: 3
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: root.activeRingColor
+                    }
+                }
+
+                // Center CDJ-3000 OLED Display Cutout
+                Rectangle {
+                    id: oledScreen
+
+                    anchors.centerIn: parent
+                    width: Math.round(root.wheelSize * 0.56)
+                    height: width
+                    radius: width / 2
+                    color: root.metal ? "#000000" : "#06090f"
+                    border.color: playCtrl.value > 0 ? root.activeRingColor : "#2b364a"
+                    border.width: 1.5
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 8
+                        spacing: 0
+
+                        Text {
+                            visible: root.wheelSize >= 86
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            color: syncLeaderCtrl.value > 0 ? "#ffb320" : (slipCtrl.value > 0 ? "#c084fc" : (loopCtrl.value > 0 ? "#24e07a" : root.accentColor))
+                            font.bold: true
+                            font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.14))
+                            text: syncLeaderCtrl.value > 0 ? "MASTER" : (slipCtrl.value > 0 ? "SLIP" : (loopCtrl.value > 0 ? "LOOP" : (syncCtrl.value > 0 ? "SYNC" : "CDJ")))
+                        }
+
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            color: root.trackLoaded ? "#ffffff" : "#7c8ba1"
+                            font.bold: true
+                            font.pixelSize: Math.max(9, Math.round(oledScreen.width * (root.metal ? 0.215 : 0.25)))
+                            text: root.trackLoaded ? bpmCtrl.value.toFixed(root.metal ? 2 : 1) : "--.-"
+                        }
+
+                        Text {
+                            visible: root.wheelSize >= 86
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            color: root.metal ? root.accentColor : Math.abs(root.ratePercent) > 0.05 ? "#38bdf8" : "#7e8da3"
+                            font.bold: true
+                            font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.145))
+                            text: root.trackLoaded ? ((root.ratePercent >= 0 ? "+" : "") + root.ratePercent.toFixed(1) + "%") : "+0.0%"
+                        }
+
+                        Text {
+                            visible: root.wheelSize >= 106
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            color: "#cbd5e1"
+                            font.bold: true
+                            font.pixelSize: Math.max(7, Math.round(oledScreen.width * 0.14))
+                            text: root.timeDisplay
+                        }
+                    }
                 }
             }
         }

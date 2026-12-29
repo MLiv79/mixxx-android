@@ -583,8 +583,8 @@ Rectangle {
         anchors.right: parent.right
         height: visible ? 34 : 0
         visible: view.previewPlaying
-        color: "#111b2a"
-        border.color: "#22a7f0"
+        color: (Theme.workspace.button ?? "#111b2a")
+        border.color: (Theme.workspace.accent ?? "#22a7f0")
         border.width: 1
 
         RowLayout {
@@ -618,8 +618,8 @@ Rectangle {
                 Layout.preferredWidth: 44
                 Layout.preferredHeight: 24
                 radius: 4
-                color: previewMainMixCtrl.value > 0 ? "#2e5c2e" : "#163b5c"
-                border.color: previewMainMixCtrl.value > 0 ? "#4caf50" : "#38bdf8"
+                color: previewMainMixCtrl.value > 0 ? "#2e5c2e" : (Theme.workspace.selected ?? "#163b5c")
+                border.color: previewMainMixCtrl.value > 0 ? (Theme.workspace.play ?? "#4caf50") : (Theme.workspace.accent ?? "#38bdf8")
                 border.width: 1
 
                 Text {
@@ -640,7 +640,7 @@ Rectangle {
 
             Text {
                 Layout.preferredWidth: Math.min(200, Math.max(80, previewBar.width * 0.28))
-                color: "#e2edf8"
+                color: (Theme.workspace.text ?? "#e2edf8")
                 elide: Text.ElideRight
                 font.bold: true
                 font.pixelSize: 11
@@ -662,7 +662,7 @@ Rectangle {
                     anchors.right: parent.right
                     height: 6
                     radius: 3
-                    color: "#223044"
+                    color: (Theme.workspace.raised ?? "#223044")
 
                     Rectangle {
                         anchors.left: parent.left
@@ -670,7 +670,7 @@ Rectangle {
                         anchors.bottom: parent.bottom
                         width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, previewPosCtrl.value))))
                         radius: 3
-                        color: "#38bdf8"
+                        color: (Theme.workspace.accent ?? "#38bdf8")
                     }
                 }
 
@@ -729,9 +729,9 @@ Rectangle {
                 Layout.preferredWidth: quickLoadBar.compactBar ? 48 : 74
                 Layout.minimumWidth: 0
                 Layout.fillWidth: quickLoadBar.compactBar
-                activeColor: "#38bdf8"
-                backgroundColor: isThisPlaying ? "#0e4d73" : (quickLoadBar.hasTrack ? Theme.libraryActionBackground : Theme.libraryActionDisabledBackground)
-                normalColor: isThisPlaying ? "#38bdf8" : (quickLoadBar.hasTrack ? Theme.libraryActionText : Theme.libraryActionDisabledText)
+                activeColor: (Theme.workspace.accent ?? "#38bdf8")
+                backgroundColor: isThisPlaying ? (Theme.workspace.selected ?? "#0e4d73") : (quickLoadBar.hasTrack ? Theme.libraryActionBackground : Theme.libraryActionDisabledBackground)
+                normalColor: isThisPlaying ? (Theme.workspace.accent ?? "#38bdf8") : (quickLoadBar.hasTrack ? Theme.libraryActionText : Theme.libraryActionDisabledText)
                 enabled: quickLoadBar.hasTrack || view.previewPlaying
                 font.bold: true
                 text: isThisPlaying ? "■ CUE" : "▶ CUE"
@@ -802,9 +802,9 @@ Rectangle {
                 Layout.preferredWidth: quickLoadBar.compactBar ? 58 : 84
                 Layout.minimumWidth: 0
                 Layout.fillWidth: quickLoadBar.compactBar
-                activeColor: "#00e676"
+                activeColor: (Theme.workspace.play ?? "#00e676")
                 backgroundColor: flashAdded ? "#0d4a27" : (quickLoadBar.hasTracks ? Theme.libraryActionBackground : Theme.libraryActionDisabledBackground)
-                normalColor: flashAdded ? "#69f0ae" : (quickLoadBar.hasTracks ? Theme.libraryActionText : Theme.libraryActionDisabledText)
+                normalColor: flashAdded ? (Theme.workspace.play ?? "#69f0ae") : (quickLoadBar.hasTracks ? Theme.libraryActionText : Theme.libraryActionDisabledText)
                 enabled: quickLoadBar.hasTracks
                 font.bold: true
                 text: flashAdded ? qsTr("✓ AUTO") : qsTr("+ AUTO")
@@ -836,8 +836,8 @@ Rectangle {
                 Layout.minimumWidth: 0
                 Layout.fillWidth: quickLoadBar.compactBar
                 activeColor: Theme.accentColor
-                backgroundColor: quickLoadBar.hasTracks ? "#2e3440" : "#262930"
-                normalColor: quickLoadBar.hasTracks ? "#ffffff" : "#78909c"
+                backgroundColor: quickLoadBar.hasTracks ? (Theme.workspace.raised ?? "#2e3440") : (Theme.workspace.button ?? "#262930")
+                normalColor: quickLoadBar.hasTracks ? "#ffffff" : (Theme.workspace.muted ?? "#78909c")
                 enabled: quickLoadBar.hasTracks
                 font.bold: true
                 // Marked when the selected track has stems
@@ -893,8 +893,8 @@ Rectangle {
                 Layout.preferredWidth: quickLoadBar.compactBar ? 115 : 145
                 Layout.fillWidth: quickLoadBar.ultraNarrowBar
                 visible: isSamplerTarget && targetSamplerNum >= 1
-                activeColor: "#ffb74d"
-                backgroundColor: quickLoadBar.hasTrack ? "#b25000" : Theme.libraryActionDisabledBackground
+                activeColor: (Theme.workspace.cue ?? "#ffb74d")
+                backgroundColor: quickLoadBar.hasTrack ? (Theme.workspace.selected ?? "#b25000") : Theme.libraryActionDisabledBackground
                 normalColor: quickLoadBar.hasTrack ? Theme.libraryActionText : Theme.libraryActionDisabledText
                 highlight: quickLoadBar.hasTrack
                 enabled: quickLoadBar.hasTrack

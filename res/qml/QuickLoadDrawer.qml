@@ -17,8 +17,8 @@ Popup {
     readonly property bool isSampler: targetDeck.startsWith("[Sampler")
     readonly property int samplerNumber: isSampler ? parseInt(targetDeck.slice(8), 10) : 0
     readonly property var targetPlayer: targetDeck.length > 0 ? Mixxx.PlayerManager.getPlayer(targetDeck) : null
-    readonly property color deckColor: isSampler ? "#ff9100" : (isDeck1 ? "#00b0ff" : "#ff6d00")
-    readonly property color deckBgColor: isSampler ? "#5a2900" : (isDeck1 ? "#0d47a1" : "#bf360c")
+    readonly property color deckColor: isSampler ? (Theme.workspace.cue ?? "#ff9100") : (isDeck1 ? (Theme.workspace.left ?? "#00b0ff") : (Theme.workspace.right ?? "#ff6d00"))
+    readonly property color deckBgColor: isSampler ? (Theme.workspace.selected ?? "#5a2900") : (isDeck1 ? (Theme.workspace.leftBackground ?? "#0d47a1") : (Theme.workspace.rightBackground ?? "#bf360c"))
     readonly property string deckName: isSampler ? qsTr("SAMPLER %1").arg(samplerNumber) : (isDeck1 ? "DECK 1" : "DECK 2")
 
     Connections {
@@ -37,7 +37,7 @@ Popup {
     dim: true
 
     background: Rectangle {
-        color: "#12151c"
+        color: (Theme.workspace.panel ?? "#12151c")
         border.color: root.deckColor
         border.width: 2
         radius: 8
@@ -67,8 +67,8 @@ Popup {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 50
-            color: "#181d26"
-            border.color: "#283040"
+            color: (Theme.workspace.button ?? "#181d26")
+            border.color: (Theme.workspace.edge ?? "#283040")
             border.width: 1
 
             RowLayout {
@@ -108,9 +108,9 @@ Popup {
                     Layout.preferredHeight: 30
                     Layout.preferredWidth: 130
                     visible: !root.isSampler
-                    activeColor: root.isDeck1 ? "#ff6d00" : "#00b0ff"
-                    backgroundColor: "#202736"
-                    normalColor: root.isDeck1 ? "#ffb74d" : "#80d8ff"
+                    activeColor: root.isDeck1 ? (Theme.workspace.right ?? "#ff6d00") : (Theme.workspace.left ?? "#00b0ff")
+                    backgroundColor: (Theme.workspace.button ?? "#202736")
+                    normalColor: root.isDeck1 ? (Theme.workspace.right ?? "#ffb74d") : (Theme.workspace.left ?? "#80d8ff")
                     font.bold: true
                     font.pixelSize: 10
                     text: root.isDeck1 ? qsTr("GO TO DECK 2") : qsTr("GO TO DECK 1")
@@ -125,9 +125,9 @@ Popup {
                 Skin.Button {
                     Layout.preferredHeight: 30
                     Layout.preferredWidth: 110
-                    activeColor: "#00e5ff"
-                    backgroundColor: root.activeTab === 0 ? "#1e3a47" : "#222733"
-                    normalColor: root.activeTab === 0 ? "#00e5ff" : "#90a4ae"
+                    activeColor: (Theme.workspace.accent ?? "#00e5ff")
+                    backgroundColor: root.activeTab === 0 ? (Theme.workspace.selected ?? "#1e3a47") : (Theme.workspace.button ?? "#222733")
+                    normalColor: root.activeTab === 0 ? (Theme.workspace.accent ?? "#00e5ff") : (Theme.workspace.muted ?? "#90a4ae")
                     font.bold: true
                     font.pixelSize: 10
                     text: qsTr("LOCAL MUSIC")
@@ -137,9 +137,9 @@ Popup {
                 Skin.Button {
                     Layout.preferredHeight: 30
                     Layout.preferredWidth: 100
-                    activeColor: "#00ffff"
-                    backgroundColor: root.activeTab === 1 ? "#004d40" : "#222733"
-                    normalColor: root.activeTab === 1 ? "#00ffff" : "#80deea"
+                    activeColor: (Theme.workspace.accent ?? "#00ffff")
+                    backgroundColor: root.activeTab === 1 ? (Theme.workspace.selected ?? "#004d40") : (Theme.workspace.button ?? "#222733")
+                    normalColor: root.activeTab === 1 ? (Theme.workspace.accent ?? "#00ffff") : (Theme.workspace.muted ?? "#80deea")
                     font.bold: true
                     font.pixelSize: 10
                     text: qsTr("DEEZER")
@@ -182,7 +182,7 @@ Popup {
 
                         Text {
                             text: qsTr("Local track collection")
-                            color: "#b0bec5"
+                            color: (Theme.workspace.text ?? "#b0bec5")
                             font.bold: true
                             font.pixelSize: 12
                         }
@@ -192,9 +192,9 @@ Popup {
                         Skin.Button {
                             Layout.preferredHeight: 32
                             Layout.preferredWidth: 210
-                            activeColor: "#00e5ff"
-                            backgroundColor: "#1c2b38"
-                            normalColor: "#80d8ff"
+                            activeColor: (Theme.workspace.accent ?? "#00e5ff")
+                            backgroundColor: (Theme.workspace.selected ?? "#1c2b38")
+                            normalColor: (Theme.workspace.left ?? "#80d8ff")
                             font.bold: true
                             font.pixelSize: 11
                             text: qsTr("📂 Open full library view")

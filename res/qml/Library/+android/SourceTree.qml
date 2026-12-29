@@ -41,7 +41,7 @@ Mixxx.LibrarySourceTree {
 
                 readonly property bool isPreviewing: !!(tableView && tableView.previewPlaying && file_url && tableView.previewUrl === file_url.toString())
 
-                color: selected ? Theme.accentColor : (row % 2 == 0 ? Theme.sunkenBackgroundColor : Theme.backgroundColor)
+                color: selected ? (Theme.workspace.selected ?? Theme.accentColor) : (row % 2 == 0 ? Theme.sunkenBackgroundColor : Theme.backgroundColor)
                 implicitHeight: 38
 
                 Rectangle {
@@ -49,13 +49,13 @@ Mixxx.LibrarySourceTree {
                     width: 30
                     height: 28
                     radius: 5
-                    color: previewCell.isPreviewing ? "#0e4d73" : (previewBtnArea.pressed ? "#2c3c52" : "#1c2432")
-                    border.color: previewCell.isPreviewing ? "#38bdf8" : "#334155"
+                    color: previewCell.isPreviewing ? (Theme.workspace.selected ?? "#0e4d73") : (previewBtnArea.pressed ? (Theme.workspace.pressed ?? "#2c3c52") : (Theme.workspace.button ?? "#1c2432"))
+                    border.color: previewCell.isPreviewing ? (Theme.workspace.accent ?? "#38bdf8") : (Theme.workspace.edge ?? "#334155")
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
-                        color: previewCell.isPreviewing ? "#38bdf8" : "#cbd5e1"
+                        color: previewCell.isPreviewing ? (Theme.workspace.accent ?? "#38bdf8") : "#cbd5e1"
                         font.bold: true
                         font.pixelSize: 12
                         text: previewCell.isPreviewing ? "■" : "▶"

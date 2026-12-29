@@ -86,7 +86,12 @@ ApplicationWindow {
                 continue;
             }
             if (!(key in root.themeDefaults)) {
-                root.themeDefaults[key] = Theme[key];
+                // QML color properties can stay linked to their owner. Keep
+                // a value copy so later skin changes cannot alter the default.
+                const original = Theme[key];
+                root.themeDefaults[key] = original && original.r !== undefined
+                        ? Qt.rgba(original.r, original.g, original.b, original.a)
+                        : original;
             }
             Theme[key] = nextTheme[key];
             nextOverridden.push(key);
