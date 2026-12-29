@@ -22,6 +22,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   metallici e colori titanio e champagne. ONYX √ usa display touch rettangolari
   e colori acciaio e rubino. Il selettore delle forme d’onda permette di
   alternare i colori dei deck e le palette di Mixxx.
+- **LIB DOCK** — LABARUM, ONYX e ONYX √ ricordano se hai aperto o chiuso
+  la libreria con LIB DOCK o HIDE, anche dopo un riavvio o una rotazione
+  dello schermo.
 
 ### Controller Hercules DJControl Inpulse 500
 
