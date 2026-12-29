@@ -105,9 +105,6 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ### App e cartelle Android
 
-- **Margine inferiore** — Da Qt 6.9 le skin possono usare anche lo spazio
-  riservato ai gesti in basso. Restano invariate le proporzioni con e senza libreria.
-
 - **Versione** (`671e14ea38`) — Integrazione della RC2 nel ramo e versione
   Android `1.13.0-rc2-manu.1` con codice `31`. Controllata la creazione
   di `.nomedia` nella cartella QML esterna.

@@ -134,12 +134,6 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        // Android hides the navigation bar. Let the skin use the bottom
-        // gesture inset too, without changing the other safe area margins.
-        // ApplicationWindow gained automatic safe area padding in Qt 6.9.
-        if (Qt.platform.os === "android" && "bottomPadding" in root) {
-            root.bottomPadding = 0;
-        }
         root.updateVisibility();
         root.loadSkin();
     }
