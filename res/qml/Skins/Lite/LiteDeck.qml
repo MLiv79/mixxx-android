@@ -261,6 +261,14 @@ Item {
                         text: root.currentTrack?.artist || ""
                     }
                 }
+                Skin.KeyShiftLabel {
+                    group: root.group
+                    visible: root.loaded
+                    color: root.deckColor
+                    font.bold: true
+                    font.pixelSize: Math.max(14, Math.round(root.unit * 0.36))
+                    padding: 5
+                }
             }
 
             // ---- Position, time left, BPM and tempo ----

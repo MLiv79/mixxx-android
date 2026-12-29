@@ -215,7 +215,7 @@ Rectangle {
             font.pixelSize: Math.round(root.unit * 1.45)
             text: root.loaded && root.currentTrack ? "♪ " + root.currentTrack.title : ""
         }
-        Text {
+        Skin.KeyShiftLabel {
             id: keyLabel
 
             anchors.right: parent.right
@@ -223,7 +223,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             color: "#ffffff"
             font.pixelSize: Math.round(root.unit * 1.3)
-            text: root.loaded ? (root.currentTrack?.keyText ?? "") : ""
+            group: root.group
+            visible: root.loaded
         }
     }
 

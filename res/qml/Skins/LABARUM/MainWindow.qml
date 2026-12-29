@@ -266,6 +266,8 @@ Item {
         return { label: `${a.num}${a.mode} / ${b.num}${b.mode}`, color: "#ff7b24" };
     }
 
+    Mixxx.ControlProxy { id: d1Key; group: "[Channel1]"; key: "key" }
+    Mixxx.ControlProxy { id: d2Key; group: "[Channel2]"; key: "key" }
     Mixxx.ControlProxy { id: d1SyncKeyCtrl; group: "[Channel1]"; key: "sync_key" }
     Mixxx.ControlProxy { id: d2SyncKeyCtrl; group: "[Channel2]"; key: "sync_key" }
 
@@ -694,7 +696,7 @@ Item {
 
                             readonly property bool bothLoaded: !!(root.deck1Player && root.deck1Player.trackLoaded && root.deck2Player && root.deck2Player.trackLoaded)
                             readonly property var keyInfo: bothLoaded
-                                ? root.keyCompatibility(root.deck1Player.currentTrack?.keyText, root.deck2Player.currentTrack?.keyText)
+                                ? root.keyCompatibility(Mixxx.KeyUtils.camelotFromKey(d1Key.value), Mixxx.KeyUtils.camelotFromKey(d2Key.value))
                                 : ({ label: "", color: "#7c8ba1" })
                             readonly property double bpmDelta: d2BpmCtrl.value - d1BpmCtrl.value
 
@@ -1103,13 +1105,14 @@ Item {
                                                 ? waveDeckStrip.wp.currentTrack.title
                                                 : qsTr("Empty Deck")
                                         }
-                                        Text {
+                                        Skin.KeyShiftLabel {
+                                            group: waveDeckStrip.modelData.group
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                             color: "#8f9eb5"
                                             font.pixelSize: root.phoneLandscape ? 9 : 10
-                                            text: (waveDeckStrip.wp && waveDeckStrip.wp.trackLoaded)
-                                                ? `${wBpm.value.toFixed(1)} BPM · ${waveDeckStrip.wp.currentTrack.keyText || "--"} · ${waveDeckStrip.wp.currentTrack.artist}`
+                                            text: waveDeckStrip.wp?.trackLoaded
+                                                ? `${wBpm.value.toFixed(1)} BPM · ${camelot || "--"} · ${waveDeckStrip.wp.currentTrack?.artist || ""}`
                                                 : qsTr("Tap LOAD or open LIB")
                                         }
                                     }

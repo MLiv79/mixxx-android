@@ -62,12 +62,6 @@ Rectangle {
     }
 
     Mixxx.ControlProxy {
-        id: keyControl
-        group: root.group
-        key: "visual_key"
-    }
-
-    Mixxx.ControlProxy {
         id: pflControl
         group: root.group
         key: "pfl"
@@ -206,7 +200,7 @@ Rectangle {
 
         // ================= 5. KEY PILL =================
         Rectangle {
-            visible: !root.minimized && keyControl.value !== "" && keyControl.value !== undefined && root.width >= 360
+            visible: !root.minimized && !!root.deckPlayer?.isLoaded && root.width >= 360
             Layout.preferredHeight: 28
             Layout.preferredWidth: keyText.implicitWidth + 10
             radius: 4
@@ -214,17 +208,15 @@ Rectangle {
             border.color: "#374151"
             border.width: 1
 
-            Text {
+            Skin.KeyShiftLabel {
                 id: keyText
+                group: root.group
                 anchors.centerIn: parent
                 font.bold: true
                 font.pixelSize: 10
                 color: "#e0e0e0"
-                text: keyControl.value ? keyControl.value.toString() : ""
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: keywheelDialog.open()
+                showWheelButton: true
+                onWheelRequested: keywheelDialog.open()
             }
             Dialog {
                 id: keywheelDialog

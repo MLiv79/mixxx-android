@@ -70,7 +70,7 @@ Rectangle {
     Mixxx.ControlProxy { id: loopDoubleCtrl; group: root.group; key: "loop_double" }
     Mixxx.ControlProxy { id: loop4Ctrl; group: root.group; key: "beatloop_4_toggle" }
     Mixxx.ControlProxy { id: stemCountControl; group: root.group; key: "stem_count" }
-    Mixxx.ControlProxy { id: pitchAdjustCtrl; group: root.group; key: "pitch_adjust" }
+    Mixxx.ControlProxy { id: pitchCtrl; group: root.group; key: "pitch" }
     Mixxx.ControlProxy { id: resetKeyCtrl; group: root.group; key: "reset_key" }
     Mixxx.ControlProxy { id: syncKeyCtrl; group: root.group; key: "sync_key" }
     Mixxx.ControlProxy { id: tempUpControl; group: root.group; key: "rate_temp_up" }
@@ -246,26 +246,13 @@ Rectangle {
                         border.color: keylockControl.value > 0 ? "#24e07a" : "#2d384c"
                         border.width: 1
 
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Keylock")
-                        Accessible.checkable: true
-                        Accessible.checked: keylockControl.value > 0
-                        Accessible.focusable: true
-                        Accessible.focused: activeFocus
-                        Accessible.onPressAction: keylockControl.value = keylockControl.value > 0 ? 0 : 1
-
-                        Text {
+                        Skin.KeyShiftLabel {
                             id: keyTextLabel
+                            group: root.group
                             anchors.centerIn: parent
                             color: keylockControl.value > 0 ? "#6effaf" : "#dce6f5"
                             font.bold: true
                             font.pixelSize: 9
-                            text: (root.track && root.track.keyText) ? root.track.keyText : "--"
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: keylockControl.value = keylockControl.value > 0 ? 0 : 1
                         }
                     }
 
@@ -436,7 +423,7 @@ Rectangle {
                 ringColor: root.auraColor
                 compact: root.ultraCompact || root.compact
                 timeDisplay: root.timeDisplay
-                keyText: (root.track && root.track.keyText) ? root.track.keyText : "--"
+                keyText: keyTextLabel.text
                 ratePercent: root.ratePercent
             }
 
@@ -1166,17 +1153,17 @@ Rectangle {
                 LabarumButton {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                    active: pitchAdjustCtrl.value <= -0.5
+                    active: pitchCtrl.value <= -0.5
                     activeColor: "#38bdf8"
                     text: "-1 st"
-                    subtext: root.phoneShort ? "" : `${pitchAdjustCtrl.value >= 0 ? "+" : ""}${Math.round(pitchAdjustCtrl.value)}`
+                    subtext: root.phoneShort ? "" : `${pitchCtrl.value >= 0 ? "+" : ""}${Math.round(pitchCtrl.value)}`
                     fontSize: root.phoneShort ? 9 : 10
-                    onClicked: pitchAdjustCtrl.value = Math.max(-3, Math.round(pitchAdjustCtrl.value) - 1)
+                    onClicked: pitchCtrl.value = Math.max(-6, pitchCtrl.value - 1)
                 }
                 LabarumButton {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                    active: Math.abs(pitchAdjustCtrl.value) < 0.1
+                    active: Math.abs(pitchCtrl.value) < 0.1
                     activeColor: "#24e07a"
                     text: "0 st"
                     subtext: root.phoneShort ? "" : "RESET"
@@ -1186,12 +1173,12 @@ Rectangle {
                 LabarumButton {
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
-                    active: pitchAdjustCtrl.value >= 0.5
+                    active: pitchCtrl.value >= 0.5
                     activeColor: "#38bdf8"
                     text: "+1 st"
-                    subtext: root.phoneShort ? "" : `${pitchAdjustCtrl.value >= 0 ? "+" : ""}${Math.round(pitchAdjustCtrl.value)}`
+                    subtext: root.phoneShort ? "" : `${pitchCtrl.value >= 0 ? "+" : ""}${Math.round(pitchCtrl.value)}`
                     fontSize: root.phoneShort ? 9 : 10
-                    onClicked: pitchAdjustCtrl.value = Math.min(3, Math.round(pitchAdjustCtrl.value) + 1)
+                    onClicked: pitchCtrl.value = Math.min(6, pitchCtrl.value + 1)
                 }
                 LabarumButton {
                     compact: root.ultraCompact || root.phoneShort
