@@ -4,6 +4,7 @@
 #include <dsp/transforms/FFT.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 
@@ -377,7 +378,7 @@ int findBestDownbeatOffset(const std::vector<BeatStat>& beats) {
     int bestPhase = 0;
     for (int phase = 0; phase < 4; ++phase) {
         double phaseLowAttack = 0.0;
-        double phaseBoundaryJump = 0.0;
+        std::array<double, 4> boundaryJumps{};
         int phaseCount = 0;
         for (std::size_t i = static_cast<std::size_t>(phase); i < beats.size(); i += 4) {
             phaseLowAttack += beats[i].lowAttack + 0.5 * beats[i].lowRms;
@@ -395,12 +396,15 @@ int findBestDownbeatOffset(const std::vector<BeatStat>& beats) {
             barLow.push_back(l * 0.25);
             barTot.push_back(t * 0.25);
         }
+        // A pickup can include whole bars. Evaluate each possible start of
+        // a four-bar phrase instead of assuming the first bar starts one.
         for (std::size_t b = 1; b < barLow.size(); ++b) {
-            if (b % 4 == 0) {
-                phaseBoundaryJump += std::abs(barLow[b] - barLow[b - 1]) * 1.6 +
-                        std::abs(barTot[b] - barTot[b - 1]);
-            }
+            boundaryJumps[b % boundaryJumps.size()] +=
+                    std::abs(barLow[b] - barLow[b - 1]) * 1.6 +
+                    std::abs(barTot[b] - barTot[b - 1]);
         }
+        const double phaseBoundaryJump =
+                *std::max_element(boundaryJumps.begin(), boundaryJumps.end());
         const double score =
                 (phaseCount > 0 ? phaseLowAttack / phaseCount : 0.0) * 1.4 +
                 phaseBoundaryJump * 0.25;
