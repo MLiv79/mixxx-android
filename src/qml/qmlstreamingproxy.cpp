@@ -20,6 +20,7 @@
 #include <QTemporaryDir>
 #include <QtConcurrentRun>
 
+#include "controllers/controller.h"
 #include "controllers/controllermanager.h"
 #include "qml/qmlpreferencesproxy.h"
 #include "qml/qmlsoundmanagerproxy.h"
@@ -54,6 +55,20 @@ void loadPreview(BaseTrackPlayer* player, const TrackPointer& track) {
 }
 
 #if defined(Q_OS_ANDROID)
+bool hasPhysicalController() {
+    const auto manager = QmlControllerManagerProxy::manager();
+    if (!manager) {
+        return true;
+    }
+    for (const auto* controller : manager->getControllers()) {
+        if (controller->getDataRepresentationProtocol() != DataRepresentationProtocol::MIDI ||
+                controller->getPhysicalTransportProtocol() != PhysicalTransportProtocol::UNKNOWN) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const QString kDeezerDirectory = QStringLiteral("/storage/emulated/0/Music/Mixxx/Deezer");
 
 bool copyPrivateDeezerTracks(const QString& cacheDir) {
@@ -114,7 +129,8 @@ QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
     if (const auto controllers = QmlControllerManagerProxy::manager()) {
         connect(controllers.get(), &ControllerManager::devicesChanged, this, [this]() {
             if (m_pPreviewTrack &&
-                    ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("main_mix"))) > 0) {
+                    ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("main_mix"))) > 0 &&
+                    hasPhysicalController()) {
                 stopDeezerPreview();
             }
         });
@@ -127,9 +143,17 @@ QmlStreamingProxy::QmlStreamingProxy(QObject* parent)
             return;
         }
         const bool playing = ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("play"))) > 0;
-        const auto elapsed = m_previewElapsed.elapsed();
-        if (elapsed >= 30000 || (!playing && elapsed >= 3000)) {
+        const double position = ControlObject::get(ConfigKey(kPreviewGroup, QStringLiteral("playposition")));
+        if (!m_previewStarted && playing && position > 0.0) {
+            m_previewStarted = true;
+            m_previewElapsed.restart();
+        }
+        if (!m_previewStarted && m_previewElapsed.elapsed() >= 5000) {
+            finishDeezerPreview(tr("Preview could not start. Check Audio & Outputs."));
+        } else if (m_previewStarted && (!playing || m_previewElapsed.elapsed() >= 30000)) {
             stopDeezerPreview();
+        } else if (m_previewStarted) {
+            emit deezerPreviewProgress(qBound(0.0, position, 1.0));
         }
     });
     // Determine the best cache directory for streaming tracks
@@ -933,6 +957,10 @@ void QmlStreamingProxy::getSoundCloudTrending() {
 }
 
 void QmlStreamingProxy::stopDeezerPreview() {
+    finishDeezerPreview(QString());
+}
+
+void QmlStreamingProxy::finishDeezerPreview(const QString& errorMessage) {
     if (!m_pPreviewReply && !m_pPreviewTrack) {
         return;
     }
@@ -950,7 +978,7 @@ void QmlStreamingProxy::stopDeezerPreview() {
         }
     }
     m_pPreviewTrack.reset();
-    emit deezerPreviewStopped(QString());
+    emit deezerPreviewStopped(errorMessage);
 }
 
 void QmlStreamingProxy::playCachedDeezerPreview() {
@@ -959,22 +987,22 @@ void QmlStreamingProxy::playCachedDeezerPreview() {
         emit deezerPreviewStopped(tr("Preview deck unavailable."));
         return;
     }
+#ifdef Q_OS_ANDROID
+    const auto sound = QmlSoundManagerProxy::manager();
+    const auto output = sound ? sound->previewOutput() : SoundManager::PreviewOutput::None;
+    const bool headphones = output == SoundManager::PreviewOutput::Headphones;
+    if (!headphones && (output != SoundManager::PreviewOutput::Main || hasPhysicalController())) {
+        emit deezerPreviewStopped(tr("Preview blocked. Configure a CUE output in Audio & Outputs."));
+        return;
+    }
+#else
     const bool headphones = ControlObject::get(
             ConfigKey(QStringLiteral("[Master]"), QStringLiteral("headEnabled"))) > 0;
-#ifdef Q_OS_ANDROID
-    if (!headphones) {
-        const auto controllers = QmlControllerManagerProxy::manager();
-        const auto sound = QmlSoundManagerProxy::manager();
-        if (!controllers || !controllers->getControllers().isEmpty() ||
-                !sound || !sound->hasStandaloneMainOutput()) {
-            emit deezerPreviewStopped(tr("Preview blocked. Configure a CUE output in Audio & Outputs."));
-            return;
-        }
-    }
 #endif
     ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("main_mix")), headphones ? 0.0 : 1.0);
-    ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("pfl")), 1.0);
+    ControlObject::set(ConfigKey(kPreviewGroup, QStringLiteral("pfl")), headphones ? 1.0 : 0.0);
     m_pPreviewTrack = Track::newTemporary(m_pPreviewFile->fileName());
+    m_previewStarted = false;
     m_previewElapsed.start();
     loadPreview(player, m_pPreviewTrack);
     m_previewMonitor.start(150);
@@ -1025,7 +1053,8 @@ void QmlStreamingProxy::previewDeezerTrack(const QString& trackId, const QUrl& p
         auto file = std::make_unique<QTemporaryFile>(
                 QDir(cache).filePath(QStringLiteral("deezer-preview-XXXXXX.mp3")));
         const auto audio = reply->readAll();
-        if (!file->open() || file->write(audio) != audio.size() || !file->flush()) {
+        if (!file->open() || file->write(audio) != audio.size() || !file->flush() ||
+                file->fileName().isEmpty()) {
             emit cacheSizeChanged();
             emit deezerPreviewStopped(tr("Could not cache the preview."));
             return;
@@ -1138,8 +1167,9 @@ void QmlStreamingProxy::getDeezerChart() {
 }
 
 void QmlStreamingProxy::getDeezerPlaylist(const QString& playlistId) {
-    const QString urlStr = QStringLiteral("https://api.deezer.com/playlist/%1").arg(playlistId);
+    const QString urlStr = QStringLiteral("https://api.deezer.com/playlist/%1?limit=100").arg(playlistId);
     QNetworkRequest request{QUrl(urlStr)};
+    request.setTransferTimeout(15000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, kDefaultUserAgent);
 
@@ -1180,6 +1210,10 @@ void QmlStreamingProxy::getDeezerPlaylist(const QString& playlistId) {
             item[QStringLiteral("service")] = QStringLiteral("deezer");
             item[QStringLiteral("isCached")] = isTrackCached(QStringLiteral("deezer"), id);
             resultList.append(item);
+        }
+        if (resultList.isEmpty()) {
+            emit deezerPlaylistFinished(false, playlistTitle, {}, tr("This playlist is unavailable."));
+            return;
         }
         emit deezerPlaylistFinished(true, playlistTitle, resultList, QString());
     });

@@ -202,6 +202,7 @@ class QmlStreamingProxy : public QObject {
     void deezerSearchFinished(bool success, const QVariantList& tracks, const QString& errorString);
     void deezerChartFinished(bool success, const QVariantList& tracks, const QString& errorString);
     void deezerPreviewStopped(const QString& errorMessage);
+    void deezerPreviewProgress(double position);
     void deezerPlaylistFinished(bool success, const QString& playlistTitle, const QVariantList& tracks, const QString& errorString);
 
     void beatportSearchFinished(bool success, const QVariantList& tracks, const QString& errorString);
@@ -214,6 +215,7 @@ class QmlStreamingProxy : public QObject {
     void downloadFailed(const QString& trackId, const QString& errorMessage);
 
   private:
+    void finishDeezerPreview(const QString& errorMessage);
     void playCachedDeezerPreview();
     QNetworkReply* m_pPreviewReply{nullptr};
     std::unique_ptr<QTemporaryFile> m_pPreviewFile;
@@ -221,6 +223,7 @@ class QmlStreamingProxy : public QObject {
     TrackPointer m_pPreviewTrack;
     QTimer m_previewMonitor;
     QElapsedTimer m_previewElapsed;
+    bool m_previewStarted{false};
 
     QString downloadDirectory(const QString& service) const;
     QString findCachedTrack(const QDir& dir, const QString& service, const QString& trackId) const;

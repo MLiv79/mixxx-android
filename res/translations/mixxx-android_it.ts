@@ -1309,6 +1309,90 @@ Cue</translation>
     <context>
         <name>DeezerView</name>
         <message>
+            <source>Worldwide</source>
+            <translation>Mondo</translation>
+        </message>
+        <message>
+            <source>Italy</source>
+            <translation>Italia</translation>
+        </message>
+        <message>
+            <source>United Kingdom</source>
+            <translation>Regno Unito</translation>
+        </message>
+        <message>
+            <source>USA</source>
+            <translation>USA</translation>
+        </message>
+        <message>
+            <source>Spain</source>
+            <translation>Spagna</translation>
+        </message>
+        <message>
+            <source>France</source>
+            <translation>Francia</translation>
+        </message>
+        <message>
+            <source>Germany</source>
+            <translation>Germania</translation>
+        </message>
+        <message>
+            <source>Switzerland</source>
+            <translation>Svizzera</translation>
+        </message>
+        <message>
+            <source>Austria</source>
+            <translation>Austria</translation>
+        </message>
+        <message>
+            <source>Belgium</source>
+            <translation>Belgio</translation>
+        </message>
+        <message>
+            <source>Netherlands</source>
+            <translation>Paesi Bassi</translation>
+        </message>
+        <message>
+            <source>Portugal</source>
+            <translation>Portogallo</translation>
+        </message>
+        <message>
+            <source>Brazil</source>
+            <translation>Brasile</translation>
+        </message>
+        <message>
+            <source>Argentina</source>
+            <translation>Argentina</translation>
+        </message>
+        <message>
+            <source>Mexico</source>
+            <translation>Messico</translation>
+        </message>
+        <message>
+            <source>Canada</source>
+            <translation>Canada</translation>
+        </message>
+        <message>
+            <source>Australia</source>
+            <translation>Australia</translation>
+        </message>
+        <message>
+            <source>Japan</source>
+            <translation>Giappone</translation>
+        </message>
+        <message>
+            <source>Play preview</source>
+            <translation>Ascolta anteprima</translation>
+        </message>
+        <message>
+            <source>Stop preview</source>
+            <translation>Ferma anteprima</translation>
+        </message>
+        <message>
+            <source>Downloaded</source>
+            <translation>Scaricata</translation>
+        </message>
+        <message>
             <source>%1 tracks found on Deezer</source>
             <translation>%1 tracce trovate su Deezer</translation>
         </message>
@@ -5731,6 +5815,38 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
     </context>
     <context>
         <name>mixxx::qml::QmlStreamingProxy</name>
+        <message>
+            <source>This playlist is unavailable.</source>
+            <translation>Playlist non disponibile.</translation>
+        </message>
+        <message>
+            <source>Preview could not start. Check Audio &amp; Outputs.</source>
+            <translation>Anteprima non avviata. Controlla le uscite audio.</translation>
+        </message>
+        <message>
+            <source>Preview blocked. Configure a CUE output in Audio &amp; Outputs.</source>
+            <translation>Anteprima bloccata. Configura l’uscita CUE nelle impostazioni audio.</translation>
+        </message>
+        <message>
+            <source>Preview deck unavailable.</source>
+            <translation>Deck di preascolto non disponibile.</translation>
+        </message>
+        <message>
+            <source>No preview available for this track.</source>
+            <translation>Anteprima non disponibile per questa traccia.</translation>
+        </message>
+        <message>
+            <source>Could not load the Deezer preview.</source>
+            <translation>Impossibile caricare l’anteprima Deezer.</translation>
+        </message>
+        <message>
+            <source>Preview cache unavailable.</source>
+            <translation>Cache delle anteprime non disponibile.</translation>
+        </message>
+        <message>
+            <source>Could not cache the preview.</source>
+            <translation>Impossibile salvare l’anteprima nella cache.</translation>
+        </message>
         <message>
             <source>The server URL is empty</source>
             <translation>L'URL del server è vuoto</translation>

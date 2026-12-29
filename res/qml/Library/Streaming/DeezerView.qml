@@ -15,6 +15,39 @@ Item {
     property bool showSettings: false
     property var downloadProgressMap: ({})
     property string previewId: ""
+    property real previewPosition: 0
+    property int chartIndex: -1
+    readonly property var charts: [
+        { name: qsTr("Worldwide"), playlist: "3155776842" },
+        { name: qsTr("Italy"), playlist: "1116187241" },
+        { name: qsTr("United Kingdom"), playlist: "1111142221" },
+        { name: qsTr("USA"), playlist: "1313621735" },
+        { name: qsTr("Spain"), playlist: "1116190041" },
+        { name: qsTr("France"), playlist: "1109890291" },
+        { name: qsTr("Germany"), playlist: "1111143121" },
+        { name: qsTr("Switzerland"), playlist: "1313617925" },
+        { name: qsTr("Austria"), playlist: "1313615765" },
+        { name: qsTr("Belgium"), playlist: "1266968331" },
+        { name: qsTr("Netherlands"), playlist: "1266971851" },
+        { name: qsTr("Portugal"), playlist: "1362519755" },
+        { name: qsTr("Brazil"), playlist: "1111141961" },
+        { name: qsTr("Argentina"), playlist: "1279119721" },
+        { name: qsTr("Mexico"), playlist: "1111142361" },
+        { name: qsTr("Canada"), playlist: "1652248171" },
+        { name: qsTr("Australia"), playlist: "1313616925" },
+        { name: qsTr("Japan"), playlist: "1362508955" }
+    ]
+
+    function openChart(index) {
+        if (root.isBusy)
+            return;
+        root.isBusy = true;
+        root.currentGenre = "";
+        searchInput.clear();
+        root.statusMessage = "";
+        chartsMenu.currentIndex = index;
+        Mixxx.StreamingManager.getDeezerPlaylist(root.charts[index].playlist);
+    }
 
     function stopPreview() {
         if (root.previewId.length > 0) {
@@ -27,6 +60,7 @@ Item {
         const sameTrack = root.previewId === track.id;
         root.stopPreview();
         if (!sameTrack) {
+            root.previewPosition = 0;
             root.previewId = track.id;
             Mixxx.StreamingManager.previewDeezerTrack(track.id, track.streamUrl);
         }
@@ -45,8 +79,26 @@ Item {
     Connections {
         target: Mixxx.StreamingManager
 
+        function onDeezerPreviewProgress(position) {
+            root.previewPosition = position;
+        }
+
+        function onDeezerPlaylistFinished(success, playlistTitle, tracks, errorString) {
+            root.isBusy = false;
+            if (!success) {
+                chartsMenu.currentIndex = root.chartIndex;
+                root.statusMessage = qsTr("❌ Error: %1").arg(errorString);
+                return;
+            }
+            root.chartIndex = chartsMenu.currentIndex;
+            root.tracksModel = tracks;
+            tracksList.positionViewAtBeginning();
+            root.statusMessage = qsTr("%1 tracks found on Deezer").arg(tracks.length);
+        }
+
         function onDeezerPreviewStopped(errorMessage) {
             root.previewId = "";
+            root.previewPosition = 0;
             if (errorMessage)
                 root.statusMessage = errorMessage;
         }
@@ -54,6 +106,8 @@ Item {
         function onDeezerSearchFinished(success, tracks, errorString) {
             root.isBusy = false;
             if (success) {
+                root.chartIndex = -1;
+                chartsMenu.currentIndex = -1;
                 root.tracksModel = tracks;
                 root.statusMessage = qsTr("%1 tracks found on Deezer").arg(tracks.length);
             } else {
@@ -64,6 +118,8 @@ Item {
         function onDeezerChartFinished(success, tracks, errorString) {
             root.isBusy = false;
             if (success) {
+                root.chartIndex = -1;
+                chartsMenu.currentIndex = -1;
                 root.tracksModel = tracks;
                 root.statusMessage = qsTr("%1 top chart tracks loaded").arg(tracks.length);
             } else {
@@ -136,7 +192,8 @@ Item {
                     Layout.preferredHeight: 22
                     Layout.preferredWidth: liveText.implicitWidth + 14
                     radius: 11
-                    color: "#b388ff22"
+                    color: "#22b388ff"
+                    visible: root.width >= 800
                     border.color: "#b388ff"
                     border.width: 1
 
@@ -377,7 +434,7 @@ Item {
 
                 TextField {
                     id: searchInput
-                    Layout.preferredWidth: 260
+                    Layout.preferredWidth: Math.min(260, root.width * 0.32)
                     Layout.preferredHeight: 34
                     placeholderText: qsTr("Search millions of tracks & artists...")
                     color: "#ffffff"
@@ -389,7 +446,8 @@ Item {
                         radius: 4
                     }
                     onAccepted: {
-                        if (text.trim() !== "") {
+                        if (!root.isBusy && text.trim() !== "") {
+                            root.currentGenre = "";
                             root.isBusy = true;
                             root.statusMessage = qsTr("Searching Deezer...");
                             Mixxx.StreamingManager.searchDeezer(text);
@@ -409,9 +467,75 @@ Item {
                     enabled: !root.isBusy
                     onClicked: {
                         if (searchInput.text.trim() !== "") {
+                            root.currentGenre = "";
                             root.isBusy = true;
                             root.statusMessage = qsTr("Searching Deezer...");
                             Mixxx.StreamingManager.searchDeezer(searchInput.text);
+                        }
+                    }
+                }
+
+                ComboBox {
+                    id: chartsMenu
+                    Layout.preferredWidth: Math.min(182, root.width * 0.31)
+                    Layout.preferredHeight: 34
+                    enabled: !root.isBusy
+                    model: root.charts
+                    textRole: "name"
+                    currentIndex: -1
+                    displayText: currentIndex < 0 ? "Top 100" : "Top 100 · " + currentText
+                    onActivated: index => root.openChart(index)
+                    background: Rectangle {
+                        color: chartsMenu.pressed ? "#512da8" : "#261a40"
+                        border.color: "#9064cf"
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: chartsMenu.displayText
+                        color: "#e1bee7"
+                        font.bold: true
+                        font.pixelSize: 12
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    indicator: Skin.Triangle {
+                        x: chartsMenu.width - width - 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        rotation: 90
+                        color: "#d1c4e9"
+                    }
+                    leftPadding: 10
+                    rightPadding: 24
+                    popup: Popup {
+                        y: chartsMenu.height + 3
+                        width: Math.max(chartsMenu.width, 170)
+                        implicitHeight: Math.min(320, root.height - 110, chartList.contentHeight + 4)
+                        padding: 2
+                        background: Rectangle {
+                            color: "#211b33"
+                            border.color: "#9064cf"
+                            radius: 5
+                        }
+                        contentItem: ListView {
+                            id: chartList
+                            clip: true
+                            model: chartsMenu.delegateModel
+                            currentIndex: chartsMenu.highlightedIndex
+                            ScrollBar.vertical: ScrollBar {}
+                        }
+                    }
+                    delegate: ItemDelegate {
+                        width: chartList.width
+                        height: 40
+                        highlighted: chartsMenu.highlightedIndex === index
+                        contentItem: Text {
+                            text: modelData.name
+                            color: "#ffffff"
+                            font.pixelSize: 13
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            color: parent.highlighted ? "#512da8" : "transparent"
                         }
                     }
                 }
@@ -450,6 +574,7 @@ Item {
 
                                 MouseArea {
                                     anchors.fill: parent
+                                    enabled: !root.isBusy
                                     onClicked: {
                                         root.currentGenre = modelData;
                                         root.isBusy = true;
@@ -500,6 +625,7 @@ Item {
 
                     readonly property var track: modelData
                     readonly property bool previewActive: root.previewId === track.id
+                    readonly property bool previewPlaying: previewActive && root.previewPosition > 0
                     readonly property real downloadProg: root.downloadProgressMap[track.id] !== undefined ? root.downloadProgressMap[track.id] : -1
                     readonly property bool isDownloading: downloadProg >= 0
 
@@ -508,6 +634,16 @@ Item {
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
                         spacing: 8
+
+                        Text {
+                            visible: root.chartIndex >= 0
+                            Layout.preferredWidth: 26
+                            text: index + 1
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: "#b388ff"
+                        }
 
                         Rectangle {
                             Layout.preferredWidth: 42
@@ -524,24 +660,8 @@ Item {
                                 visible: status === Image.Ready
                             }
 
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 26
-                                height: width
-                                radius: width / 2
-                                color: trackDelegate.previewActive ? "#7e37c6" : "#99000000"
-                                border.color: trackDelegate.previewActive ? "#ffffff" : "#80ffffff"
-                                visible: !!track.streamUrl || trackDelegate.previewActive
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    color: "white"
-                                    text: trackDelegate.previewActive ? "■" : "▶"
-                                    font.pixelSize: 14
-                                }
-                            }
-
                             TapHandler {
+                                enabled: !!trackDelegate.track.streamUrl
                                 onTapped: root.togglePreview(trackDelegate.track)
                             }
                         }
@@ -574,7 +694,7 @@ Item {
                         }
 
                         Rectangle {
-                            visible: track.bpm !== undefined && track.bpm > 0
+                            visible: trackDelegate.width >= 630 && track.bpm !== undefined && track.bpm > 0
                             Layout.preferredHeight: 18
                             Layout.preferredWidth: bpmText.implicitWidth + 8
                             color: "#261a40"
@@ -590,6 +710,51 @@ Item {
                             }
                         }
 
+                        Item {
+                            Layout.preferredHeight: 44
+                            Layout.preferredWidth: 44
+                            enabled: !!trackDelegate.track.streamUrl
+                            opacity: enabled ? 1 : 0.3
+                            Accessible.role: Accessible.Button
+                            Accessible.name: trackDelegate.previewActive ? qsTr("Stop preview") : qsTr("Play preview")
+                            Accessible.onPressAction: root.togglePreview(trackDelegate.track)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 34
+                                height: 34
+                                radius: 17
+                                color: previewTap.pressed || trackDelegate.previewActive ? "#7e37c6" : "#352052"
+                                border.color: "#b388ff"
+                                Skin.Triangle {
+                                    anchors.centerIn: parent
+                                    anchors.horizontalCenterOffset: 1
+                                    color: "white"
+                                    width: 12
+                                    height: 14
+                                    visible: !trackDelegate.previewActive
+                                }
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 12
+                                    height: 12
+                                    color: "white"
+                                    radius: 1
+                                    visible: trackDelegate.previewPlaying
+                                }
+                                BusyIndicator {
+                                    anchors.centerIn: parent
+                                    width: 26
+                                    height: 26
+                                    running: trackDelegate.previewActive && !trackDelegate.previewPlaying
+                                    visible: running
+                                }
+                            }
+                            TapHandler {
+                                id: previewTap
+                                onTapped: root.togglePreview(trackDelegate.track)
+                            }
+                        }
+
                         Text {
                             text: {
                                 var s = track.duration || 0;
@@ -601,27 +766,31 @@ Item {
                             color: "#90a4ae"
                         }
 
-                        Rectangle {
-                            Layout.preferredHeight: 20
-                            Layout.preferredWidth: cacheStatusText.implicitWidth + 10
-                            radius: 10
-                            color: track.isCached ? "#00e67622" : "#b388ff22"
-                            border.color: track.isCached ? "#00e676" : "#b388ff"
-                            border.width: 1
-
-                            Text {
-                                id: cacheStatusText
-                                anchors.centerIn: parent
-                                font.pixelSize: 9
-                                font.bold: true
-                                color: track.isCached ? "#00e676" : "#b388ff"
-                                text: track.isCached ? qsTr("💾 Ready") : qsTr("🟢 Full Track")
+                        Item {
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                            Rectangle {
+                                visible: trackDelegate.track.isCached
+                                anchors.fill: parent
+                                color: "#00e676"
+                                radius: 2
+                                Accessible.name: qsTr("Downloaded")
+                                Rectangle {
+                                    x: 4; width: 10; height: 7
+                                    color: trackDelegate.color
+                                    Rectangle { x: 6; y: 1; width: 2; height: 5; color: "#00e676" }
+                                }
+                                Rectangle {
+                                    x: 3; y: 10; width: 12; height: 7
+                                    color: trackDelegate.color
+                                    radius: 1
+                                }
                             }
                         }
 
                         Skin.Button {
                             Layout.preferredHeight: 34
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
                             activeColor: "#64b5f6"
                             backgroundColor: "#1565c0"
                             normalColor: "#ffffff"
@@ -639,7 +808,7 @@ Item {
 
                         Skin.Button {
                             Layout.preferredHeight: 34
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
                             activeColor: "#ffb74d"
                             backgroundColor: "#e65100"
                             normalColor: "#ffffff"
@@ -654,6 +823,16 @@ Item {
                                 );
                             }
                         }
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: trackDelegate.isDownloading ? 4 : 0
+                        anchors.left: parent.left
+                        height: 3
+                        visible: trackDelegate.previewPlaying
+                        width: parent.width * root.previewPosition
+                        color: "#ab74ff"
                     }
 
                     Rectangle {

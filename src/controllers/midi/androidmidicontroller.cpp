@@ -20,6 +20,7 @@ constexpr int32_t kMediaStatusOk = 0;
 
 // android.media.midi.MidiDeviceInfo.TYPE_BLUETOOTH
 constexpr int kMidiDeviceInfoTypeBluetooth = 3;
+constexpr int kMidiDeviceInfoTypeUsb = 1;
 
 constexpr int kOpenTimeoutMillis = 5000;
 // Upper bound for the number of packets read in a single poll
@@ -159,7 +160,7 @@ AndroidMidiController::~AndroidMidiController() {
 }
 
 PhysicalTransportProtocol AndroidMidiController::getPhysicalTransportProtocol() const {
-    if (m_vendorId.has_value()) {
+    if (m_androidDeviceType == kMidiDeviceInfoTypeUsb || m_vendorId.has_value()) {
         return PhysicalTransportProtocol::USB;
     }
     if (m_androidDeviceType == kMidiDeviceInfoTypeBluetooth) {

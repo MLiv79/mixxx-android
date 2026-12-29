@@ -165,17 +165,21 @@ QList<SoundDevicePointer> SoundManager::getDeviceList(
 }
 
 #ifdef Q_OS_ANDROID
-bool SoundManager::hasStandaloneMainOutput() const {
+SoundManager::PreviewOutput SoundManager::previewOutput() const {
     bool hasMain = false;
+    bool external = false;
     for (const auto& device : m_pEnumerator->queryDevices()) {
         const auto& name = device->getDisplayName();
         if (name.endsWith(QStringLiteral(": USB")) && device->getNumOutputChannels().isValid()) {
-            return false;
+            external = true;
         }
         if (!device->isOpen()) {
             continue;
         }
         for (const auto& output : device->outputs()) {
+            if (output.getType() == AudioPathType::Headphones) {
+                return PreviewOutput::Headphones;
+            }
             if (output.getType() != AudioPathType::Main) {
                 continue;
             }
@@ -183,12 +187,12 @@ bool SoundManager::hasStandaloneMainOutput() const {
                     !name.endsWith(QStringLiteral(": Wired headphones")) &&
                     !name.endsWith(QStringLiteral(": Wired headset")) &&
                     !name.endsWith(QStringLiteral(": Bluetooth"))) {
-                return false;
+                external = true;
             }
             hasMain = true;
         }
     }
-    return hasMain;
+    return hasMain && !external ? PreviewOutput::Main : PreviewOutput::None;
 }
 #endif
 
