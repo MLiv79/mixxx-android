@@ -76,7 +76,22 @@ Item {
     property string statusMessage: ""
     property bool isBusy: false
     property bool showSettings: false
-    property var downloadProgressMap: ({})
+    // Keep transfer state independent of the ListView model so finishing a
+    // download never resets the scroll position. Numbers are progress (0..1).
+    property var downloads: ({})
+
+    function setDownloadState(trackId, state) {
+        const next = Object.assign({}, downloads);
+        next[trackId] = state;
+        downloads = next;
+    }
+
+    function requestTrack(track, deck) {
+        root.setDownloadState(track.id, 0);
+        Mixxx.StreamingManager.downloadAndLoad(
+                track.streamUrl, "deezer", track.id, track.title, track.artist, deck, false);
+    }
+
     property string previewId: ""
     property real previewPosition: 0
     property int chartIndex: -1
@@ -213,6 +228,13 @@ Item {
     function beginRequest(kind) {
         root.stopPreview();
         chartLoader.cancel();
+        // Fresh results supply their own cache flags. Keep in-flight requests.
+        const active = {};
+        for (const id in root.downloads) {
+            if (typeof root.downloads[id] === "number")
+                active[id] = root.downloads[id];
+        }
+        root.downloads = active;
         root.tracksModel = [];
         chartLoader.matches = {};
         root.chartIndex = -1;
@@ -263,35 +285,18 @@ Item {
         }
 
         function onDownloadProgress(trackId, progress, bytesReceived, bytesTotal) {
-            var updated = Object.assign({}, root.downloadProgressMap);
-            updated[trackId] = progress;
-            root.downloadProgressMap = updated;
+            root.setDownloadState(trackId, progress);
         }
 
         function onDownloadFinished(trackId, localPath, targetDeck, autoPlay) {
-            var updated = Object.assign({}, root.downloadProgressMap);
-            delete updated[trackId];
-            root.downloadProgressMap = updated;
-
-            var currentTracks = root.tracksModel.slice();
-            for (var i = 0; i < currentTracks.length; i++) {
-                const match = chartLoader.matches[i];
-                if (match && match.id === trackId)
-                    chartLoader.update(i, Object.assign({}, match, { isCached: true }));
-                if (currentTracks[i].id === trackId) {
-                    currentTracks[i].isCached = true;
-                    break;
-                }
-            }
-            if (!chartLoader.resolving)
-                root.tracksModel = currentTracks;
-            root.statusMessage = qsTr("✔ Track ready and loaded into %1").arg(targetDeck === "[Channel1]" ? qsTr("Deck 1") : (targetDeck === "[Channel2]" ? qsTr("Deck 2") : qsTr("cache")));
+            root.setDownloadState(trackId, "saved");
+            root.statusMessage = targetDeck
+                    ? qsTr("Track ready and loaded into %1").arg(targetDeck === "[Channel1]" ? qsTr("Deck 1") : qsTr("Deck 2"))
+                    : qsTr("Track downloaded");
         }
 
         function onDownloadFailed(trackId, errorMessage) {
-            var updated = Object.assign({}, root.downloadProgressMap);
-            delete updated[trackId];
-            root.downloadProgressMap = updated;
+            root.setDownloadState(trackId, "failed");
             root.statusMessage = qsTr("❌ Download error: %1").arg(errorMessage);
         }
     }
@@ -711,8 +716,11 @@ Item {
                     readonly property var track: chartLoader.matches[index] || modelData
                     readonly property bool previewActive: !!track.id && root.previewId === track.id
                     readonly property bool previewPlaying: previewActive && root.previewPosition > 0
-                    readonly property real downloadProg: root.downloadProgressMap[track.id] !== undefined ? root.downloadProgressMap[track.id] : -1
-                    readonly property bool isDownloading: downloadProg >= 0
+                    readonly property var transfer: root.downloads[track.id]
+                    readonly property bool isDownloading: typeof transfer === "number"
+                    readonly property real downloadProg: isDownloading ? Math.max(0, Math.min(1, transfer)) : 0
+                    readonly property bool saved: transfer === "saved" || (transfer === undefined && !!track.isCached)
+                    readonly property bool failed: transfer === "failed"
 
                     RowLayout {
                         anchors.fill: parent
@@ -853,15 +861,62 @@ Item {
                             color: (Theme.workspace.muted ?? "#90a4ae")
                         }
 
-                        Item {
-                            Layout.preferredWidth: 18
-                            Layout.preferredHeight: 18
+                        Skin.Button {
+                            Layout.preferredHeight: 34
+                            Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
+                            activeColor: (Theme.workspace.left ?? "#64b5f6")
+                            backgroundColor: (Theme.workspace.leftBackground ?? "#1565c0")
+                            normalColor: "#ffffff"
+                            font.bold: true
+                            font.pixelSize: 11
+                            arrowLeft: true
+                            text: "D1"
+                            enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading
+                            onClicked: root.requestTrack(trackDelegate.track, "[Channel1]")
+                        }
+
+                        Skin.Button {
+                            id: downloadButton
+
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 34
+                            enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading && !trackDelegate.saved
+                            backgroundColor: trackDelegate.failed ? "#7f293b" : (Theme.workspace.button ?? "#352052")
+                            activeColor: Theme.workspace.accent ?? "#ab74ff"
+                            Accessible.name: trackDelegate.saved ? qsTr("Downloaded")
+                                    : trackDelegate.isDownloading ? qsTr("Downloading %1%").arg(percent)
+                                    : trackDelegate.failed ? qsTr("Retry download") : qsTr("Download")
+                            readonly property int percent: Math.floor(trackDelegate.downloadProg * 100)
+                            onClicked: root.requestTrack(trackDelegate.track, "")
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: trackDelegate.isDownloading
+                                text: downloadButton.percent + "%"
+                                color: "white"
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+
+                            // Draw the arrow and tray without relying on Android emoji fonts.
+                            Item {
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
+                                visible: downloadButton.enabled
+                                Rectangle { x: 8; width: 2; height: 12; color: "white" }
+                                Rectangle { x: 3; y: 8; width: 8; height: 2; rotation: 45; color: "white" }
+                                Rectangle { x: 7; y: 8; width: 8; height: 2; rotation: -45; color: "white" }
+                                Rectangle { y: 16; width: 18; height: 2; color: "white" }
+                            }
+
                             Rectangle {
-                                visible: trackDelegate.track.isCached
-                                anchors.fill: parent
+                                visible: trackDelegate.saved
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
                                 color: (Theme.workspace.play ?? "#00e676")
                                 radius: 2
-                                Accessible.name: qsTr("Downloaded")
                                 Rectangle {
                                     x: 4; width: 10; height: 7
                                     color: trackDelegate.color
@@ -878,24 +933,6 @@ Item {
                         Skin.Button {
                             Layout.preferredHeight: 34
                             Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
-                            activeColor: (Theme.workspace.left ?? "#64b5f6")
-                            backgroundColor: (Theme.workspace.leftBackground ?? "#1565c0")
-                            normalColor: "#ffffff"
-                            font.bold: true
-                            font.pixelSize: 11
-                            arrowLeft: true
-                            text: "D1"
-                            enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading
-                            onClicked: {
-                                Mixxx.StreamingManager.downloadAndLoad(
-                                    track.streamUrl, "deezer", track.id, track.title, track.artist, "[Channel1]", false
-                                );
-                            }
-                        }
-
-                        Skin.Button {
-                            Layout.preferredHeight: 34
-                            Layout.preferredWidth: trackDelegate.width >= 600 ? 80 : 50
                             activeColor: (Theme.workspace.right ?? "#ffb74d")
                             backgroundColor: (Theme.workspace.rightBackground ?? "#e65100")
                             normalColor: "#ffffff"
@@ -904,11 +941,7 @@ Item {
                             arrowRight: true
                             text: "D2"
                             enabled: !!trackDelegate.track.id && !trackDelegate.isDownloading
-                            onClicked: {
-                                Mixxx.StreamingManager.downloadAndLoad(
-                                    track.streamUrl, "deezer", track.id, track.title, track.artist, "[Channel2]", false
-                                );
-                            }
+                            onClicked: root.requestTrack(trackDelegate.track, "[Channel2]")
                         }
                     }
 

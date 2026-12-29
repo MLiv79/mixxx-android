@@ -111,6 +111,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Download Deezer** (`b4ae5e1f0f`) — Salvataggio condiviso in
   `Music/Mixxx/Deezer`, copia dei brani riconosciuti dalla cache privata
   e riconoscimento dei vecchi nomi. I nuovi nomi includono ID e formato.
+  Il pulsante tra D1 e D2 scarica senza caricare il brano su un deck e mostra
+  il dischetto a download completato. La lista mantiene la posizione anche
+  quando si usa D1 o D2.
 
 ### App e cartelle Android
 
