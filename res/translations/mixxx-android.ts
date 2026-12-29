@@ -2452,7 +2452,11 @@ Button</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>⚡ Collection pre-analysis (BPM &amp; Camelot key)</source>
+        <source>Show keys in Camelot notation (8A, 8B)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚡ Collection pre-analysis (BPM &amp; key)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

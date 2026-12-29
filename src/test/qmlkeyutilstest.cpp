@@ -33,6 +33,20 @@ TEST_F(QmlKeyUtilsTest, KeyIsValid) {
     EXPECT_FALSE(m_qmlKeyUtils->keyIsValid(99.0));
 }
 
+TEST_F(QmlKeyUtilsTest, LibraryCamelotNotation) {
+    EXPECT_EQ(m_qmlKeyUtils->camelotFromText(QStringLiteral("Am")), QStringLiteral("8A"));
+    EXPECT_EQ(m_qmlKeyUtils->camelotFromText(QStringLiteral("1d")), QStringLiteral("8B"));
+    EXPECT_EQ(m_qmlKeyUtils->camelotFromText(QStringLiteral("12B")), QStringLiteral("12B"));
+    EXPECT_EQ(m_qmlKeyUtils->camelotFromText(QStringLiteral("unknown")), QStringLiteral("unknown"));
+    EXPECT_TRUE(m_qmlKeyUtils->camelotFromText(QString()).isEmpty());
+    EXPECT_TRUE(m_qmlKeyUtils->camelotFromKey(0).isEmpty());
+    for (int id = 1; id <= 24; ++id) {
+        const auto key = KeyUtils::keyFromNumericValue(id);
+        const auto traditional = KeyUtils::keyToString(key, KeyUtils::KeyNotation::Traditional);
+        EXPECT_EQ(m_qmlKeyUtils->camelotFromText(traditional), m_qmlKeyUtils->camelotFromKey(id));
+    }
+}
+
 TEST_F(QmlKeyUtilsTest, KeyToOpenKeyNumber) {
     // C_MAJOR (1) -> 1
     EXPECT_EQ(m_qmlKeyUtils->keyToOpenKeyNumber(1.0), 1);

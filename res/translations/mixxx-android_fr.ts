@@ -2599,8 +2599,12 @@ Cue</translation>
             <translation>Synchroniser les métadonnées et tags ID3 lors de l'édition</translation>
         </message>
         <message>
-            <source>⚡ Collection pre-analysis (BPM &amp; Camelot key)</source>
-            <translation>⚡ Pré-analyse de la collection (BPM &amp; tonalité Camelot)</translation>
+            <source>Show keys in Camelot notation (8A, 8B)</source>
+            <translation>Afficher les tonalités en notation Camelot (8A, 8B)</translation>
+        </message>
+        <message>
+            <source>⚡ Collection pre-analysis (BPM &amp; key)</source>
+            <translation>⚡ Pré-analyse de la collection (BPM &amp; tonalité)</translation>
         </message>
         <message>
             <source>Calculates the BPM, beatgrid and musical key of your tracks in the background. Pre-analyzed tracks load instantly and the harmonic assistant can highlight compatible tracks.</source>

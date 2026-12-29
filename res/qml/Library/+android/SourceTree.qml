@@ -333,10 +333,11 @@ Mixxx.LibrarySourceTree {
         }
     ]
 
+    readonly property string deck1Camelot: Mixxx.KeyUtils.camelotFromKey(deck1KeyProxy.value)
+    readonly property string deck2Camelot: Mixxx.KeyUtils.camelotFromKey(deck2KeyProxy.value)
+
     function checkCamelotCompatibility(trackKey) {
         if (!trackKey || trackKey === "") return 0;
-        var d1 = (deck1KeyProxy.value || "").toString().trim().toUpperCase();
-        var d2 = (deck2KeyProxy.value || "").toString().trim().toUpperCase();
         var tk = trackKey.toString().trim().toUpperCase();
 
         function matchOne(deckKey, tKey) {
@@ -360,8 +361,8 @@ Mixxx.LibrarySourceTree {
             return 0;
         }
 
-        var res1 = matchOne(d1, tk);
-        var res2 = matchOne(d2, tk);
+        var res1 = matchOne(root.deck1Camelot, tk);
+        var res2 = matchOne(root.deck2Camelot, tk);
         return Math.max(res1, res2);
     }
 
@@ -369,7 +370,8 @@ Mixxx.LibrarySourceTree {
         id: keyCell
 
         readonly property var caps: capabilities
-        readonly property int compat: root.checkCamelotCompatibility(display)
+        readonly property string camelot: Mixxx.KeyUtils.camelotFromText(display ?? "")
+        readonly property int compat: root.checkCamelotCompatibility(camelot)
 
         LibraryComponent.Track {
             id: keyDragArea
@@ -416,7 +418,7 @@ Mixxx.LibrarySourceTree {
                     font.bold: keyCell.compat > 0
                     font.pixelSize: 12
                     color: keyCell.compat === 2 ? Theme.libraryKeyMatchColor : (keyCell.compat === 1 ? Theme.libraryKeyHarmonicText : Theme.textColor)
-                    text: display ?? ""
+                    text: Mixxx.KeyUtils.libraryCamelotKeys ? keyCell.camelot : (display ?? "")
                 }
             }
         }

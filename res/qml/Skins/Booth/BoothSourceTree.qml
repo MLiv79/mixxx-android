@@ -200,6 +200,8 @@ Mixxx.LibrarySourceTree {
         property bool dim: false
         // The info panel field this column fills, if any
         property string infoKey: ""
+        readonly property string cellText: infoKey === "key" && Mixxx.KeyUtils.libraryCamelotKeys
+                ? Mixxx.KeyUtils.camelotFromText(display ?? "") : (display ?? "")
 
         Text {
             anchors.fill: parent
@@ -209,14 +211,14 @@ Mixxx.LibrarySourceTree {
             elide: Text.ElideRight
             font.pixelSize: 15
             horizontalAlignment: textCell.alignRight ? Text.AlignRight : Text.AlignLeft
-            text: display ?? ""
+            text: textCell.cellText
             verticalAlignment: Text.AlignVCenter
         }
         Binding {
             property: textCell.infoKey
             restoreMode: Binding.RestoreNone
             target: root.infoTarget
-            value: display ?? ""
+            value: textCell.cellText
             when: selected && !!root.infoTarget && textCell.infoKey.length > 0
         }
     }

@@ -1093,6 +1093,27 @@ Category {
                         spacing: 12
 
                         Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Show keys in Camelot notation (8A, 8B)")
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: 12
+                            color: Theme.white
+                        }
+
+                        Switch {
+                            checked: Mixxx.KeyUtils.libraryCamelotKeys
+                            onToggled: {
+                                Mixxx.KeyUtils.libraryCamelotKeys = checked;
+                                root.dirty = true;
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        Text {
                             text: qsTr("Autocomplete searches while typing")
                             font.pixelSize: 12
                             color: Theme.white
@@ -1152,7 +1173,7 @@ Category {
                     spacing: 10
 
                     Text {
-                        text: qsTr("⚡ Collection pre-analysis (BPM & Camelot key)")
+                        text: qsTr("⚡ Collection pre-analysis (BPM & key)")
                         font.bold: true
                         font.pixelSize: 14
                         color: "#00e5ff"
