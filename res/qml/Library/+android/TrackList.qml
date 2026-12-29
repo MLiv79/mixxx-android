@@ -1,3 +1,4 @@
+import QtCore as Core
 import ".." as Skin
 import "." as LibraryComponent
 import Mixxx 1.0 as Mixxx
@@ -112,6 +113,59 @@ Rectangle {
 
     border.color: Theme.accentColor
     border.width: highlighted ? 2 : 0
+    Core.Settings {
+        id: prefs
+        category: "AndroidTrackColumns"
+        property var choices: ({})
+        property var sizes: ({})
+    }
+
+    Popup {
+        id: columnsPopup
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(300, parent.width - 16)
+        height: Math.min(520, parent.height - 16)
+        modal: true
+
+        contentItem: ColumnLayout {
+            Label {
+                text: qsTr("Columns")
+                font.bold: true
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: view.defs
+                delegate: CheckBox {
+                    required property int index
+                    required property var modelData
+
+                    width: ListView.view.width
+                    visible: index > 0 && !view.excluded(modelData)
+                    height: visible ? 40 : 0
+                    text: modelData.label || qsTr("Cover")
+                    checked: view.shown.includes(index)
+                    enabled: !checked || view.shown.length > 1
+                    onClicked: {
+                        const choices = Object.assign({}, prefs.choices);
+                        choices[view.field(modelData)] = checked;
+                        prefs.choices = choices;
+                    }
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: qsTr("Reset columns")
+                onClicked: {
+                    prefs.choices = {};
+                    prefs.sizes = {};
+                }
+            }
+        }
+    }
+
     HorizontalHeaderView {
         id: horizontalHeader
 
@@ -130,7 +184,7 @@ Rectangle {
             required property string display
             required property int index
 
-            implicitHeight: columnName.contentHeight + 5
+            implicitHeight: 34
             implicitWidth: columnName.contentWidth + 5
 
             MouseArea {
@@ -139,7 +193,12 @@ Rectangle {
                 acceptedButtons: Qt.LeftButton
                 anchors.fill: parent
 
+                onPressAndHold: columnsPopup.open()
                 onClicked: {
+                    if (index === 0) {
+                        columnsPopup.open();
+                        return;
+                    }
                     if (horizontalHeader.sortingColumn == index) {
                         horizontalHeader.sortingOrder = horizontalHeader.sortingOrder == Qt.DescendingOrder ? Qt.AscendingOrder : Qt.DescendingOrder;
                     } else {
@@ -153,22 +212,23 @@ Rectangle {
                 id: columnName
 
                 anchors.fill: parent
-                anchors.leftMargin: 15
+                anchors.leftMargin: index === 0 ? 0 : 6
+                anchors.rightMargin: index === 0 ? 0 : (sortIndicator.visible ? 18 : 6)
                 color: Theme.textColor
                 elide: Text.ElideRight
                 font.capitalization: Font.Capitalize
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
                 font.weight: Font.Medium
-                horizontalAlignment: Text.AlignLeft
-                text: display
+                horizontalAlignment: index === 0 ? Text.AlignHCenter : Text.AlignLeft
+                text: index === 0 ? "\u2630" : display
                 verticalAlignment: Text.AlignVCenter
             }
             Item {
                 anchors {
                     bottom: parent.bottom
-                    left: parent.left
-                    leftMargin: 5
+                    right: parent.right
+                    rightMargin: 10
                     top: parent.top
                 }
                 // ▲ or ▼, drawn as Android draws ▶ as an emoji
@@ -186,44 +246,45 @@ Rectangle {
             Rectangle {
                 id: columnResizer
 
+                anchors.right: parent.right
+                width: 2
+                height: parent.height
                 color: Theme.darkGray2
-                width: 1
-
-                anchors {
-                    bottom: parent.bottom
-                    right: parent.right
-                    top: parent.top
-                }
                 MouseArea {
-                    id: columnResizeHandler
+                    property real startX
+                    property var initial
+                    readonly property int neighbor: view.shown[view.shown.indexOf(index) + 1] ?? -1
 
-                    property int sizeOffset: 0
-
-                    anchors.fill: parent
+                    enabled: index > 0 && neighbor > 0
+                    anchors.right: parent.right
+                    width: 16
+                    height: parent.height
                     cursorShape: Qt.SizeHorCursor
                     preventStealing: true
-
-                    onMouseXChanged: {
-                        if (drag.active) {
-                            column.width += mouseX;
-                            sizeOffset += mouseX;
-                        }
+                    onPressed: mouse => {
+                        startX = mapToItem(view, mouse.x, 0).x;
+                        initial = view.widths.slice();
                     }
-
-                    drag {
-                        axis: Drag.XAxis
-                        target: parent
-                        threshold: 2
-
-                        onActiveChanged: {
-                            if (!drag.active && columnResizeHandler.sizeOffset !== 0) {
-                                view.model.columns[index].preferredWidth = column.width;
-                                columnResizeHandler.sizeOffset = 0;
-                                view.updateColumnSize();
-                                view.forceLayout();
-                            }
-                        }
+                    onPositionChanged: mouse => {
+                        if (!pressed || !initial)
+                            return;
+                        const delta = Math.round(mapToItem(view, mouse.x, 0).x - startX);
+                        const widths = initial.slice();
+                        const change = Math.max(view.minimum - widths[index],
+                                Math.min(widths[neighbor] - view.minimum, delta));
+                        widths[index] += change;
+                        widths[neighbor] -= change;
+                        view.dragWidths = widths;
                     }
+                    onReleased: {
+                        if (view.dragWidths) {
+                            const sizes = Object.assign({}, prefs.sizes);
+                            sizes[view.layoutKey] = view.shown.map(i => view.dragWidths[i] - view.minimum);
+                            prefs.sizes = sizes;
+                        }
+                        view.dragWidths = null;
+                    }
+                    onCanceled: view.dragWidths = null
                 }
             }
         }
@@ -231,8 +292,6 @@ Rectangle {
     TableView {
         id: view
 
-        property int dynamicColumnCount: 0
-        property int usedWidth: 0
         // [AI-GENERATED DISCLAIMER START: Autonomously generated by an AI agent]
         readonly property string loadTarget: root.loadTarget
         property string previewUrl: ""
@@ -326,29 +385,71 @@ Rectangle {
 
             Mixxx.PlayerManager.loadLocationUrlIntoNextAvailableDeck(urls[0], play);
         }
-        function isColumnHidden(columnDef) {
-            return columnDef.hidden ||
-                    (root.sortNewestFirst &&
-                            columnDef.columnIdx === Mixxx.TrackListColumn.SQLColumns.Position);
+        function excluded(def) {
+            return root.sortNewestFirst && def.columnIdx === Mixxx.TrackListColumn.SQLColumns.Position;
         }
-        function updateColumnSize() {
-            const oldUsedWidth = usedWidth;
-            const oldDynamicColumnCount = dynamicColumnCount;
-            usedWidth = 0;
-            dynamicColumnCount = 0;
-            if (model == null) {
-                return;
-            }
-            for (let c = 0; c < model.columns.length; c++) {
-                if (isColumnHidden(model.columns[c]) || model.columns[c].autoHideWidth > view.width) {
+
+        // Cover and album share the same SQL field.
+        function field(def) {
+            return def.label ? String(def.columnIdx) : "cover";
+        }
+
+        readonly property var defs: model ? model.columns : []
+        readonly property var shown: {
+            const result = [];
+            let title = -1;
+            for (let i = 1; i < defs.length; ++i) {
+                const def = defs[i];
+                if (excluded(def))
                     continue;
-                } else if (model.columns[c].preferredWidth > 0) {
-                    usedWidth += model.columns[c].preferredWidth;
-                } else {
-                    dynamicColumnCount += model.columns[c].fillSpan || 1;
-                }
+                if (def.columnIdx === Mixxx.TrackListColumn.SQLColumns.Title)
+                    title = i;
+                const optional = !def.label || def.columnIdx === Mixxx.TrackListColumn.SQLColumns.Album
+                        || def.columnIdx === Mixxx.TrackListColumn.SQLColumns.Year;
+                if (prefs.choices[field(def)] ?? (!optional && width >= def.autoHideWidth))
+                    result.push(i);
             }
-            return oldDynamicColumnCount != dynamicColumnCount || oldUsedWidth != usedWidth;
+            // Keep a field available when switching sources or shrinking the window.
+            if (!result.length && title >= 0)
+                result.push(title);
+            return result;
+        }
+        readonly property string layoutKey: shown.map(i => field(defs[i])).join(",")
+        readonly property int minimum: 36
+        property var dragWidths: null
+        readonly property var widths: dragWidths || calculateWidths()
+
+        function calculateWidths() {
+            if (!defs.length)
+                return [];
+            const result = new Array(defs.length).fill(0);
+            result[0] = defs[0].preferredWidth;
+            const available = Math.floor(width - verticalScrollBar.width - result[0]);
+            let fixed = 0;
+            let spans = 0;
+            for (const i of shown) {
+                fixed += Math.max(0, defs[i].preferredWidth);
+                spans += defs[i].fillSpan;
+            }
+            // Store proportions per visible set, so rotating keeps manual adjustments.
+            const weights = prefs.sizes[layoutKey] || shown.map(i => {
+                const def = defs[i];
+                const desired = def.preferredWidth > 0 ? def.preferredWidth
+                        : Math.max(80, (available - fixed) * def.fillSpan / spans);
+                return desired - minimum;
+            });
+            const total = weights.reduce((sum, w) => sum + w, 0);
+            const extra = Math.max(0, available - minimum * shown.length);
+            let cumulative = 0;
+            let previous = 0;
+            // Round edges instead of individual widths to avoid a trailing gap.
+            shown.forEach((i, j) => {
+                cumulative += weights[j];
+                const edge = Math.round(extra * (total ? cumulative / total : (j + 1) / shown.length));
+                result[i] = minimum + edge - previous;
+                previous = edge;
+            });
+            return result;
         }
 
         anchors.bottom: previewBar.visible ? previewBar.top : quickLoadBar.top
@@ -357,21 +458,8 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: horizontalHeader.bottom
         clip: true
-        columnWidthProvider: function (column) {
-            const columnDef = view.model.columns[column];
-            if (view.isColumnHidden(columnDef)) {
-                return 0;
-            }
-            if (columnDef.autoHideWidth > 0 && columnDef.autoHideWidth > view.width) {
-                return 0;
-            }
-            if (columnDef.preferredWidth >= 0) {
-                return columnDef.preferredWidth;
-            }
-            const span = columnDef.fillSpan || 1;
-            return span * (view.width - view.usedWidth) / view.dynamicColumnCount;
-        }
-        flickableDirection: Flickable.VerticalFlick
+        columnWidthProvider: column => view.widths[column] ?? 0
+        flickableDirection: Flickable.AutoFlickIfNeeded
         boundsBehavior: Flickable.StopAtBounds
         interactive: true
         keyNavigationEnabled: false
@@ -474,21 +562,16 @@ Rectangle {
             model: view.model
         }
 
-        Component.onCompleted: this.updateColumnSize()
+        Component.onCompleted: relayoutTimer.restart()
         Keys.onDownPressed: root.moveSelectionVertical(1)
         Keys.onEnterPressed: this.loadSelectedTrackIntoNextAvailableDeck(false)
         Keys.onReturnPressed: this.loadSelectedTrackIntoNextAvailableDeck(false)
         Keys.onUpPressed: root.moveSelectionVertical(-1)
-        onModelChanged: this.updateColumnSize()
+        onModelChanged: dragWidths = null
         // The library grows when switching to the LIB view, rows have to be
         // created for the new space once the layout has settled
         onHeightChanged: relayoutTimer.restart()
-        onWidthChanged: {
-            if (view.updateColumnSize()) {
-                // forceLayout is costly - only invoke if there was a change in the column layouts
-                view.forceLayout();
-            }
-        }
+        onWidthsChanged: Qt.callLater(view.forceLayout)
     }
     // [AI-GENERATED DISCLAIMER START: Autonomously generated by an AI agent]
     // Compact live Preview Deck scrubber bar (visible while pre-listening a track)

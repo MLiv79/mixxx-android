@@ -77,7 +77,7 @@ Mixxx.LibrarySourceTree {
         Mixxx.TrackListColumn {
             autoHideWidth: 750
             columnIdx: Mixxx.TrackListColumn.SQLColumns.Album
-            preferredWidth: 100
+            preferredWidth: 40
 
             delegate: Rectangle {
                 color: decoration
@@ -165,7 +165,7 @@ Mixxx.LibrarySourceTree {
         },
         Mixxx.TrackListColumn {
             columnIdx: Mixxx.TrackListColumn.SQLColumns.Artist
-            fillSpan: 2
+            fillSpan: 3
             label: qsTr("Artist")
 
             delegate: DefaultDelegate {
@@ -217,16 +217,16 @@ Mixxx.LibrarySourceTree {
         // Sortable, e.g. to build a playlist from the newest tracks of a
         // folder (where it is the time the file was last modified)
         Mixxx.TrackListColumn {
-            autoHideWidth: 600
+            autoHideWidth: 850
             columnIdx: Mixxx.TrackListColumn.SQLColumns.DateAdded
             label: qsTr("Added")
-            preferredWidth: 150
+            preferredWidth: 128
 
             delegate: DefaultDelegate {
             }
         },
         Mixxx.TrackListColumn {
-            autoHideWidth: 900
+            autoHideWidth: 1100
             columnIdx: Mixxx.TrackListColumn.SQLColumns.FileType
             label: qsTr("File Type")
             preferredWidth: 70
@@ -311,7 +311,8 @@ Mixxx.LibrarySourceTree {
             id: value
 
             anchors.fill: parent
-            anchors.leftMargin: 15
+            anchors.leftMargin: 6
+            anchors.rightMargin: 5
             color: Theme.textColor
             elide: Text.ElideRight
             font.pixelSize: 14
