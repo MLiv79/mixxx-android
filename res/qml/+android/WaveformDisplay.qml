@@ -268,6 +268,7 @@ Item {
                 align: 'top|right'
                 color: 'blue'
                 control: "intro_start_position"
+                visibilityControl: "[AutoDJ],enabled"
                 text: '◢'
                 textColor: '#FFFFFF'
             }
@@ -275,6 +276,7 @@ Item {
                 align: 'top|left'
                 color: 'blue'
                 control: "intro_end_position"
+                visibilityControl: "[AutoDJ],enabled"
                 text: '◢'
                 textColor: '#FFFFFF'
             }
@@ -282,6 +284,7 @@ Item {
                 align: 'top|right'
                 color: 'blue'
                 control: "outro_start_position"
+                visibilityControl: "[AutoDJ],enabled"
                 text: '◣'
                 textColor: '#FFFFFF'
             }
@@ -289,6 +292,7 @@ Item {
                 align: 'top|left'
                 color: 'blue'
                 control: "outro_end_position"
+                visibilityControl: "[AutoDJ],enabled"
                 text: '◣'
                 textColor: '#FFFFFF'
             }

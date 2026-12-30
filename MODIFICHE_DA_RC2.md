@@ -97,6 +97,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   La versione 4 affina il Build e il rientro Vocal dopo una pausa, esclude
   le code brevi dal calcolo della frase finale e sincronizza i marcatori
   automatici di AutoDJ anche durante la scansione della libreria.
+  Sulla forma d’onda Android le bandierine blu di Intro e Outro compaiono
+  solo quando AutoDJ è attivo.
   In Impostazioni → Libreria
   si possono analizzare tutti i brani, solo quelli senza analisi o anche
   quelli con una versione precedente dell’algoritmo. La scansione mostra
