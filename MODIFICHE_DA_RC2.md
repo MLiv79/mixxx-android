@@ -53,11 +53,14 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   Il raggruppamento delle colonne conserva i picchi e lascia gli elementi
   sovrapposti alla risoluzione nativa. Mantenuto il rendering GPU indicizzato
   della RC2.
-- **Gestione FPS** (`31fd162499`) — Modalità Ottimizzata adattiva predefinita,
-  RC2 e Fissa. Sul deck 2 si può attivare il contatore FPS semplice o esteso,
-  con modalità attiva, eventuale dimezzamento e tempo massimo per fotogramma.
-  Il contatore esteso mostra anche FPS dell’interfaccia, frequenza e ritardo
-  del timer, tempi delle fasi di rendering e sincronizzazione dei due deck.
+- **Gestione FPS** (`31fd162499`, `37b7467f9d`) — La modalità predefinita
+  Ottimizzata segue il refresh dello schermo da 60 FPS in su e raggruppa
+  gli aggiornamenti dei controlli dei deck per fotogramma. Solo RC2 può
+  dimezzare automaticamente la frequenza. Resta disponibile la modalità Fissa.
+  Sul deck 2 il contatore esteso mostra gli FPS delle waveform e dell’interfaccia,
+  la modalità attiva, la frequenza e il ritardo degli aggiornamenti dei controlli,
+  i tempi delle fasi di rendering e il contributo di D1 e D2 alla sincronizzazione
+  del fotogramma più lento.
   Cambiare solo la modalità FPS o la diagnostica conserva il renderer corrente.
   Evitati risvegli ripetuti per lo stesso fotogramma.
 - **Zoom** (`31fd162499`) — Corretto il salvataggio dello zoom predefinito.
