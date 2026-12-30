@@ -719,7 +719,9 @@ Rectangle {
                 currentTrack: root.track
                 visible: root.padMode === 0
                 showPalette: false
-                Layout.preferredWidth: root.narrowDeck ? 28 : 38
+                Layout.fillWidth: !stageStyle.onyx
+                Layout.preferredWidth: stageStyle.onyx ? deleteButtonWidth : (root.narrowDeck ? 28 : 38)
+                Layout.maximumWidth: stageStyle.onyx ? deleteButtonWidth : Number.POSITIVE_INFINITY
                 Layout.fillHeight: true
             }
             LabarumButton {

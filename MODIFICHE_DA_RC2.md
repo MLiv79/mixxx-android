@@ -24,6 +24,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   alternare i colori dei deck e le palette di Mixxx. Ogni deck mostra insieme
   tempo trascorso e rimanente su una riga. La panoramica del brano è più alta
   e mostra le sezioni TrackSense in basso. Il jog digitale riusa la posizione dell’orologio.
+- **Pulsanti dei pad** — In ONYX e ONYX √, DEL si adatta al testo con 3 px
+  per lato. I sei pulsanti alla sua sinistra si dividono lo spazio recuperato.
 - **Aggiornamenti dei deck** — LABARUM e le due ONYX condividono i dati
   della traccia tra le viste per evitare di ricreare i modelli di beat e cue
   a ogni variazione dei BPM.

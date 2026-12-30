@@ -10,6 +10,7 @@ RowLayout {
     property bool deleting: false
     property bool coloring: false
     property bool showPalette: true
+    readonly property int deleteButtonWidth: Math.ceil(deleteTool.labelWidth) + 6
     spacing: 3
 
     function reset() {
@@ -50,6 +51,7 @@ RowLayout {
     }
 
     component Tool: Rectangle {
+        readonly property real labelWidth: caption.implicitWidth
         required property string label
         required property bool active
         required property color accent
@@ -68,6 +70,7 @@ RowLayout {
         Accessible.checked: active
         Accessible.onPressAction: clicked()
         Text {
+            id: caption
             anchors.fill: parent
             color: parent.active ? "#11151c" : parent.accent
             font.bold: true
@@ -91,6 +94,7 @@ RowLayout {
         }
     }
     Tool {
+        id: deleteTool
         label: "DEL"
         active: tools.deleting
         accent: "#ff5268"
