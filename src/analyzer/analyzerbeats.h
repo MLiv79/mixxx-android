@@ -49,7 +49,7 @@ class AnalyzerBeats : public Analyzer {
     SINT m_maxFramesToProcess;
     SINT m_currentFrame;
 #ifdef Q_OS_ANDROID
-    // Lines constant grids up with the intro kicks
+    // Estimate constant-grid phase from recurring kick attacks.
     mixxx::android::KickGrid m_kickGrid;
 #endif
 };

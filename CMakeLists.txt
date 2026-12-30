@@ -3085,6 +3085,7 @@ if(BUILD_TESTING)
     src/test/itunesxmlimportertest.cpp
     src/test/keyfactorytest.cpp
     src/test/keyutilstest.cpp
+    src/test/kickgridtest.cpp
     src/test/lcstest.cpp
     src/test/learningutilstest.cpp
     src/test/libraryscannertest.cpp
@@ -3172,6 +3173,9 @@ if(BUILD_TESTING)
     qt_add_executable(mixxx-test ${src-mixxx-test} MANUAL_FINALIZATION)
   else()
     add_executable(mixxx-test ${src-mixxx-test})
+  endif()
+  if(NOT ANDROID)
+    target_sources(mixxx-test PRIVATE src/analyzer/androidkickgrid.cpp)
   endif()
   target_compile_definitions(
     mixxx-test

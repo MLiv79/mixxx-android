@@ -215,6 +215,23 @@ bool AnalyzerBeats::processSamples(const CSAMPLE* pIn, SINT count) {
     }
 
     SINT numFrames = count / m_channelCount;
+    m_currentFrame += numFrames;
+    if (m_currentFrame > m_maxFramesToProcess) {
+#ifdef Q_OS_ANDROID
+        // A spoken or ambient intro can exhaust the fast sample before
+        // the first kick. Extend just once, without restarting decoding.
+        if (m_bPreferencesFastAnalysis && m_bPreferencesFixedTempo &&
+                m_pPlugin->supportsBeatTracking() &&
+                m_maxFramesToProcess == mixxx::kFastAnalysisSecondsToAnalyze * m_sampleRate &&
+                m_currentFrame - numFrames <= m_maxFramesToProcess &&
+                !m_kickGrid.hasRecurringPulse()) {
+            m_maxFramesToProcess *= 2;
+        }
+#endif
+        if (m_currentFrame > m_maxFramesToProcess) {
+            return true;
+        }
+    }
     const CSAMPLE* pBeatInput = pIn;
     CSAMPLE* pDrumChannel = nullptr;
 
@@ -242,11 +259,6 @@ bool AnalyzerBeats::processSamples(const CSAMPLE* pIn, SINT count) {
     } else if (m_channelCount > mixxx::audio::ChannelCount::stereo()) {
         DEBUG_ASSERT(!"Unsupported channel count");
         return false;
-    }
-
-    m_currentFrame += numFrames;
-    if (m_currentFrame > m_maxFramesToProcess) {
-        return true; // silently ignore all remaining samples
     }
 
 #ifdef Q_OS_ANDROID
@@ -280,16 +292,18 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         QVector<mixxx::audio::FramePos> beats = m_pPlugin->getBeats();
         QHash<QString, QString> extraVersionInfo = getExtraVersionInfo(
                 m_pluginId, m_bPreferencesFastAnalysis);
+        BeatFactory::GridEstimator estimateGrid;
+#ifdef Q_OS_ANDROID
+        estimateGrid = [this](auto* firstBeat, auto* bpm) {
+            m_kickGrid.estimateGrid(firstBeat, bpm);
+        };
+#endif
         pBeats = BeatFactory::makePreferredBeats(
                 beats,
                 extraVersionInfo,
                 m_bPreferencesFixedTempo,
-                m_sampleRate);
-#ifdef Q_OS_ANDROID
-        if (m_bPreferencesFixedTempo) {
-            pBeats = m_kickGrid.correct(pBeats);
-        }
-#endif
+                m_sampleRate,
+                estimateGrid);
         qDebug() << "AnalyzerBeats plugin detected" << beats.size()
                  << "beats. Predominant BPM:"
                  << (pBeats ? pBeats->getBpmInRange(

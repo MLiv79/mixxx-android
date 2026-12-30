@@ -1,6 +1,5 @@
 #include "analyzer/androidkickgrid.h"
 
-#include <QDebug>
 #include <algorithm>
 #include <cmath>
 
@@ -12,30 +11,9 @@ namespace {
 constexpr double kLowPassHz = 120;
 // About 23 ms at 44.1 kHz, longer than a period of the low frequencies
 constexpr std::size_t kSmoothingHops = 4;
-// Onsets weaker than this part of the strongest one of the first seconds
-// after the track starts are not kicks
-constexpr double kStrongOnset = 0.5;
-constexpr double kTrackStartOnset = 0.1;
-constexpr double kStrongOnsetWindowSeconds = 4;
-constexpr std::size_t kMaxKicks = 8;
-constexpr std::size_t kMinKicks = 4;
-// How far from the beat of a kick its low frequencies rise the most, in
-// beats (about 120 ms at 128 BPM)
-constexpr double kLagBefore = 0.05;
-constexpr double kLagAfter = 0.25;
 // Doubled house and techno; drum & bass (~175 BPM, kicks often on every
 // second beat) is left alone
 constexpr double kMinBpmToHalve = 200;
-constexpr double kHalveGain = 1.5;
-// The best position must have this much more kick than half a beat away
-constexpr double kMinGain = 1.2;
-
-// The phase of a position on the grid, between -0.5 and 0.5 beats
-double phaseOf(double position, double firstBeat, double beatLength) {
-    const double beats = (position - firstBeat) / beatLength + 0.5;
-    return beats - std::floor(beats) - 0.5;
-}
-
 } // namespace
 
 void KickGrid::initialize(audio::SampleRate sampleRate) {
@@ -76,10 +54,7 @@ void KickGrid::process(const CSAMPLE* pSamples, SINT frames, int channels) {
     }
 }
 
-BeatsPointer KickGrid::correct(const BeatsPointer& pBeats) const {
-    if (!pBeats || m_envelope.size() < 3 || !m_sampleRate.isValid()) {
-        return pBeats;
-    }
+std::vector<double> KickGrid::smoothedLevels() const {
     // The level over the last few hops: a hop is shorter than a period of a
     // kick's low frequencies, so the level of single hops jumps up and down
     // while a kick sounds, which would look like onsets after the kick
@@ -93,6 +68,43 @@ BeatsPointer KickGrid::correct(const BeatsPointer& pBeats) const {
         }
         level[i] = std::sqrt(std::max(0.0, sum) / kSmoothingHops);
     }
+    return level;
+}
+
+bool KickGrid::hasRecurringPulse() const {
+    // Test normalized autocorrelation of bass attacks over 80–180 BPM.
+    // Only used once at the fast-analysis cutoff, before BPM is known.
+    auto attacks = smoothedLevels();
+    double energy = 0;
+    for (std::size_t i = attacks.size(); i-- > 0;) {
+        attacks[i] = i >= kSmoothingHops
+                ? std::max(0.0, attacks[i] - attacks[i - kSmoothingHops])
+                : 0.0;
+        energy += attacks[i] * attacks[i];
+    }
+    if (energy <= 0) {
+        return false;
+    }
+    const double hopsPerMinute = 60.0 * m_sampleRate.value() / kHopFrames;
+    for (std::size_t lag = static_cast<std::size_t>(hopsPerMinute / 180);
+            lag <= hopsPerMinute / 80; ++lag) {
+        double correlation = 0;
+        for (auto i = lag; i < attacks.size(); ++i) {
+            correlation += attacks[i] * attacks[i - lag];
+        }
+        if (correlation > 0.5 * energy) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void KickGrid::estimateGrid(audio::FramePos* pFirstBeat, Bpm* pBpm) const {
+    if (m_envelope.size() < 3 || !m_sampleRate.isValid() || !pBpm->isValid() ||
+            !pFirstBeat->isValid()) {
+        return;
+    }
+    const auto level = smoothedLevels();
     // Onsets: the rise of the low frequencies from one hop to the next
     std::vector<double> onset(m_envelope.size(), 0);
     double strongest = 0;
@@ -101,114 +113,114 @@ BeatsPointer KickGrid::correct(const BeatsPointer& pBeats) const {
         strongest = std::max(strongest, onset[i]);
     }
     if (strongest <= 0) {
-        return pBeats;
+        return;
     }
-    // Where the track starts: the first onset of some strength, at its peak
-    std::size_t start = 1;
-    while (start < onset.size() && onset[start] <= kTrackStartOnset * strongest) {
-        ++start;
-    }
-    while (start + 1 < onset.size() && onset[start + 1] >= onset[start]) {
-        ++start;
-    }
-    if (start + 1 >= onset.size()) {
-        return pBeats;
-    }
-    // The first strong onsets from there: without a few, there's no kick to
-    // follow
-    const std::size_t windowEnd = std::min(onset.size(),
-            start + static_cast<std::size_t>(kStrongOnsetWindowSeconds * m_sampleRate.value() / kHopFrames));
-    const double threshold = kStrongOnset *
-            *std::max_element(onset.begin() + start, onset.begin() + windowEnd);
-    std::vector<double> kicks;
-    for (std::size_t i = start; i + 1 < onset.size() && kicks.size() < kMaxKicks; ++i) {
-        if (onset[i] >= threshold && onset[i] >= onset[i - 1] && onset[i] > onset[i + 1]) {
-            kicks.push_back(i * kHopFrames + kHopFrames / 2.0);
+    // Compare the same onset window on both subdivisions. Allow for
+    // tracker jitter before the beat and filter delay after the attack.
+    const double rate = m_sampleRate.value();
+    const double beatLength = 60.0 * rate / pBpm->value();
+    const double first = pFirstBeat->value();
+    const double duration = onset.size() * static_cast<double>(kHopFrames);
+    auto attack = [&](double frame) {
+        const auto begin = static_cast<std::size_t>(
+                std::max(0.0, frame - 0.025 * rate) / kHopFrames);
+        const auto end = static_cast<std::size_t>((frame + 0.070 * rate) / kHopFrames);
+        double peak = 0;
+        for (auto i = begin; i <= end && i < onset.size(); ++i) {
+            peak = std::max(peak, onset[i]);
         }
-    }
-    if (kicks.size() < kMinKicks) {
-        return pBeats;
-    }
-    const double trackStart = start * kHopFrames + kHopFrames / 2.0;
-
-    BeatsPointer pResult = pBeats;
-    const Bpm bpm = pBeats->getBpmInRange(audio::kStartFramePos,
-            audio::FramePos(m_envelope.size() * static_cast<double>(kHopFrames)));
-    if (!bpm.isValid()) {
-        return pBeats;
-    }
-    double beatLength = 60.0 * m_sampleRate.value() / bpm.value();
-
-    // Score a position of the grid by the low-frequency onsets on its beats
-    if (!pResult->firstBeat().isValid()) {
-        return pResult;
-    }
-    double firstBeat = pResult->firstBeat().value();
-    const auto scoreAt = [&](double phase, double length) {
-        double score = 0;
-        for (double position = firstBeat + phase * length;
-                position < onset.size() * static_cast<double>(kHopFrames);
-                position += length) {
-            const auto hop = static_cast<std::size_t>(std::max(0.0, position) / kHopFrames);
-            double best = 0;
-            for (std::size_t i = hop > 0 ? hop - 1 : 0; i <= hop + 1 && i < onset.size(); ++i) {
-                best = std::max(best, onset[i]);
-            }
-            score += best;
-        }
-        return score;
+        return peak;
     };
-    // A doubled BPM: the kicks are on every second beat only, so one half of
-    // the beats has much more kick than the other
-    if (bpm.value() >= kMinBpmToHalve) {
-        const double even = scoreAt(0, 2 * beatLength);
-        const double odd = scoreAt(0.5, 2 * beatLength);
-        if (std::max(even, odd) > kHalveGain * std::min(even, odd)) {
-            const auto halved = pResult->tryScale(Beats::BpmScale::Halve);
-            if (halved) {
-                pResult = *halved;
-                beatLength *= 2;
-                firstBeat = pResult->firstBeat().value();
-                qDebug() << "KickGrid: halved the BPM of" << bpm.value();
+
+    // Vote in independent four-bar windows. An isolated fill, a loud
+    // pickup or a breakdown with no kick must not determine the phase.
+    auto preferredSide = [&](double period) {
+        constexpr int kWindow = 16;
+        int even = 0;
+        int odd = 0;
+        for (double start = first; start + (kWindow - 0.5) * period < duration;
+                start += kWindow * period) {
+            double balance = 0;
+            int votes = 0;
+            for (int i = 0; i < kWindow; ++i) {
+                const double position = start + i * period;
+                const double a = attack(position);
+                const double b = attack(position + 0.5 * period);
+                if (std::max(a, b) < 0.18 * strongest) {
+                    continue;
+                }
+                // Normalize per beat so one accent cannot outweigh a
+                // recurring kick. Tied attacks contribute no preference.
+                balance += (a - b) / (a + b);
+                ++votes;
+            }
+            if (votes >= 8) {
+                even += balance > 0.22 * votes;
+                odd += balance < -0.22 * votes;
             }
         }
+        if (odd >= 2 && odd > 2 * even) {
+            return 1;
+        }
+        if (even >= 2 && even > 2 * odd) {
+            return -1;
+        }
+        return 0;
+    };
+
+    // A doubled tempo has a stable preference for alternating beats.
+    // Pick the stronger parity as the anchor of the slower grid.
+    if (pBpm->value() >= kMinBpmToHalve) {
+        const int parity = preferredSide(2 * beatLength);
+        if (parity != 0) {
+            *pBpm = Bpm(pBpm->value() * 0.5);
+            if (parity > 0) {
+                *pFirstBeat = audio::FramePos(first + beatLength);
+            }
+            return;
+        }
+    }
+    if (preferredSide(beatLength) > 0) {
+        const double half = beatLength * 0.5;
+        *pFirstBeat = audio::FramePos(first < half ? first + half : first - half);
     }
 
-    // Where in the beat the low frequencies rise the most
-    const double step = static_cast<double>(kHopFrames) / beatLength;
-    double bestPhase = 0;
-    double bestScore = scoreAt(0, beatLength);
-    for (double phase = -0.5; phase < 0.5; phase += step) {
-        const double score = scoreAt(phase, beatLength);
-        if (score > bestScore) {
-            bestScore = score;
-            bestPhase = phase;
-        }
+    // A small tempo error spreads otherwise coincident attacks over
+    // several hops. Only prefer an integer tempo when the audio gives
+    // substantially tighter timing, preserving genuine fractional BPMs.
+    const double rounded = std::round(pBpm->value());
+    if (rounded < 80 || rounded > 180 || rounded == pBpm->value() ||
+            std::abs(rounded - pBpm->value()) > 0.1) {
+        return;
     }
-    // The beat tracker is precise, but may follow the off-beats. The low
-    // frequencies of a kick rise some time after its attack, how long
-    // depends on the kick, so only the side of the beat is taken from them:
-    // the grid is moved by exactly half a beat if they rise just after the
-    // off-beats, and the track starts there too (tracks start on a beat).
-    const auto afterOffBeat = [&](double position) {
-        const double phase = phaseOf(position - beatLength / 2, firstBeat, beatLength);
-        return phase >= -kLagBefore && phase <= kLagAfter;
+    const double anchor = pFirstBeat->value();
+    const double roundedLength = 60.0 * rate / rounded;
+    const double middleBeat = (duration * 0.5 - anchor) / beatLength;
+    const double candidate = anchor + middleBeat * (beatLength - roundedLength);
+    if (std::abs(candidate - anchor) > 0.06 * rate) {
+        return;
+    }
+    auto concentration = [&](double origin, double period) {
+        double best = 0;
+        const int radius = static_cast<int>(0.06 * rate / kHopFrames);
+        for (int offset = -radius; offset <= radius; ++offset) {
+            double score = 0;
+            for (double frame = origin + offset * kHopFrames; frame < duration; frame += period) {
+                if (frame < kHopFrames || frame + 2 * kHopFrames >= duration) {
+                    continue;
+                }
+                const auto i = static_cast<std::size_t>(std::round(frame / kHopFrames));
+                score += onset[i - 1] + onset[i] + onset[i + 1];
+            }
+            best = std::max(best, score);
+        }
+        return best;
     };
-    const double bestPosition = firstBeat + bestPhase * beatLength;
-    const bool kicksOffBeat = afterOffBeat(bestPosition);
-    const bool startOffBeat = afterOffBeat(trackStart);
-    qDebug() << "KickGrid: low frequencies rise at" << bestPhase
-             << "beats; after the off-beats:" << kicksOffBeat
-             << "; track starts after an off-beat:" << startOffBeat;
-    if (kicksOffBeat && startOffBeat &&
-            bestScore > kMinGain * scoreAt(bestPhase + 0.5, beatLength)) {
-        const auto moved = pResult->tryTranslateBeats(0.5);
-        if (moved) {
-            pResult = *moved;
-            qDebug() << "KickGrid: moved the beatgrid by half a beat onto the kicks";
-        }
+    const double evidence = concentration(candidate, roundedLength);
+    if (evidence > 16 * strongest && evidence > 1.25 * concentration(anchor, beatLength)) {
+        *pBpm = Bpm(rounded);
+        *pFirstBeat = audio::FramePos(std::fmod(candidate + roundedLength, roundedLength));
     }
-    return pResult;
 }
 
 } // namespace android

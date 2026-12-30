@@ -52,7 +52,8 @@ mixxx::BeatsPointer BeatFactory::makePreferredBeats(
         const QVector<mixxx::audio::FramePos>& beats,
         const QHash<QString, QString>& extraVersionInfo,
         bool fixedTempo,
-        mixxx::audio::SampleRate sampleRate) {
+        mixxx::audio::SampleRate sampleRate,
+        const GridEstimator& estimateGrid) {
     DEBUG_ASSERT(sampleRate.isValid());
 #ifdef DEBUG_PRINT_BEATS
     for (mixxx::audio::FramePos beat : beats) {
@@ -77,10 +78,13 @@ mixxx::BeatsPointer BeatFactory::makePreferredBeats(
 
     if (version == BEAT_GRID_2_VERSION) {
         mixxx::audio::FramePos firstBeat = mixxx::audio::kStartFramePos;
-        const mixxx::Bpm constBPM = BeatUtils::makeConstBpm(
+        mixxx::Bpm constBPM = BeatUtils::makeConstBpm(
                 constantRegions, sampleRate, &firstBeat);
         if (firstBeat.isValid()) {
             firstBeat = BeatUtils::adjustPhase(firstBeat, constBPM, sampleRate, beats);
+            if (estimateGrid && constBPM.isValid() && firstBeat.isValid()) {
+                estimateGrid(&firstBeat, &constBPM);
+            }
             auto pGrid = mixxx::Beats::fromConstTempo(
                     sampleRate, firstBeat.toNearestFrameBoundary(), constBPM, subVersion);
             return pGrid;

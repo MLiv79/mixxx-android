@@ -22,7 +22,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   metallici e colori titanio e champagne. ONYX √ usa display touch rettangolari
   e colori acciaio e rubino. Il selettore delle forme d’onda permette di
   alternare i colori dei deck e le palette di Mixxx. Ogni deck mostra insieme
-  tempo trascorso e rimanente. Il jog digitale riusa la posizione dell’orologio.
+  tempo trascorso e rimanente su una riga. La panoramica del brano è più alta
+  e mostra le sezioni TrackSense in basso. Il jog digitale riusa la posizione dell’orologio.
 - **Aggiornamenti dei deck** — LABARUM e le due ONYX condividono i dati
   della traccia tra le viste per evitare di ricreare i modelli di beat e cue
   a ogni variazione dei BPM.
@@ -81,6 +82,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   deck si apre un pannello con tonalità originale e attuale, trasposizione
   di ±6 semitoni, Reset, Key Lock, Key Sync e compatibilità armonica con
   gli altri deck.
+- **Griglia ritmica Android** — Per i brani a tempo costante, gli attacchi
+  ricorrenti della cassa guidano la stima del primo beat e dei BPM. Se manca
+  una pulsazione regolare nell’intro, l’analisi rapida estende una volta il campione.
 - **TrackSense Smart** — Corretto un riallineamento che poteva spostare gli
   Hot Cue automatici di un beat. Migliorato il riconoscimento del primo beat
   della battuta nei brani con attacco sfalsato. La versione 3 conserva

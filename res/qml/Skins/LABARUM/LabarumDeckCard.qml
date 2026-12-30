@@ -347,9 +347,9 @@ Rectangle {
             id: clocks
             visible: stageStyle.onyx
             Layout.fillWidth: true
-            Layout.preferredHeight: root.phoneShort ? 18 : (root.ultraCompact ? 31 : 42)
+            Layout.preferredHeight: root.ultraCompact && !root.phoneShort ? 16 : 18
             Layout.minimumHeight: Layout.preferredHeight
-            readonly property int digits: root.phoneShort ? 13 : (root.ultraCompact ? 17 : 23)
+            readonly property int digits: root.ultraCompact ? 12 : 13
 
             function stamp(seconds, millis) {
                 const ms = Math.max(0, Math.floor(seconds * 1000));
@@ -373,18 +373,18 @@ Rectangle {
                     height: parent.height
                     x: index * width
                     Text {
-                        visible: !root.phoneShort
-                        width: parent.width
-                        y: 1
-                        horizontalAlignment: parent.remaining ? Text.AlignRight : Text.AlignLeft
+                        id: caption
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.remaining ? parent.width - width - clockValue.width - 6 : 0
+                        visible: width + clockValue.width + 10 <= parent.width
                         font.pixelSize: root.ultraCompact ? 9 : 10
                         color: stageStyle.muted
                         text: parent.remaining ? qsTr("REMAINING") : qsTr("ELAPSED")
                     }
                     Text {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        horizontalAlignment: parent.remaining ? Text.AlignRight : Text.AlignLeft
+                        id: clockValue
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.remaining ? parent.width - width : (caption.visible ? caption.width + 6 : 0)
                         font.pixelSize: clocks.digits
                         font.bold: true
                         color: !parent.remaining ? "#ffffff"
@@ -402,7 +402,8 @@ Rectangle {
         Rectangle {
             visible: !root.zenMode && !root.phoneShort
             Layout.fillWidth: true
-            Layout.preferredHeight: root.ultraCompact ? 16 : (root.compact || stageStyle.onyx ? 24 : 30)
+            Layout.preferredHeight: stageStyle.onyx ? (root.ultraCompact ? 31 : 48)
+                    : (root.ultraCompact ? 16 : (root.compact ? 24 : 30))
             radius: 4
             color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
             border.color: (stageStyle.onyx ? stageStyle.edge : "#1a2232")
@@ -411,6 +412,7 @@ Rectangle {
 
             MixxxControls.WaveformOverview {
                 id: overview
+                sectionsAtBottom: stageStyle.onyx
                 player: root.player
                 track: root.track
                 anchors.fill: parent
