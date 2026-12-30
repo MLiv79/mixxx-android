@@ -30,6 +30,73 @@ ColumnLayout {
     }
 
     ActionButton {
+        text: qsTr("Mix Points · %1 bars").arg(Mixxx.Config.trackSenseMixBars)
+        enabled: !root.batch.running
+        onClicked: mixOptions.open()
+    }
+    Popup {
+        id: mixOptions
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(390, parent.width - 24)
+        height: Math.min(mixForm.implicitHeight + 24, parent.height - 24)
+        modal: true
+        focus: true
+        padding: 12
+        palette.windowText: "white"
+        palette.text: "white"
+        background: Rectangle { color: "#181e29"; radius: 8 }
+        contentItem: Flickable {
+            clip: true
+            contentHeight: mixForm.implicitHeight
+            ScrollBar.vertical: ScrollBar {}
+            ColumnLayout {
+                id: mixForm
+                width: parent.width
+                ActionButton {
+                    text: qsTr("Primary / alternate · %1 / %2 bars")
+                            .arg(Mixxx.Config.trackSenseMixBars).arg(Mixxx.Config.trackSenseMixBars / 2)
+                    onClicked: Mixxx.Config.trackSenseMixBars = Mixxx.Config.trackSenseMixBars === 32 ? 16 : 32
+                }
+                CheckBox {
+                    text: qsTr("Generate Mix Points")
+                    checked: Mixxx.Config.trackSenseMixEnabled
+                    onToggled: Mixxx.Config.trackSenseMixEnabled = checked
+                }
+                CheckBox {
+                    text: qsTr("Waveform flags")
+                    checked: Mixxx.Config.trackSenseMixFlags
+                    onToggled: Mixxx.Config.trackSenseMixFlags = checked
+                }
+                CheckBox {
+                    text: qsTr("Overview zones")
+                    checked: Mixxx.Config.trackSenseMixOverview
+                    onToggled: Mixxx.Config.trackSenseMixOverview = checked
+                }
+                CheckBox {
+                    text: qsTr("Mix Out countdown")
+                    checked: Mixxx.Config.trackSenseMixCountdown
+                    onToggled: Mixxx.Config.trackSenseMixCountdown = checked
+                }
+                CheckBox {
+                    text: qsTr("Show alternate markers")
+                    checked: Mixxx.Config.trackSenseMixAlternatives
+                    onToggled: Mixxx.Config.trackSenseMixAlternatives = checked
+                }
+                ActionButton {
+                    text: Mixxx.Config.trackSenseMixEnabled
+                            ? qsTr("Update mix pads only · v6 collection")
+                            : qsTr("Remove automatic mix pads · v6 collection")
+                    onClicked: {
+                        mixOptions.close();
+                        Mixxx.MobileLibrary.startTrackSenseBatch(Mixxx.MobileLibrary.MixOnly, false);
+                    }
+                }
+            }
+        }
+    }
+
+    ActionButton {
         tint: root.batch.running ? "#853c28" : "#16485d"
         enabled: !root.batch.stopping
         text: root.batch.stopping ? qsTr("Stopping…")

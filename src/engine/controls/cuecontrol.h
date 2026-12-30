@@ -380,6 +380,8 @@ class CueControl : public EngineControl {
 
     parented_ptr<ControlProxy> m_pPassthrough;
 
+    std::unique_ptr<ControlObject> m_pTrackSenseBank;
+    std::unique_ptr<ControlObject> m_pMixVisibility;
     std::unique_ptr<ControlPushButton> m_pSortHotcuesByPos;
     std::unique_ptr<ControlPushButton> m_pSortHotcuesByPosCompress;
 

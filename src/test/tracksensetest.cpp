@@ -307,6 +307,38 @@ TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     EXPECT_FALSE(TrackSenseStore::hasAnalysis(location));
 }
 
+TEST(TrackSenseTest, MixOnlyKeepsManualPadsAndUsesStoredWindows) {
+    auto track = Track::newTemporary();
+    TrackSenseResult result;
+    result.sampleRate = 16000;
+    result.totalFrames = 16000 * 240;
+    result.sections = {{TrackSenseSectionType::Intro, QStringLiteral("Intro"),
+            0x3B82F6, 0, result.totalFrames, 0.6}};
+    for (int level = 0; level < 3; ++level) {
+        const double span = result.sampleRate * (16 << level);
+        result.mixFrames[2 * level] = 16000 * 64 - span;
+        result.mixFrames[2 * level + 1] = result.totalFrames - span;
+    }
+    mixxx::AnalyzerTrackSense::applyBatchCues(track, &result, {}, false, 32);
+    auto saved = TrackSenseStore::fromJson(TrackSenseStore::toJson(result));
+    ASSERT_TRUE(saved);
+    ASSERT_EQ(5u, saved->generatedCues.size());
+    const auto intro = track->findHotcueByIndex(0);
+    const auto manual = track->findHotcueByIndex(15);
+    ASSERT_TRUE(manual);
+    manual->setLabel(QStringLiteral("Manual"));
+    const auto previous = saved->generatedCues;
+    mixxx::AnalyzerTrackSense::applyBatchCues(track, &*saved, previous, false, 16, true);
+    EXPECT_EQ(intro, track->findHotcueByIndex(0));
+    EXPECT_EQ(manual, track->findHotcueByIndex(15));
+    ASSERT_EQ(4u, saved->generatedCues.size());
+    EXPECT_EQ(12, saved->generatedCues[1].hotCueIndex);
+    EXPECT_EQ(QStringLiteral("IN 16"), saved->generatedCues[1].label);
+    EXPECT_EQ(QStringLiteral("IN 8"), saved->generatedCues[2].label);
+    EXPECT_EQ(QStringLiteral("OUT 16"), saved->generatedCues[3].label);
+    EXPECT_DOUBLE_EQ(result.mixFrames[3], saved->generatedCues[3].startFrame);
+}
+
 TEST(TrackSenseTest, LegacyAnalysisIsReadableButOutdated) {
     const auto legacy = TrackSenseStore::fromJson(QByteArrayLiteral(
             R"({"v":2,"sr":44100,"tf":441000,"sec":[{"t":"drop","s":0,"e":441000}]})"));
@@ -748,6 +780,13 @@ TEST(TrackSenseTest, KeepsFullSongMapAndSelectsEightChronologicalPads) {
     }
     EXPECT_EQ(QStringLiteral("Verse 2"), cues[3].label);
     EXPECT_EQ(QStringLiteral("Chorus 3"), cues[6].label);
+    const auto extended = TrackSenseDsp::generateMagicCues(result, true, 32);
+    ASSERT_EQ(12u, extended.size());
+    for (std::size_t i = 0; i < cues.size(); ++i) {
+        EXPECT_DOUBLE_EQ(cues[i].startFrame, extended[i].startFrame);
+    }
+    EXPECT_EQ(QStringLiteral("Verse 1"), extended[8].label);
+    EXPECT_EQ(QStringLiteral("Chorus 4"), extended[11].label);
 }
 
 TEST(TrackSenseTest, OlderResultsAreAnalyzedAgain) {

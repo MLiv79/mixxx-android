@@ -20,9 +20,11 @@ Item {
     // Only release an activation started by this pad. Changing DEL while
     // holding a cue must never turn the release into a different action.
     property bool held: false
+    property int heldNumber: 0
 
     function pressPad() {
         if (!held) {
+            heldNumber = hotcueNumber;
             held = true;
             hotcueActivateControl.value = 1;
         }
@@ -30,8 +32,8 @@ Item {
 
     function releasePad() {
         if (held) {
-            held = false;
             hotcueActivateControl.value = 0;
+            held = false;
         }
     }
 
@@ -58,7 +60,7 @@ Item {
         id: hotcueActivateControl
 
         group: root.group
-        key: "hotcue_" + root.hotcueNumber + "_activate"
+        key: "hotcue_" + (root.held ? root.heldNumber : root.hotcueNumber) + "_activate"
     }
 
     Mixxx.ControlProxy {

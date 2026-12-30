@@ -36,8 +36,18 @@ struct TrackSenseSection {
     double energy{0.0}; // Normalized 0..1 average RMS relative to track peak
 };
 
+inline bool isMixPoint(int slot, const QString& label) {
+    switch (slot) {
+    case 12: return label == QStringLiteral("IN 32") || label == QStringLiteral("IN 16");
+    case 13: return label == QStringLiteral("IN 16") || label == QStringLiteral("IN 8");
+    case 14: return label == QStringLiteral("OUT 32") || label == QStringLiteral("OUT 16");
+    case 15: return label == QStringLiteral("OUT 16") || label == QStringLiteral("OUT 8");
+    default: return false;
+    }
+}
+
 struct TrackSenseMagicCue {
-    int hotCueIndex{0}; // 0-based (0..7)
+    int hotCueIndex{0}; // 0-based (0..15)
     double startFrame{0.0};
     QString label;
     uint32_t colorRgb{0xFFFFFF};
@@ -48,7 +58,7 @@ struct TrackSenseResult {
     static constexpr int kCurrentVersion = 2;
 
     // Independent of the JSON format. Missing in legacy analyses.
-    static constexpr int kAlgorithmVersion = 5;
+    static constexpr int kAlgorithmVersion = 6;
     int algorithmVersion{kAlgorithmVersion};
     int version{kCurrentVersion};
     std::vector<TrackSenseMagicCue> generatedCues;
@@ -56,6 +66,8 @@ struct TrackSenseResult {
     double totalFrames{0.0};
     double bpm{120.0};
     int barsPerPhrase{8};
+    // Alternating IN/OUT positions for 8, 16 and 32 bars. Negative means unavailable.
+    double mixFrames[6]{-1, -1, -1, -1, -1, -1};
     double firstBeatFrame{0.0};
     std::vector<TrackSenseSection> sections;
 
@@ -109,9 +121,10 @@ class TrackSenseDsp {
             double fallbackBpm = 128.0,
             double firstSoundFrame = 0.0) const;
 
-    /// A labeled, colored hot cue at the start of every section, 8 at most
-    /// (the most useful ones when there are more sections).
-    static std::vector<TrackSenseMagicCue> generateMagicCues(const TrackSenseResult& result);
+    /// Rank eight primary sections, optionally four secondary sections and
+    /// four fixed mix slots. Missing windows leave the corresponding pads free.
+    static std::vector<TrackSenseMagicCue> generateMagicCues(
+            const TrackSenseResult& result, bool extended = false, int mixBars = 0);
 
     /// Builds evenly spaced phrase start frame anchors along `pBeats` (or uniform
     /// bars if beatgrid is absent).

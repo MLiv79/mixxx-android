@@ -74,6 +74,11 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
                 static_cast<int>(cue.colorRgb)});
     }
     root[QStringLiteral("generated")] = generated;
+    QJsonArray mix;
+    for (double frame : result.mixFrames) {
+        mix.append(frame);
+    }
+    root[QStringLiteral("mix")] = mix;
     root[QStringLiteral("sr")] = result.sampleRate;
     root[QStringLiteral("tf")] = result.totalFrames;
     root[QStringLiteral("bpm")] = result.bpm;
@@ -103,11 +108,17 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
     const auto generated = root.value(QStringLiteral("generated")).toArray();
     for (const auto& item : generated) {
         const auto cue = item.toArray();
-        if (cue.size() == 4 && cue.at(0).toInt(-1) >= 0 && cue.at(0).toInt() < 8 &&
+        if (cue.size() == 4 && cue.at(0).toInt(-1) >= 0 && cue.at(0).toInt() < 16 &&
                 cue.at(1).toDouble(-1) >= 0 && !cue.at(2).toString().isEmpty() &&
                 cue.at(3).toInt(-1) >= 0 && cue.at(3).toInt() <= 0xffffff) {
             result.generatedCues.push_back({cue.at(0).toInt(), cue.at(1).toDouble(),
                     cue.at(2).toString(), static_cast<uint32_t>(cue.at(3).toInt())});
+        }
+    }
+    const auto mix = root.value(QStringLiteral("mix")).toArray();
+    if (mix.size() == 6) {
+        for (int i = 0; i < 6; ++i) {
+            result.mixFrames[i] = mix.at(i).toDouble(-1);
         }
     }
     result.sampleRate = root.value(QStringLiteral("sr")).toDouble(0.0);

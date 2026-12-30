@@ -10,6 +10,14 @@ Item {
     id: root
 
     required property string group
+    Mixxx.ControlProxy {
+        group: root.group
+        key: "tracksense_mix_visibility"
+        readonly property int mode: !Mixxx.Config.trackSenseMixFlags ? 2
+                : Mixxx.Config.trackSenseMixAlternatives ? 0 : 1
+        onModeChanged: if (initialized) value = mode
+        Component.onCompleted: value = mode
+    }
     // A transparent tint leaves the configured Mixxx palette unchanged.
     property color skinTint: "transparent"
     readonly property bool tinted: skinTint.a > 0

@@ -11,6 +11,14 @@ Item {
     required property var currentTrack
     required property string group
 
+    readonly property var labels: root.currentTrack?.padLabels ?? []
+    property double lastCueTap: 0
+    Mixxx.ControlProxy {
+        id: bank
+        group: root.group
+        key: "tracksense_bank"
+        onValueChanged: root.activePadMode = 0
+    }
     property int activePadMode: 0 // 0: Hotcue, 1: Loop, 2: Stems
 
     // The names of the stems of the stem files made by the app
@@ -97,14 +105,21 @@ Item {
                         font.bold: true
                         font.pixelSize: 10
                         horizontalAlignment: Text.AlignHCenter
-                        text: modeTab.modelData
+                        text: modeTab.index === 0 ? (bank.value ? "CUE B" : "CUE A") : modeTab.modelData
                         verticalAlignment: Text.AlignVCenter
                     }
                     MouseArea {
                         id: modeTabMouse
 
                         anchors.fill: parent
-                        onClicked: root.activePadMode = modeTab.index
+                        onClicked: {
+                            root.activePadMode = modeTab.index;
+                            const now = Date.now();
+                            const second = modeTab.index === 0 && now - root.lastCueTap < 350;
+                            root.lastCueTap = modeTab.index === 0 && !second ? now : 0;
+                            if (modeTab.index === 0)
+                                bank.value = second ? 1 : 0;
+                        }
                     }
                 }
             }
@@ -162,10 +177,10 @@ Item {
                         Skin.Hotcue {
                             id: hotcue
 
-                            readonly property var label: (isSet && root.currentTrack && root.currentTrack.hotcuesModel) ? root.currentTrack.hotcuesModel.get(index).label : null
+                            readonly property var label: isSet ? root.labels[hotcueNumber - 1] : null
 
                             group: root.group
-                            hotcueNumber: index + 1
+                            hotcueNumber: index + (bank.value ? 9 : 1)
                         }
                         Rectangle {
                             id: backgroundImage
@@ -177,7 +192,7 @@ Item {
                             border.width: 1
 
                             Accessible.role: Accessible.Button
-                            Accessible.name: (cueTools.deleting ? "DEL " : "Hot Cue ") + (index + 1)
+                            Accessible.name: (cueTools.deleting ? "DEL " : "Hot Cue ") + hotcue.hotcueNumber
                             Accessible.onPressAction: {
                                 cueTools.press(hotcue);
                                 hotcue.releasePad();
@@ -197,7 +212,7 @@ Item {
                                 color: hotcue.isSet ? "#ffffff" : "#9aaec4"
                                 font.pixelSize: 13
                                 font.weight: Font.Bold
-                                text: (cueTools.deleting && hotcue.isSet ? "× " : "") + (index + 1)
+                                text: (cueTools.deleting && hotcue.isSet ? "× " : "") + hotcue.hotcueNumber
                             }
                             Label {
                                 Layout.alignment: Qt.AlignHCenter

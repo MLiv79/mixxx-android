@@ -132,6 +132,8 @@ CueControl::CueControl(const QString& group,
             &CueControl::passthroughChanged,
             Qt::DirectConnection);
 
+    m_pTrackSenseBank = std::make_unique<ControlObject>(ConfigKey(group, "tracksense_bank"));
+    m_pMixVisibility = std::make_unique<ControlObject>(ConfigKey(group, "tracksense_mix_visibility"));
     m_pSortHotcuesByPos = std::make_unique<ControlPushButton>(ConfigKey(group, "sort_hotcues"));
     connect(m_pSortHotcuesByPos.get(),
             &ControlObject::valueChanged,

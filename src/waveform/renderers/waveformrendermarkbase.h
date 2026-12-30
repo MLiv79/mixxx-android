@@ -30,7 +30,11 @@ class WaveformRenderMarkBase : public QObject, public WaveformRendererAbstract {
     std::optional<WaveformMark::WaveformMarkConstructionError> setDefaultMark(
             const QString& group,
             const WaveformMarkSet::DefaultMarkerStyle& model) {
-        return m_marks.setDefault(group, model);
+        auto error = m_marks.setDefault(group, model);
+        if (!error) {
+            m_marks.connectVisibleChanged(this, &WaveformRenderMarkBase::onMarkChanged);
+        }
+        return error;
     }
 
     void addMark(WaveformMarkPointer pMark) {

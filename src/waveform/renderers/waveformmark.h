@@ -142,6 +142,10 @@ class WaveformMark {
         return m_pVisibleCO && m_pVisibleCO->valid();
     }
     bool isVisible() const {
+        if (m_mixControl && hasVisible()) {
+            const double mode = m_pVisibleCO->get();
+            return !m_mixPoint || mode == 0 || (mode == 1 && getHotCue() % 2 == 0);
+        }
         if (!hasVisible()) {
             return true;
         }
@@ -155,12 +159,20 @@ class WaveformMark {
                 HotcueControl::Status::Active;
     }
     bool isShowUntilNext() const {
-        return m_showUntilNext;
+        return m_showUntilNext && !m_mixPoint;
     }
 
     template<typename Receiver, typename Slot>
     void connectVisibleChanged(Receiver receiver, Slot slot) const {
         m_pVisibleCO->connectValueChanged(receiver, slot, Qt::AutoConnection);
+    }
+
+    void setMixPoint(bool mix) {
+        if (m_mixControl && m_mixPoint != mix) {
+            m_mixPoint = mix;
+            m_align = (mix ? Qt::AlignTop : Qt::AlignBottom) | Qt::AlignRight;
+            setNeedsImageUpdate();
+        }
     }
 
     void setText(const QString& text) {
@@ -229,6 +241,8 @@ class WaveformMark {
     QImage generateEndImage(float devicePixelRatio);
 
     QColor m_textColor;
+    bool m_mixControl{false};
+    bool m_mixPoint{false};
     QString m_text;
     Qt::Alignment m_align;
     QString m_pixmapPath;

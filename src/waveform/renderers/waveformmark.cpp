@@ -155,6 +155,12 @@ WaveformMark::WaveformMark(
         m_typeCO = std::make_unique<ControlProxy>(group, typeControl);
     }
 
+#ifdef Q_OS_ANDROID
+    if (hotCue >= 12 && hotCue < 16 && visibilityControl.isEmpty()) {
+        m_mixControl = true;
+        m_pVisibleCO = std::make_unique<ControlProxy>(group, QStringLiteral("tracksense_mix_visibility"));
+    }
+#endif
     if (!visibilityControl.isEmpty() && !group.isEmpty()) {
         ConfigKey key = ConfigKey::parseCommaSeparated(visibilityControl);
         m_pVisibleCO = std::make_unique<ControlProxy>(key);
@@ -687,7 +693,7 @@ QImage WaveformMark::generateImage(float devicePixelRatio) {
     QString label = m_text;
 
     // Determine mark text.
-    if (getHotCue() >= 0) {
+    if (getHotCue() >= 0 && !m_mixPoint) {
         if (!label.isEmpty()) {
             label.prepend(": ");
         }

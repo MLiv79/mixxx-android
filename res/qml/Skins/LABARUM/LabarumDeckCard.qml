@@ -45,6 +45,13 @@ Rectangle {
 
     // 0: HotCue, 1: Loop/Roll, 2: BeatJump, 3: Stems, 4: Sampler (1..8), 5: Pad FX & Key Shift
     property int padMode: 0
+    property double lastCueTap: 0
+    Mixxx.ControlProxy {
+        id: bank
+        group: root.group
+        key: "tracksense_bank"
+        onValueChanged: root.padMode = 0
+    }
     readonly property bool cueEditMode: cueTools.deleting
     property bool rollMode: false
     property bool showElapsed: false
@@ -692,9 +699,17 @@ Rectangle {
                     Layout.minimumWidth: 0
                     active: root.padMode === modelData.id
                     activeColor: modelData.clr
-                    text: root.veryNarrowDeck ? modelData.tinyLabel : (root.narrowDeck ? modelData.shortLabel : modelData.label)
+                    text: modelData.id === 0 ? (root.veryNarrowDeck ? (bank.value ? "B" : "A") : (bank.value ? "CUE B" : "CUE A"))
+                            : root.veryNarrowDeck ? modelData.tinyLabel : (root.narrowDeck ? modelData.shortLabel : modelData.label)
                     fontSize: root.phoneShort ? 8 : (root.ultraCompact ? 9 : 10)
-                    onClicked: root.padMode = modelData.id
+                    onClicked: {
+                        root.padMode = modelData.id;
+                        const now = Date.now();
+                        const second = modelData.id === 0 && now - root.lastCueTap < 350;
+                        root.lastCueTap = modelData.id === 0 && !second ? now : 0;
+                        if (modelData.id === 0)
+                            bank.value = second ? 1 : 0;
+                    }
                 }
             }
 
@@ -755,13 +770,13 @@ Rectangle {
                         Skin.Hotcue {
                             id: hc
                             group: root.group
-                            hotcueNumber: cuePad.index + 1
+                            hotcueNumber: cuePad.index + (bank.value ? 9 : 1)
                         }
 
                         readonly property string customLabel: {
                             if (!hc.isSet || !root.player || !root.player.hotcueLabels) return "";
-                            return cuePad.index < root.player.hotcueLabels.length
-                                ? root.player.hotcueLabels[cuePad.index]
+                            return hc.hotcueNumber <= root.player.hotcueLabels.length
+                                ? root.player.hotcueLabels[hc.hotcueNumber - 1]
                                 : "";
                         }
 
@@ -773,8 +788,8 @@ Rectangle {
 
                         Accessible.role: Accessible.Button
                         Accessible.name: (root.cueEditMode && hc.isSet)
-                            ? qsTr("Delete Hotcue %1").arg(cuePad.index + 1)
-                            : (qsTr("Hotcue %1").arg(cuePad.index + 1)
+                            ? qsTr("Delete Hotcue %1").arg(hc.hotcueNumber)
+                            : (qsTr("Hotcue %1").arg(hc.hotcueNumber)
                                 + (cuePad.customLabel.length > 0 ? " " + cuePad.customLabel : ""))
                         Accessible.focusable: true
                         Accessible.focused: activeFocus
@@ -794,7 +809,7 @@ Rectangle {
                                 color: padTouch.pressed ? "#000000" : (hc.isSet ? "#ffffff" : (stageStyle.onyx ? stageStyle.muted : "#5e6d84"))
                                 font.bold: true
                                 font.pixelSize: root.ultraCompact ? 9 : 11
-                                text: root.cueEditMode && hc.isSet ? ("× " + (cuePad.index + 1)) : (cuePad.index + 1)
+                                text: root.cueEditMode && hc.isSet ? "× " + hc.hotcueNumber : hc.hotcueNumber
                             }
                             Text {
                                 visible: cuePad.customLabel.length > 0

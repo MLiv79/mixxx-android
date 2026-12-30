@@ -557,8 +557,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         }
     });
 
-    // We only check and attach for slicer mode, but we have all
-    // pad buttons here if we need something extra!
+    this.lastCueTap = 0;
     this.padSelectButtons = [];
     for (let i = 1; i <= 8; i++) {
         this.padSelectButtons[i] = new components.Button({
@@ -566,6 +565,12 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             input: function(_channel, control, value) {
                 if (value) {
                     DJCi500.selectSlicer(deckData.currentDeck, control === 0x11);
+                    const now = Date.now();
+                    const second = control === 0x0F && now - deckData.lastCueTap < 350;
+                    deckData.lastCueTap = control === 0x0F && !second ? now : 0;
+                    if (control === 0x0F) {
+                        engine.setValue(deckData.currentDeck, "tracksense_bank", second ? 1 : 0);
+                    }
                 }
             },
         });
@@ -582,6 +587,29 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             sendShifted: true,
             colorMapper: DJCi500.PadColorMapper,
             off: 0x00,
+        });
+    };
+
+    this.setHotcueBank = function(bank) {
+        this.hotcueButtons.forEach((pad, index) => {
+            const number = index + (bank ? 8 : 0);
+            if (pad.number === number) {
+                return;
+            }
+            if (engine.getValue(pad.group, pad.inKey)) {
+                pad.inSetValue(0);
+            }
+            pad.disconnect();
+            pad.number = number;
+            pad.outKey = "hotcue_" + number + "_status";
+            pad.colorKey = "hotcue_" + number + "_color";
+            if (this.isShifted) {
+                pad.shift();
+            } else {
+                pad.unshift();
+            }
+            pad.connect();
+            pad.trigger();
         });
     };
 
@@ -1080,6 +1108,12 @@ DJCi500.init = function() {
     DJCi500.deckB = new DJCi500.Deck([2, 4], 2);
     DJCi500.deckA.setCurrentDeck("[Channel1]");
     DJCi500.deckB.setCurrentDeck("[Channel2]");
+    DJCi500.bankConnections = [DJCi500.deckA, DJCi500.deckB].map(deck => {
+        const connection = engine.makeConnection(deck.currentDeck, "tracksense_bank",
+            value => deck.setHotcueBank(value));
+        connection.trigger();
+        return connection;
+    });
 
     // Update the fx rack selection
     DJCi500.fxSelIndicator(0, "[EffectRack1_EffectUnit1]", 0, 0);
@@ -1576,6 +1610,7 @@ DJCi500.slicerButtonFunc = function(_channel, control, value, _status, group) {
 };
 
 DJCi500.shutdown = function() {
+    DJCi500.bankConnections.forEach(connection => connection.disconnect());
     for (const state of Object.values(DJCi500.slicers)) {
         DJCi500.finishSlice(state, true);
     }

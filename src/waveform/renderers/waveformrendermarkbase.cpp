@@ -1,6 +1,7 @@
 #include "waveform/renderers/waveformrendermarkbase.h"
 
 #include "moc_waveformrendermarkbase.cpp"
+#include "analyzer/tracksensedsp.h"
 #include "track/track.h"
 #include "util/assert.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
@@ -79,6 +80,8 @@ void WaveformRenderMarkBase::updateMarksFromCues() {
 
         QString newLabel = pCue->getLabel();
         QColor newColor = mixxx::RgbColor::toQColor(pCue->getColor());
+        pMark->setMixPoint(pCue->getType() == mixxx::CueType::HotCue &&
+                mixxx::analyzer::isMixPoint(hotCue, newLabel));
         pMark->setText(newLabel);
         pMark->setBaseColor(newColor, dimBrightThreshold);
         if (pMark->isJump()) {

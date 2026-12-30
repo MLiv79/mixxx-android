@@ -148,6 +148,20 @@ void QmlTrackProxy::slotStemsChanged() {
 }
 #endif
 
+QStringList QmlTrackProxy::padLabels() const {
+    // Model rows are dense even when there are gaps between pad numbers.
+    QStringList labels(16, QString());
+    if (m_pTrack) {
+        for (const auto& cue : m_pTrack->getCuePoints()) {
+            const int slot = cue->getHotCue();
+            if (slot >= 0 && slot < labels.size()) {
+                labels[slot] = cue->getLabel();
+            }
+        }
+    }
+    return labels;
+}
+
 void QmlTrackProxy::slotHotcuesChanged() {
     VERIFY_OR_DEBUG_ASSERT(m_pHotcuesModel) {
         return;

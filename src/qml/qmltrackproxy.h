@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QQmlEngine>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QtGlobal>
 
@@ -42,6 +43,7 @@ class QmlTrackProxy : public QObject {
     Q_PROPERTY(QUrl trackLocationUrl READ getTrackLocationUrl NOTIFY trackLocationUrlChanged)
 
     Q_PROPERTY(mixxx::qml::QmlBeatsModel* beatsModel READ getBeatsModel CONSTANT);
+    Q_PROPERTY(QStringList padLabels READ padLabels NOTIFY cuesChanged)
     Q_PROPERTY(mixxx::qml::QmlCuesModel* hotcuesModel READ getCuesModel CONSTANT);
 #ifdef __STEM__
     Q_PROPERTY(mixxx::qml::QmlStemsModel* stemsModel READ getStemsModel CONSTANT);
@@ -76,6 +78,7 @@ class QmlTrackProxy : public QObject {
         return m_pBeatsModel.get();
     }
 
+    QStringList padLabels() const;
     QmlCuesModel* getCuesModel() const {
         return m_pHotcuesModel.get();
     }

@@ -534,7 +534,7 @@ QVariantMap QmlMobileLibraryProxy::trackSenseBatch() const {
 
 void QmlMobileLibraryProxy::startTrackSenseBatch(int scope, bool replaceAll) {
     if (m_batch.cancel || m_backupRunning || m_restoreRunning ||
-            scope < Missing || scope > AllTracks) {
+            scope < Missing || scope > MixOnly) {
         return;
     }
     m_batch = {};
@@ -562,6 +562,7 @@ void QmlMobileLibraryProxy::startTrackSenseBatch(int scope, bool replaceAll) {
     m_batch.total = static_cast<int>(m_batch.ids.size());
     m_batch.scope = static_cast<TrackSenseScope>(scope);
     m_batch.replaceAll = replaceAll;
+    m_batch.mixBars = AnalyzerTrackSense::mixBars(QmlConfigProxy::get());
     m_batch.cancel = std::make_shared<std::atomic_bool>(false);
     emit trackSenseBatchChanged();
     QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
@@ -632,7 +633,9 @@ void QmlMobileLibraryProxy::scanNextTrack() {
                 AnalyzerTrackSense::applyBatchCues(pTrack,
                         &*outcome.result,
                         outcome.previous ? outcome.previous->generatedCues : empty,
-                        m_batch.replaceAll);
+                        m_batch.replaceAll,
+                        m_batch.mixBars,
+                        m_batch.scope == MixOnly);
                 // Do not commit replacement cues if the analysis cannot be written.
                 if (!analyzer::TrackSenseStore::save(location, *outcome.result)) {
                     restoreCues();
@@ -658,7 +661,13 @@ void QmlMobileLibraryProxy::scanNextTrack() {
     watcher->setFuture(QtConcurrent::run([pTrack, location, scope, cancel] {
         Outcome outcome;
         auto previous = analyzer::TrackSenseStore::load(location);
-        if (previous && (scope == Missing ||
+        if (scope == MixOnly) {
+            outcome.skip = !previous || previous->algorithmVersion < 6;
+            if (!outcome.skip) {
+                outcome.result = previous;
+                outcome.previous = std::move(previous);
+            }
+        } else if (previous && (scope == Missing ||
                 (scope == Outdated &&
                         previous->algorithmVersion >= analyzer::TrackSenseResult::kAlgorithmVersion))) {
             outcome.skip = true;

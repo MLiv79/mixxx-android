@@ -116,7 +116,7 @@ class QmlMobileLibraryProxy : public QObject {
     /// folder: [{path, name, kind: "sd" | "usb"}]
     Q_INVOKABLE QVariantList removableVolumes() const;
 
-    enum TrackSenseScope { Missing, Outdated, AllTracks };
+    enum TrackSenseScope { Missing, Outdated, AllTracks, MixOnly };
     Q_ENUM(TrackSenseScope)
     QVariantMap trackSenseBatch() const;
     Q_INVOKABLE void startTrackSenseBatch(int scope, bool replaceAll);
@@ -292,6 +292,7 @@ class QmlMobileLibraryProxy : public QObject {
         QList<TrackId> ids;
         std::shared_ptr<std::atomic_bool> cancel;
         TrackSenseScope scope{Missing};
+        int mixBars{0};
         bool replaceAll{false};
         int total{0};
         int saved{0};
