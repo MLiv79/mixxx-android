@@ -48,7 +48,7 @@ struct TrackSenseResult {
     static constexpr int kCurrentVersion = 2;
 
     // Independent of the JSON format. Missing in legacy analyses.
-    static constexpr int kAlgorithmVersion = 3;
+    static constexpr int kAlgorithmVersion = 4;
     int algorithmVersion{kAlgorithmVersion};
     int version{kCurrentVersion};
     std::vector<TrackSenseMagicCue> generatedCues;

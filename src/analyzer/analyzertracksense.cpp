@@ -144,39 +144,54 @@ void AnalyzerTrackSense::applyStructureToTrack(
         const auto closest = pBeats->findClosestBeat(audio::FramePos(frame));
         return closest.isValid() ? closest.value() : frame;
     };
-    // Refine Intro & Outro ranges for AutoDJProcessor when the user has not
-    // customized them manually.
+    // AutoDJ ranges are independent of pad slots. Only follow a previous
+    // analysis or the defaults recorded by AnalyzerSilence. Never infer
+    // ownership from proximity to a beat or from the name of a pad.
+    const auto previous = analyzer::TrackSenseStore::load(pTrack->getLocation());
+    const auto sound = pTrack->findCueByType(CueType::N60dBSound);
+    auto syncRange = [&](const analyzer::TrackSenseSection& section, CueType type) {
+        const bool intro = type == CueType::Intro;
+        const auto start = audio::FramePos(section.startFrame == 0.0
+                        ? 0.0 : snapToGrid(section.startFrame));
+        const auto end = !intro && sound && sound->getEndPosition().isValid()
+                ? sound->getEndPosition()
+                : audio::FramePos(intro ? snapToGrid(section.endFrame) : section.endFrame);
+        if (end <= start) {
+            return;
+        }
+        const auto cue = pTrack->findCueByType(type);
+        if (!cue) {
+            pTrack->createAndAddCue(type, Cue::kNoHotCue, start, end);
+            return;
+        }
+        const auto old = cue->getStartAndEndPosition();
+        bool autoStart = !old.startPosition.isValid() ||
+                (intro && sound && old.startPosition == sound->getPosition());
+        bool autoEnd = !old.endPosition.isValid() ||
+                (!intro && sound && old.endPosition == sound->getEndPosition());
+        if (previous) {
+            for (const auto& prior : previous->sections) {
+                if (prior.type == section.type) {
+                    autoStart |= old.startPosition == audio::FramePos(prior.startFrame);
+                    autoEnd |= old.endPosition == audio::FramePos(prior.endFrame);
+                }
+            }
+        }
+        const auto newStart = autoStart ? start : old.startPosition;
+        const auto newEnd = autoEnd ? end : old.endPosition;
+        if (newStart < newEnd) {
+            cue->setStartAndEndPosition(newStart, newEnd);
+        }
+    };
     for (const auto& sec : result.sections) {
         if (sec.type == analyzer::TrackSenseSectionType::Intro && sec.endFrame > sec.startFrame) {
-            const double startF = sec.startFrame == 0.0 ? 0.0 : snapToGrid(sec.startFrame);
-            const double endF = snapToGrid(sec.endFrame);
-            CuePointer pIntro = pTrack->findCueByType(CueType::Intro);
-            if (!pIntro) {
-                pTrack->createAndAddCue(
-                        CueType::Intro,
-                        Cue::kNoHotCue,
-                        audio::FramePos(startF),
-                        audio::FramePos(endF));
-            } else if (!pIntro->getEndPosition().isValid()) {
-                pIntro->setEndPosition(audio::FramePos(endF));
-            }
+            syncRange(sec, CueType::Intro);
             break;
         }
     }
     for (auto it = result.sections.rbegin(); it != result.sections.rend(); ++it) {
         if (it->type == analyzer::TrackSenseSectionType::Outro && it->endFrame > it->startFrame) {
-            const double startF = snapToGrid(it->startFrame);
-            const double endF = snapToGrid(it->endFrame);
-            CuePointer pOutro = pTrack->findCueByType(CueType::Outro);
-            if (!pOutro) {
-                pTrack->createAndAddCue(
-                        CueType::Outro,
-                        Cue::kNoHotCue,
-                        audio::FramePos(startF),
-                        audio::FramePos(endF));
-            } else if (!pOutro->getPosition().isValid()) {
-                pOutro->setStartPosition(audio::FramePos(startF));
-            }
+            syncRange(*it, CueType::Outro);
             break;
         }
     }
@@ -323,6 +338,7 @@ void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
             pTrack->removeCue(pCue);
         }
     }
+    applyStructureToTrack(pTrack, *pResult, false);
     pResult->generatedCues.clear();
     addMagicCues(pTrack, *pResult, true, &pResult->generatedCues);
 }

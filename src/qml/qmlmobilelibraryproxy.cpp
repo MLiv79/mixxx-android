@@ -13,6 +13,8 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QtConcurrentRun>
+#include <utility>
+#include <vector>
 
 #include "analyzer/analyzerscheduledtrack.h"
 #include "analyzer/analyzertracksense.h"
@@ -41,6 +43,7 @@
 #include "qml/qmllibraryproxy.h"
 #include "qml/qmllibrarytracklistmodel.h"
 #include "sources/soundsourceproxy.h"
+#include "track/cue.h"
 #include "track/track.h"
 #include "util/androidbackup.h"
 #include "util/assert.h"
@@ -564,6 +567,21 @@ void QmlMobileLibraryProxy::scanNextTrack() {
                 ++m_batch.failed;
             } else {
                 const auto oldCues = pTrack->getCuePoints();
+                // The list shares cue objects. Snapshot AutoDJ endpoints
+                // as well, since the batch updates those in place.
+                std::vector<std::pair<CuePointer, Cue::StartAndEndPositions>> ranges;
+                for (const auto& cue : oldCues) {
+                    if (cue && (cue->getType() == CueType::Intro ||
+                                       cue->getType() == CueType::Outro)) {
+                        ranges.emplace_back(cue, cue->getStartAndEndPosition());
+                    }
+                }
+                auto restoreCues = [&]() {
+                    for (const auto& [cue, positions] : ranges) {
+                        cue->setStartAndEndPosition(positions.startPosition, positions.endPosition);
+                    }
+                    pTrack->setCuePoints(oldCues);
+                };
                 const std::vector<analyzer::TrackSenseMagicCue> empty;
                 AnalyzerTrackSense::applyBatchCues(pTrack,
                         &*outcome.result,
@@ -571,11 +589,11 @@ void QmlMobileLibraryProxy::scanNextTrack() {
                         m_batch.replaceAll);
                 // Do not commit replacement cues if the analysis cannot be written.
                 if (!analyzer::TrackSenseStore::save(location, *outcome.result)) {
-                    pTrack->setCuePoints(oldCues);
+                    restoreCues();
                     ++m_batch.failed;
                 } else if (currentManager->saveTrack(pTrack) ==
                         TrackCollectionManager::SaveTrackResult::Failed) {
-                    pTrack->setCuePoints(oldCues);
+                    restoreCues();
                     if (outcome.previous) {
                         analyzer::TrackSenseStore::save(location, *outcome.previous);
                     } else {

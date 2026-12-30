@@ -79,7 +79,7 @@ res/qrc_mixxx.cc
 *.idsig
 *.png
 !/packaging/android/res/mipmap-*/ic_launcher.png
-!/packaging/android/res/drawable-*/mixxx_db_vinyl.png
+!/packaging/android/res/drawable-*/mixxx_db_waveform.png
 *.jpeg
 *.jpg
 

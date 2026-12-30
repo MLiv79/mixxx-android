@@ -2444,6 +2444,14 @@ if(QT6)
       PUBLIC ANDROID_PACKAGE_NAME="${MIXXX_ANDROID_APPLICATION_ID}"
     )
     qt_add_executable(mixxx src/main.cpp MANUAL_FINALIZATION)
+    if(QML)
+      qt_add_resources(
+        mixxx android_waveform
+        PREFIX "/images"
+        BASE "${CMAKE_SOURCE_DIR}/packaging/android/res/drawable-xxxhdpi"
+        FILES "${CMAKE_SOURCE_DIR}/packaging/android/res/drawable-xxxhdpi/mixxx_db_waveform.png"
+      )
+    endif()
     set_property(
       TARGET mixxx
       PROPERTY

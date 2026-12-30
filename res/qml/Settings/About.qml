@@ -569,7 +569,7 @@ Category {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
-                            text: "Mixxx Android DJ Edition"
+                            text: Qt.platform.os === "android" ? "Mixxx DB" : "Mixxx Android DJ Edition"
                             font.bold: true
                             font.pixelSize: 11
                             color: "#ffffff"

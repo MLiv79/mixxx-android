@@ -2,6 +2,7 @@ import "." as Skin
 import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
 import QtQuick 2.12
+import QtQuick.Window 2.12
 import QtQuick.Layouts
 import "Theme"
 
@@ -527,6 +528,14 @@ Item {
 
             property real fps: 0
             property real peakMs: 0
+            property int uiFrames: 0
+            property string diagnostics: ""
+            Connections {
+                target: fpsBadge.extended ? fpsBadge.Window.window : null
+                function onAfterAnimating() {
+                    ++fpsBadge.uiFrames;
+                }
+            }
             property real target: 60
             property bool reduced: false
             readonly property bool extended: Mixxx.Config.waveformFpsOverlay === 2
@@ -556,6 +565,13 @@ Item {
                             + (fpsBadge.reduced ? " /2" : "") + "   "
                             + (fpsBadge.fps > 0 ? Math.round(fpsBadge.peakMs) + " ms max" : "—")
                 }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: fpsBadge.extended
+                    color: "#f0f3ff"
+                    font.pixelSize: 12
+                    text: fpsBadge.diagnostics
+                }
             }
             Timer {
                 property var previous: null
@@ -571,6 +587,12 @@ Item {
                     fpsBadge.peakMs = sample[2];
                     fpsBadge.target = sample[3];
                     fpsBadge.reduced = sample[4];
+                    if (fpsBadge.extended && elapsed > 0) {
+                        fpsBadge.diagnostics = "UI " + Math.round(fpsBadge.uiFrames * 1000 / elapsed)
+                                + "   Timer " + Math.round((sample[6] - previous[6]) * 1000 / elapsed)
+                                + "/s   +" + Math.round(sample[7]) + " ms";
+                    }
+                    fpsBadge.uiFrames = 0;
                     previous = sample;
                 }
             }

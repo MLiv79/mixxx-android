@@ -917,6 +917,17 @@ jobs:
           key: ${{ env.PREFIX }}${{ github.sha }}
           restore-keys: ${{ env.PREFIX }}
 
+      - name: Set Mixxx DB build number
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=packaging/android/AndroidManifest.xml
+          base=$(sed -n 's/.*android:versionName="\([^"]*\)-DB\.local".*/\1/p' "$manifest")
+          test -n "$base"
+          version="$base-DB.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$version\"/" "$manifest"
+          echo "MIXXX_DB_VERSION=$version" >> "$GITHUB_ENV"
+
       - *configure_mixxx
 
       - name: Build signed APK
@@ -964,6 +975,7 @@ jobs:
           test -s "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep "^package: name='org\.mixxx\.db' " "$RUNNER_TEMP/badging"
+          grep -F "versionName='$MIXXX_DB_VERSION'" "$RUNNER_TEMP/badging"
           grep -E "^(application-label:|application: label=)'Mixxx DB'" "$RUNNER_TEMP/badging"
           grep -Fx "sdkVersion:'29'" "$RUNNER_TEMP/badging"
           grep -E "^native-code: 'arm64-v8a'[[:space:]]*$" "$RUNNER_TEMP/badging"

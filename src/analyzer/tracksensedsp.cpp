@@ -435,7 +435,19 @@ bool mapDancePhrases(const std::vector<BeatStat>& beats, int first, int end,
                 TrackSenseDsp::defaultColorForType(type), frame, result->totalFrames, 0.0});
     };
     add(first, SectionType::Intro);
-    add(drops.front() - 32, SectionType::Buildup);
+    int build = drops.front() - 32;
+    // A phrase can start with the tail of the previous line. Follow a
+    // pronounced dip only when a new sustained attack confirms the pickup.
+    const double lead = meanBand(beats, build - 4, build, &BeatStat::totalRms);
+    for (int i = build + 1; i <= build + 4; ++i) {
+        if (beats[i - 1].totalRms < 0.6 * lead &&
+                beats[i].totalAttack > 1.6 * beats[i - 1].totalRms &&
+                meanBand(beats, i, i + 3, &BeatStat::totalRms) > 0.75 * lead) {
+            build = i;
+            break;
+        }
+    }
+    add(build, SectionType::Buildup);
     for (std::size_t d = 0; d < drops.size(); ++d) {
         const int drop = drops[d];
         add(drop, SectionType::Drop);
@@ -444,9 +456,13 @@ bool mapDancePhrases(const std::vector<BeatStat>& beats, int first, int end,
         if (last) {
             // Prefer a stripped-down final phrase. For a hard stop, leave
             // eight bars of full rhythm instead of cueing the reverb.
-            int exitBeat = end - 32;
+            // A short ringing tail must not move the mix exit off the
+            // phrase grid established by the last drop.
+            const int remainder = (end - drop) % 16;
+            const int phraseEnd = remainder <= 4 ? end - remainder : end;
+            int exitBeat = phraseEnd - 32;
             for (int length : {128, 64}) {
-                const int start = end - length;
+                const int start = phraseEnd - length;
                 if (start >= drop + 32 &&
                         meanBand(beats, start, start + 32, &BeatStat::highRms) <
                                 0.8 * meanBand(beats, start - 32, start - 4, &BeatStat::highRms)) {
@@ -491,6 +507,24 @@ bool mapDancePhrases(const std::vector<BeatStat>& beats, int first, int end,
                 if (lostBass) {
                     add(start, SectionType::Breakdown);
                     breakdown = i;
+                    // A vocal pickup after a quiet gap can be several
+                    // beats before the next block. Check the actual beat
+                    // attacks before falling back to block averages.
+                    const double quiet = 0.12 * meanBand(
+                            beats, i - 16, i - 4, &BeatStat::totalRms);
+                    for (int j = i + 2; j < i + 16 && j + 16 < next; ++j) {
+                        if (beats[j - 2].totalRms < quiet && beats[j - 1].totalRms < quiet &&
+                                beats[j].totalAttack > 2 * quiet &&
+                                meanBand(beats, j, j + 4, &BeatStat::midRms) > quiet &&
+                                meanBand(beats, j, j + 4, &BeatStat::lowRms) < 0.5 * peakLow) {
+                            add(j, SectionType::Verse);
+                            sections.back().label = QStringLiteral("Vocal");
+                            break;
+                        }
+                    }
+                    if (sections.back().type == SectionType::Verse) {
+                        break;
+                    }
                 } else if (!groove) {
                     add(start, SectionType::Verse);
                     groove = true;

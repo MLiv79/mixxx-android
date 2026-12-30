@@ -221,13 +221,23 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 12
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                text: qsTr("Quit Mixxx?")
-                font.bold: true
-                font.pixelSize: 15
-                color: Theme.white
-                wrapMode: Text.WordWrap
+                spacing: 10
+                Image {
+                    source: "qrc:/images/mixxx_db_waveform.png"
+                    Layout.preferredWidth: 36
+                    Layout.preferredHeight: 36
+                    mipmap: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Quit Mixxx?")
+                    font.bold: true
+                    font.pixelSize: 15
+                    color: Theme.white
+                    wrapMode: Text.WordWrap
+                }
             }
 
             Text {
@@ -323,16 +333,28 @@ ApplicationWindow {
             spacing: 14
             opacity: 1
 
-            // Mixxx Logo (Icon and MIXXX together)
-            Image {
-                id: logo
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                source: "qrc:/images/mixxx-icon-logo-symbolic.svg"
-                fillMode: Image.PreserveAspectFit
-                width: 280
-                height: 60
-                smooth: true
-                antialiasing: true
+                spacing: 10
+                Image {
+                    source: "qrc:/images/mixxx_db_waveform.png"
+                    width: 68
+                    height: 68
+                    mipmap: true
+                }
+                Item {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 202
+                    height: 56
+                    clip: true
+                    Image {
+                        anchors.right: parent.right
+                        source: "qrc:/images/mixxx-icon-logo-symbolic.svg"
+                        width: 275
+                        height: 56
+                        sourceSize: Qt.size(550, 112)
+                    }
+                }
             }
 
             // Subtitle
@@ -346,10 +368,11 @@ ApplicationWindow {
                 text: qsTr("By JaviLabarumDJ on Android")
             }
 
-            Item {
-                // Spacer
-                height: 8
-                width: 1
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "#b0bec5"
+                font.pixelSize: 12
+                text: "v" + Mixxx.MobileApp.packageVersion
             }
 
             // Progress bar

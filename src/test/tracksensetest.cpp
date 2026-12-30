@@ -230,21 +230,48 @@ TEST(TrackSenseTest, SkipsQuietLeadAndReservesEightBarsBeforeHardStop) {
         const int beat = i / framesPerBeat;
         const double phase = kTwoPi * i / sampleRate;
         const bool bass = (beat >= 80 && beat < 144) || (beat >= 192 && beat < stop);
-        const double lead = beat < 5 ? 0.003 : (beat >= stop ? 0.01 : 0.15);
+        // A five-beat gap precedes a pickup. The closing chord rings
+        // three beats beyond the final phrase.
+        const bool quiet = beat < 5 || (beat >= 144 && beat < 149);
+        const double lead = quiet ? 0.003 : (beat >= stop + 3 ? 0.01 : 0.15);
         pcm[i] = static_cast<float>(lead * std::sin(440 * phase) +
-                (bass ? 0.55 * std::sin(60 * phase) : 0.0));
+                (bass ? 0.55 : (beat >= stop && beat < stop + 3 ? 0.12 : 0.0)) *
+                        std::sin(60 * phase));
     }
     TrackSenseDsp dsp;
     dsp.initialize(sampleRate, 1, pcm.size());
     dsp.processSamples(pcm.data(), static_cast<int>(pcm.size()));
     const auto result = dsp.finalize(nullptr, 120.0, 0.0);
     const auto cues = TrackSenseDsp::generateMagicCues(result);
-    const std::array<int, 6> expected = {5, 48, 80, 144, 192, 224};
+    const std::array<int, 7> expected = {5, 48, 80, 144, 149, 192, 224};
     ASSERT_EQ(expected.size(), cues.size());
     for (std::size_t i = 0; i < cues.size(); ++i) {
         EXPECT_EQ(expected[i] * framesPerBeat, cues[i].startFrame);
         EXPECT_EQ(static_cast<int>(i), cues[i].hotCueIndex);
     }
+}
+
+TEST(TrackSenseTest, AutoDjFollowsSilenceDefaultsAndPreservesManualEndpoints) {
+    const auto track = Track::newTemporary();
+    using mixxx::CueType;
+    using mixxx::audio::FramePos;
+    track->createAndAddCue(CueType::N60dBSound, Cue::kNoHotCue, FramePos(100), FramePos(90000));
+    auto intro = track->createAndAddCue(
+            CueType::Intro, Cue::kNoHotCue, FramePos(100), FramePos(20000));
+    auto outro = track->createAndAddCue(
+            CueType::Outro, Cue::kNoHotCue, FramePos(70000), FramePos(90000));
+    ASSERT_TRUE(intro);
+    ASSERT_TRUE(outro);
+    TrackSenseResult result;
+    result.sampleRate = 44100;
+    result.totalFrames = 100000;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 500, 30000, 0.5},
+            {TrackSenseSectionType::Outro, {}, 0, 60000, 100000, 0.5}};
+    mixxx::AnalyzerTrackSense::applyStructureToTrack(track, result, false);
+    EXPECT_DOUBLE_EQ(500, intro->getPosition().value());
+    EXPECT_DOUBLE_EQ(20000, intro->getEndPosition().value());
+    EXPECT_DOUBLE_EQ(70000, outro->getPosition().value());
+    EXPECT_DOUBLE_EQ(90000, outro->getEndPosition().value());
 }
 
 TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {

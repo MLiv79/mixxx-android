@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="mixxx_db_background">#070D18</color>
-    <style name="MixxxDBBase" parent="@android:style/Theme.NoTitleBar.Fullscreen">
-        <item name="android:windowBackground">@drawable/mixxx_db_splash</item>
-    </style>
-    <style name="MixxxDB" parent="MixxxDBBase" />
-</resources>

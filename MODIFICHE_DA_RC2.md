@@ -56,6 +56,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Gestione FPS** (`31fd162499`) — Modalità Ottimizzata adattiva predefinita,
   RC2 e Fissa. Sul deck 2 si può attivare il contatore FPS semplice o esteso,
   con modalità attiva, eventuale dimezzamento e tempo massimo per fotogramma.
+  Il contatore esteso mostra anche FPS dell’interfaccia, frequenza e ritardo
+  del timer. Evitati risvegli ripetuti per lo stesso fotogramma.
 - **Zoom** (`31fd162499`) — Corretto il salvataggio dello zoom predefinito.
   Il cursore accetta valori interi da 1 a 10.
 
@@ -87,11 +89,14 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   una pulsazione regolare nell’intro, l’analisi rapida estende una volta il campione.
 - **TrackSense Smart** — Corretto un riallineamento che poteva spostare gli
   Hot Cue automatici di un beat. Migliorato il riconoscimento del primo beat
-  della battuta nei brani con attacco sfalsato. La versione 3 conserva
+  della battuta nei brani con attacco sfalsato. TrackSense conserva
   l’Intro a zero se la musica parte subito e scarta gli attacchi molto deboli.
   Nei brani dance con più drop prolungati usa le variazioni di bassi e timbro
   per distinguere i Break dai passaggi brevi, aggiunge le etichette Groove
   e Vocal e cerca l’Outro 8, 16 o 32 battute prima della fine del ritmo.
+  La versione 4 affina il Build e il rientro Vocal dopo una pausa, esclude
+  le code brevi dal calcolo della frase finale e sincronizza i marcatori
+  automatici di AutoDJ anche durante la scansione della libreria.
   In Impostazioni → Libreria
   si possono analizzare tutti i brani, solo quelli senza analisi o anche
   quelli con una versione precedente dell’algoritmo. La scansione mostra
@@ -136,8 +141,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Identità** (`b4ae5e1f0f`) — Nome Mixxx DB e pacchetto `org.mixxx.db`.
   Aggiornati notifiche, servizi, permessi USB e script di installazione.
   Il controllo aggiornamenti consulta le release di `MLiv79/mixxx-android`.
-- **Icona e avvio** — L’icona trasparente raffigura un vinile con due forme
-  d’onda blu e ciano. All’avvio il vinile appare al centro su fondo blu notte.
+- **Icona e avvio** — La forma d’onda sostituisce il vinile nell’icona
+  Android e nella schermata di avvio, che mostra anche la versione installata.
 - **Archiviazione** (`b4ae5e1f0f`) — Accesso rapido a `MixxxDB` dalla libreria.
   La cartella ospita mapping, backup, log, QML esterno, file ARL di Deezer e
   banchi GrooveStation e FxStation. Registrazioni e copie Rekordbox usano
@@ -148,7 +153,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **APK** (`e6a0905ed5`, `9b751522c6`) — Workflow manuale GitHub Actions per
   Android 10+ ARM64, firma persistente, backup cifrato della chiave e passaggio
   della password al workflow riutilizzabile. Verifica e pubblicazione dell’APK
-  come artefatto della build.
+  come artefatto della build. Il workflow inserisce nella versione dell’APK
+  il numero di esecuzione e di tentativo e verifica il valore nel pacchetto.
 - **Ambiente Android** (`832367e58a`, `8a3db25d21`, `09719bdc9b`) — Riuso
   dell’NDK del runner, verifica degli strumenti SDK e installazione dei pacchetti
   mancanti. Avvisi non bloccanti solo nel job APK dedicato. Aggiunto l’include

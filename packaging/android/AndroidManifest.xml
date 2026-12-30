@@ -3,7 +3,7 @@
     package="org.mixxx.db"
     android:installLocation="internalOnly"
     android:versionCode="31"
-    android:versionName="1.13.0-rc2-manu.1">
+    android:versionName="1.13.0-rc2-DB.local">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"  />
     <uses-permission android:name="android.permission.INTERNET"  />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
@@ -54,7 +54,7 @@
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Mixxx DB"
-        android:theme="@style/MixxxDB"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:requestLegacyExternalStorage="true"
         android:allowBackup="false">
         <!-- configChanges includes touchscreen/colorMode/
@@ -88,10 +88,6 @@
           <meta-data
                 android:name="android.app.background_running"
                 android:value="true" />
-
-          <meta-data
-                android:name="android.app.splash_screen_drawable"
-                android:value="@drawable/mixxx_db_splash" />
 
           <meta-data
                 android:name="android.app.arguments"
