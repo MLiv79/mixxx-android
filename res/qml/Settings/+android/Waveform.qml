@@ -126,10 +126,9 @@ Category {
         root.dirty = true;
     }
     function save() {
-        // Reapplying even an unchanged frame rate rebuilds the scene graph.
-        // A pacing/diagnostics change must leave the current renderer intact.
+        // Only the FPS overlay can change independently of the renderer.
+        // A pacing change must also reapply zoom and rebuild the track nodes.
         if (!root.rendererSettingsDirty) {
-            Mixxx.Config.waveformPacing = pacingInput.options.indexOf(pacingInput.selected);
             Mixxx.Config.waveformFpsOverlay = fpsOverlayInput.options.indexOf(fpsOverlayInput.selected);
             root.dirty = false;
             return;
@@ -373,7 +372,7 @@ Category {
                     id: pacingInput
                     options: [qsTr("Ottimizzata"), "RC2", qsTr("Fissa")]
                     maxWidth: Math.max(1, root.width * 0.55)
-                    onSelectedChanged: root.dirty = true
+                    onSelectedChanged: root.markDirty()
                 }
             }
             RowLayout {

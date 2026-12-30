@@ -169,6 +169,9 @@ class WaveformMarkNodeGraphics : public WaveformMark::Graphics {
     }
     void updateTexture(rendergraph::Context* pContext, const QImage& image) {
         waveformMarkNode()->updateTexture(pContext, image);
+        // Both start and end marks reuse their Graphics. Consume the invalidation
+        // after replacing the texture, just as constructing new Graphics does.
+        m_obsolete = false;
     }
     void update(float x,
             int numBoxes,

@@ -61,8 +61,13 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   la modalità attiva, la frequenza e il ritardo degli aggiornamenti dei controlli,
   i tempi delle fasi di rendering e il contributo di D1 e D2 alla sincronizzazione
   del fotogramma più lento.
-  Cambiare solo la modalità FPS o la diagnostica conserva il renderer corrente.
+  Il cambio di profilo FPS riapplica lo zoom e ricrea il renderer e le risorse
+  grafiche per la traccia caricata. Cambiare solo l’indicatore conserva il
+  renderer. La diagnostica estesa si inizializza quando la configurazione è pronta.
   Evitati risvegli ripetuti per lo stesso fotogramma.
+- **Marcatori dei cue** — Le texture di inizio e fine vengono riutilizzate dopo
+  l’aggiornamento. Al cambio di brano il renderer scollega le notifiche dei cue
+  della traccia precedente.
 - **Zoom** (`31fd162499`) — Corretto il salvataggio dello zoom predefinito.
   Il cursore accetta valori interi da 1 a 10.
 

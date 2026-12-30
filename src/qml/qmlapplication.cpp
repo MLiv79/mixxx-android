@@ -633,7 +633,11 @@ QmlApplication::QmlApplication(
 
 void QmlApplication::slotWindowChanged(QQuickWindow* window) {
     if (window) {
-        if (auto* config = qobject_cast<QmlConfigProxy*>(QmlConfigProxyBase::s_pInstance)) {
+        const auto installProbe = [window] {
+            auto* config = qobject_cast<QmlConfigProxy*>(QmlConfigProxyBase::s_pInstance);
+            if (!config) {
+                return;
+            }
             auto updateProbe = [window, config, probe = QPointer<QObject>()]() mutable {
                 if (config->waveformFpsOverlay() == 2) {
                     if (!probe) {
@@ -645,7 +649,15 @@ void QmlApplication::slotWindowChanged(QQuickWindow* window) {
                 }
             };
             updateProbe();
-            connect(config, &QmlConfigProxy::waveformFpsOverlayChanged, window, updateProbe);
+            QObject::connect(config, &QmlConfigProxy::waveformFpsOverlayChanged, window, updateProbe);
+        };
+        // The splash window precedes the Config singleton. Let the ready
+        // handlers load the skin before resolving Config on a cold start.
+        auto* core = QmlCoreServices::instance();
+        if (core->ready()) {
+            installProbe();
+        } else {
+            connect(core, &QmlCoreServices::readyChanged, window, installProbe, Qt::QueuedConnection);
         }
         connect(window,
                 &QQuickWindow::afterFrameEnd,

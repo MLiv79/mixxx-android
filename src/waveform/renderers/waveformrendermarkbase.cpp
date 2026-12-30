@@ -2,6 +2,7 @@
 
 #include "moc_waveformrendermarkbase.cpp"
 #include "track/track.h"
+#include "util/assert.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 
 WaveformRenderMarkBase::WaveformRenderMarkBase(
@@ -18,6 +19,9 @@ void WaveformRenderMarkBase::setup(const QDomNode& node, const SkinContext& cont
 }
 
 void WaveformRenderMarkBase::onSetTrack() {
+    // The renderer survives track switches. A cached track may also be
+    // loaded on another deck, or loaded here again later.
+    QObject::disconnect(m_cuesUpdatedConnection);
     updateMarksFromCues();
 
     const TrackPointer pTrackInfo = m_waveformRenderer->getTrackInfo();
@@ -28,7 +32,7 @@ void WaveformRenderMarkBase::onSetTrack() {
     // IMPORTANT: make this a QueuedConnection so the slot is called AFTER
     // objects with DirectConnection (eg. CueControl, which updates the position
     // COs we need when we iterate over the cues and update marks)
-    connect(pTrackInfo.get(),
+    m_cuesUpdatedConnection = connect(pTrackInfo.get(),
             &Track::cuesUpdated,
             this,
             &WaveformRenderMarkBase::slotCuesUpdated,
@@ -96,9 +100,11 @@ void WaveformRenderMarkBase::updateMarkImages() {
     for (const auto& pMark : m_marks) {
         if (pMark->needsImageUpdate()) {
             updateMarkImage(pMark);
+            DEBUG_ASSERT(!pMark->needsImageUpdate());
         }
         if (pMark->needsEndImageUpdate()) {
             updateEndMarkImage(pMark);
+            DEBUG_ASSERT(!pMark->needsEndImageUpdate());
         }
     }
 }

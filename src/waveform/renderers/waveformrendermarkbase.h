@@ -55,6 +55,7 @@ class WaveformRenderMarkBase : public QObject, public WaveformRendererAbstract {
 
   private:
     const bool m_updateImagesImmediately;
+    QMetaObject::Connection m_cuesUpdatedConnection;
 
     void updateMarksFromCues();
     void updateMarks();
