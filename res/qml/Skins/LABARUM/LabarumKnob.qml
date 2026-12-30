@@ -81,7 +81,7 @@ Item {
                 radius: width / 2
                 color: (stageStyle.onyx ? stageStyle.panel : "#0b0e14")
                 border.width: 2
-                border.color: root.killed ? "#ff3b5c" : (dragMouse.pressed ? Qt.lighter(root.accentColor, 1.3) : (Math.abs(root.val - root.defaultValue) > 0.02 ? root.accentColor : (stageStyle.onyx ? stageStyle.edge : "#2c3647")))
+                border.color: root.killed ? "#ff3b5c" : (knobPointer.active ? Qt.lighter(root.accentColor, 1.3) : (Math.abs(root.val - root.defaultValue) > 0.02 ? root.accentColor : (stageStyle.onyx ? stageStyle.edge : "#2c3647")))
             }
 
             // Center 12-o'clock reference tick
@@ -103,7 +103,7 @@ Item {
                 width: Math.max(8, parent.width - (root.knobSize <= 18 ? 6 : 8))
                 height: width
                 radius: width / 2
-                color: dragMouse.pressed ? "#252e3f" : (stageStyle.onyx ? stageStyle.key : "#18202c")
+                color: knobPointer.active ? "#252e3f" : (stageStyle.onyx ? stageStyle.key : "#18202c")
                 border.width: 1
                 border.color: (stageStyle.onyx ? stageStyle.edge : "#323d50")
 
@@ -134,25 +134,24 @@ Item {
                 }
             }
 
-            MouseArea {
-                id: dragMouse
+            PointHandler {
+                id: knobPointer
 
-                property real startY: 0
                 property double startVal: 0.5
+                acceptedButtons: Qt.LeftButton
 
-                anchors.fill: parent
-                preventStealing: true
-
-                onPressed: mouse => {
-                    startY = mouse.y;
-                    startVal = root.val;
+                onActiveChanged: {
+                    if (active) startVal = root.val;
                 }
-                onPositionChanged: mouse => {
-                    if (!pressed) return;
-                    const delta = (startY - mouse.y) / 110.0;
+                onPointChanged: {
+                    if (!active) return;
+                    const delta = (point.pressPosition.y - point.position.y) / 110.0;
                     paramControl.parameter = Math.max(0.0, Math.min(1.0, startVal + delta));
                 }
-                onDoubleClicked: {
+            }
+
+            TapHandler {
+                onDoubleTapped: {
                     paramControl.parameter = root.defaultValue;
                 }
             }

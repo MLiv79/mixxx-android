@@ -13,6 +13,7 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   sampler seguono la palette della skin. I jog LABARUM caricano solo la
   grafica selezionata.
 
+- **Multitouch LABARUM e ONYX** — Fader, crossfader e manopole di EQ, gain e filtro si possono regolare contemporaneamente con più dita.
 - **Hot Cue** — In tutte le skin Android, incluse ONYX e ONYX √, a deck
   fermo si tiene premuto il pad per il preascolto. Al rilascio si torna al
   cue, salvo se si è premuto PLAY per continuare. Per cancellare un cue

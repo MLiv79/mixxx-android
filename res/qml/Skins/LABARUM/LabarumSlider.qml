@@ -115,7 +115,7 @@ Item {
             ? Math.min(22, Math.max(14, root.height - 4))
             : (root.height > 0 && root.height < 64 ? 14 : 18)
         radius: 3
-        color: root.disabled ? "#1d222b" : (faderMouse.pressed ? "#ffffff" : root.capColor)
+        color: root.disabled ? "#1d222b" : (faderPointer.active ? "#ffffff" : root.capColor)
         border.color: root.disabled ? "#313947" : "#0b0f15"
         border.width: 1
 
@@ -135,30 +135,35 @@ Item {
         }
     }
 
-    MouseArea {
-        id: faderMouse
+    PointHandler {
+        id: faderPointer
 
-        anchors.fill: parent
         enabled: !root.disabled
-        preventStealing: true
+        acceptedButtons: Qt.LeftButton
 
-        function updateFromMouse(mouse) {
+        function updateFromPosition(position) {
             if (root.horizontal) {
                 const span = Math.max(1, groove.width - cap.width);
-                const pos = Math.max(0, Math.min(span, mouse.x - root.trackMargin - cap.width / 2));
+                const pos = Math.max(0, Math.min(span, position.x - root.trackMargin - cap.width / 2));
                 faderControl.parameter = pos / span;
             } else {
                 const span = Math.max(1, groove.height - cap.height);
-                const pos = Math.max(0, Math.min(span, mouse.y - root.trackMargin - cap.height / 2));
+                const pos = Math.max(0, Math.min(span, position.y - root.trackMargin - cap.height / 2));
                 faderControl.parameter = 1.0 - (pos / span);
             }
         }
 
-        onPressed: mouse => updateFromMouse(mouse)
-        onPositionChanged: mouse => {
-            if (pressed) updateFromMouse(mouse);
+        onActiveChanged: {
+            if (active) updateFromPosition(point.position);
         }
-        onDoubleClicked: {
+        onPointChanged: {
+            if (active) updateFromPosition(point.position);
+        }
+    }
+
+    TapHandler {
+        enabled: !root.disabled
+        onDoubleTapped: {
             faderControl.parameter = root.defaultValue;
         }
     }
