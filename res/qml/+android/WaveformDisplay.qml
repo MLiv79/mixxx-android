@@ -32,7 +32,7 @@ Item {
     // the legacy preferences dialog can recreate that stack explicitly.
     property int renderedWaveformType: -1
     readonly property string zoomGroup: Mixxx.Config.waveformZoomSynchronization ? "[Channel1]" : group
-    readonly property var deckPlayer: Mixxx.PlayerManager.getPlayer(group)
+    property var deckPlayer: Mixxx.PlayerManager.getPlayer(group)
     readonly property var currentTrack: deckPlayer?.currentTrack
     readonly property bool isDeck1: group === "[Channel1]"
     readonly property bool isDeck2: group === "[Channel2]"

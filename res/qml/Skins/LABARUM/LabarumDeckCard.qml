@@ -29,7 +29,7 @@ Rectangle {
     signal loadRequested(string group)
     signal loadSamplerRequested(string samplerGroup)
 
-    readonly property var player: Mixxx.PlayerManager.getPlayer(root.group)
+    property var player: Mixxx.PlayerManager.getPlayer(root.group)
     readonly property var track: player ? player.currentTrack : null
     readonly property bool trackLoaded: !!(player && player.trackLoaded)
     readonly property bool hasTrackSense: !!(player && player.hasTrackSense)
@@ -79,7 +79,7 @@ Rectangle {
     Mixxx.ControlProxy { id: bpmControl; group: root.group; key: "bpm"; updateInterval: 100 }
     Mixxx.ControlProxy { id: rateControl; group: root.group; key: "rate"; updateInterval: 100 }
     Mixxx.ControlProxy { id: rateRangeControl; group: root.group; key: "rateRange"; updateInterval: 250 }
-    Mixxx.ControlProxy { id: playPositionControl; group: root.group; key: "playposition"; updateInterval: 150 }
+    Mixxx.ControlProxy { id: playPositionControl; group: root.group; key: "playposition"; updateInterval: stageStyle.onyx && root.visible ? 50 : 150 }
     Mixxx.ControlProxy { id: stem1Mute; group: `${root.group.substr(0, root.group.length - 1)}_Stem1]`; key: "mute" }
     Mixxx.ControlProxy { id: stem2Mute; group: `${root.group.substr(0, root.group.length - 1)}_Stem2]`; key: "mute" }
     Mixxx.ControlProxy { id: stem3Mute; group: `${root.group.substr(0, root.group.length - 1)}_Stem3]`; key: "mute" }
@@ -325,6 +325,7 @@ Rectangle {
                     color: (root.trackLoaded && root.remainingSec < 30 && playingControl.value > 0) ? "#ff4d6d" : "#cbd5e1"
                     font.bold: true
                     font.pixelSize: root.ultraCompact ? 9 : 10
+                    visible: !stageStyle.onyx
                     text: root.timeDisplay
 
                     Accessible.role: Accessible.Button
@@ -341,11 +342,67 @@ Rectangle {
             }
         }
 
+        // Fixed geometry keeps clock updates out of the deck layout.
+        Item {
+            id: clocks
+            visible: stageStyle.onyx
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.phoneShort ? 18 : (root.ultraCompact ? 31 : 42)
+            Layout.minimumHeight: Layout.preferredHeight
+            readonly property int digits: root.phoneShort ? 13 : (root.ultraCompact ? 17 : 23)
+
+            function stamp(seconds, millis) {
+                const ms = Math.max(0, Math.floor(seconds * 1000));
+                const minutes = Math.floor(ms / 60000);
+                const sec = Math.floor(ms / 1000) % 60;
+                return (minutes < 10 ? "0" : "") + minutes + ":" + (sec < 10 ? "0" : "") + sec
+                        + (millis ? "." + ("00" + ms % 1000).slice(-3) : "");
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: stageStyle.edge
+            }
+            Repeater {
+                model: clocks.visible ? 2 : 0
+                Item {
+                    required property int index
+                    readonly property bool remaining: index === 1
+                    width: parent.width / 2
+                    height: parent.height
+                    x: index * width
+                    Text {
+                        visible: !root.phoneShort
+                        width: parent.width
+                        y: 1
+                        horizontalAlignment: parent.remaining ? Text.AlignRight : Text.AlignLeft
+                        font.pixelSize: root.ultraCompact ? 9 : 10
+                        color: stageStyle.muted
+                        text: parent.remaining ? qsTr("REMAINING") : qsTr("ELAPSED")
+                    }
+                    Text {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        horizontalAlignment: parent.remaining ? Text.AlignRight : Text.AlignLeft
+                        font.pixelSize: clocks.digits
+                        font.bold: true
+                        color: !parent.remaining ? "#ffffff"
+                                : root.trackLoaded && root.remainingSec < 30 && playingControl.value > 0
+                                  ? "#ff4d6d" : stageStyle.cue
+                        text: !root.trackLoaded ? (parent.remaining ? "--:--" : "--:--.---")
+                                : parent.remaining ? "-" + clocks.stamp(root.remainingSec, false)
+                                                   : clocks.stamp(root.elapsedSec, true)
+                    }
+                }
+            }
+        }
+
         // ---- 2. Mini Overview Waveform (instant track seek bar; hidden on phoneShort to keep transport visible) ----
         Rectangle {
             visible: !root.zenMode && !root.phoneShort
             Layout.fillWidth: true
-            Layout.preferredHeight: root.ultraCompact ? 16 : (root.compact ? 24 : 30)
+            Layout.preferredHeight: root.ultraCompact ? 16 : (root.compact || stageStyle.onyx ? 24 : 30)
             radius: 4
             color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
             border.color: (stageStyle.onyx ? stageStyle.edge : "#1a2232")
@@ -354,6 +411,8 @@ Rectangle {
 
             MixxxControls.WaveformOverview {
                 id: overview
+                player: root.player
+                track: root.track
                 anchors.fill: parent
                 anchors.margins: 1
                 group: root.group
@@ -429,6 +488,8 @@ Rectangle {
 
             // Pioneer CDJ-3000 Jog Platter (center jewel!)
             LabarumJog {
+                trackLoaded: root.trackLoaded
+                elapsedSeconds: stageStyle.digital ? root.elapsedSec : 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: root.veryNarrowDeck ? 54 : (root.phoneShort ? 68 : (root.ultraCompact ? 82 : 104))

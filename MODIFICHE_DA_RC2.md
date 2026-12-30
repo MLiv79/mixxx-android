@@ -21,7 +21,13 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   forme d’onda più alte e barre TrackSense compatte. ONYX usa jog circolari
   metallici e colori titanio e champagne. ONYX √ usa display touch rettangolari
   e colori acciaio e rubino. Il selettore delle forme d’onda permette di
-  alternare i colori dei deck e le palette di Mixxx.
+  alternare i colori dei deck e le palette di Mixxx. Ogni deck mostra insieme
+  tempo trascorso e rimanente. Il jog digitale riusa la posizione dell’orologio.
+- **Aggiornamenti dei deck** — LABARUM e le due ONYX condividono i dati
+  della traccia tra le viste per evitare di ricreare i modelli di beat e cue
+  a ogni variazione dei BPM.
+- **BEAT FX** — LABARUM e le due ONYX ricordano la scelta di aprire o chiudere
+  il pannello laterale anche dopo rotazione, cambio di skin e riavvio.
 - **LIB DOCK** — LABARUM, ONYX e ONYX √ ricordano se hai aperto o chiuso
   la libreria con LIB DOCK o HIDE, anche dopo un riavvio o una rotazione
   dello schermo.

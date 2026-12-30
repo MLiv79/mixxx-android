@@ -17,8 +17,8 @@ Item {
     property string keyText: "--"
     property double ratePercent: 0.0
 
-    readonly property var player: Mixxx.PlayerManager.getPlayer(root.group)
-    readonly property bool trackLoaded: !!(player && player.trackLoaded)
+    required property bool trackLoaded
+    required property real elapsedSeconds
     readonly property bool digital: stageStyle.digital
     readonly property bool metal: stageStyle.onyx && !digital
     readonly property int wheelSize: Math.max(44, Math.min(width, height))
@@ -62,7 +62,7 @@ Item {
     Mixxx.SpinnyPosition {
         id: spinnyPos
         group: root.group
-        visible: root.trackLoaded
+        visible: root.trackLoaded && !root.digital
     }
 
     readonly property real rpm: vinylSpeedCtrl.value > 0 ? vinylSpeedCtrl.value : 33.33
@@ -104,7 +104,8 @@ Item {
                 bpm: root.trackLoaded ? bpmCtrl.value.toFixed(2) : "--.--"
                 pitch: (root.ratePercent >= 0 ? "+" : "") + root.ratePercent.toFixed(2) + "%"
                 timeText: root.timeDisplay
-                position: root.posValid ? root.playAngle / 360 : 0.5
+                // Reuse the clock sample instead of scheduling a second frame loop.
+                position: root.trackLoaded ? (root.elapsedSeconds * root.rpm / 60) % 1 : 0.5
                 status: jogArea.scratching ? "SCRATCH" : jogArea.nudging ? "JOG"
                         : slipCtrl.value > 0 ? "SLIP" : loopCtrl.value > 0 ? "LOOP"
                         : syncLeaderCtrl.value > 0 ? "MASTER" : "BPM"

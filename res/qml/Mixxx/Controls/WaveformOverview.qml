@@ -12,7 +12,7 @@ Mixxx.WaveformOverview {
     property string playPositionMarkerColor: "white"
     property color analyzerStatusColor: "orangered"
     property bool showAnalyzerStatus: false
-    readonly property var player: Mixxx.PlayerManager.getPlayer(root.group)
+    property var player: Mixxx.PlayerManager.getPlayer(root.group)
     readonly property double playerAnalyzerProgress: root.player?.analyzerProgress ?? -1
     readonly property string analyzerStatusText: {
         if (!root.showAnalyzerStatus || !root.player?.isLoaded) {

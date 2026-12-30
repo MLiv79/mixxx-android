@@ -11,7 +11,7 @@ Rectangle {
     required property string group
     property bool slim: false
     property bool compact: false
-    readonly property var player: Mixxx.PlayerManager.getPlayer(root.group)
+    property var player: Mixxx.PlayerManager.getPlayer(root.group)
     readonly property bool trackLoaded: !!(player && player.trackLoaded)
     readonly property bool hasStructure: !!(player && player.hasTrackSense)
     readonly property bool analyzing: !!(player && player.trackSenseAnalyzing)
