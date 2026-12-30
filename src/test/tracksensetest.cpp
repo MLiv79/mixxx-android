@@ -722,6 +722,34 @@ TEST(TrackSenseTest, DetectsVerseChorusAndBridgeOfASong) {
     EXPECT_EQ(cues.back().label, QStringLiteral("Outro"));
 }
 
+TEST(TrackSenseTest, KeepsFullSongMapAndSelectsEightChronologicalPads) {
+    using Type = TrackSenseSectionType;
+    TrackSenseResult result;
+    result.sampleRate = 16000;
+    result.bpm = 120;
+    const std::vector<std::pair<Type, int>> parts = {
+            {Type::Intro, 32}, {Type::Drop, 48}, {Type::Verse, 64},
+            {Type::Chorus, 80}, {Type::Verse, 64}, {Type::Chorus, 80},
+            {Type::Bridge, 64}, {Type::Breakdown, 60}, {Type::Buildup, 8},
+            {Type::Chorus, 64}, {Type::Chorus, 64}, {Type::Outro, 32}};
+    for (const auto& [type, beats] : parts) {
+        const double start = result.totalFrames;
+        result.totalFrames += 8000 * beats;
+        result.sections.push_back({type, TrackSenseDsp::defaultLabelForType(type),
+                TrackSenseDsp::defaultColorForType(type), start, result.totalFrames, 0.5});
+    }
+    const auto cues = TrackSenseDsp::generateMagicCues(result);
+    const std::array<int, 8> selected = {0, 1, 3, 4, 5, 7, 9, 11};
+    ASSERT_EQ(selected.size(), cues.size());
+    ASSERT_EQ(parts.size(), result.sections.size());
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        EXPECT_EQ(static_cast<int>(i), cues[i].hotCueIndex);
+        EXPECT_DOUBLE_EQ(result.sections[selected[i]].startFrame, cues[i].startFrame);
+    }
+    EXPECT_EQ(QStringLiteral("Verse 2"), cues[3].label);
+    EXPECT_EQ(QStringLiteral("Chorus 3"), cues[6].label);
+}
+
 TEST(TrackSenseTest, OlderResultsAreAnalyzedAgain) {
     const QByteArray version1 = QByteArrayLiteral(
             "{\"v\":1,\"sr\":44100,\"tf\":441000,\"bpm\":120,\"bp\":8,\"fb\":0,"

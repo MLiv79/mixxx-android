@@ -107,6 +107,10 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   La versione 4 affina il Build e il rientro Vocal dopo una pausa, esclude
   le code brevi dal calcolo della frase finale e sincronizza i marcatori
   automatici di AutoDJ anche durante la scansione della libreria.
+  La versione 5 confronta le progressioni armoniche battuta per battuta
+  per riconoscere strofe e ritornelli ricorrenti. Mantiene tutte le sezioni
+  sulla forma d’onda e assegna fino a otto Hot Cue, dando meno priorità
+  ai Build brevi e ai ritornelli consecutivi.
   Sulla forma d’onda Android le bandierine blu di Intro e Outro compaiono
   solo quando AutoDJ è attivo.
   In Impostazioni → Libreria

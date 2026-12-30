@@ -653,6 +653,177 @@ void normalizeL2(double* pValues, int count) {
     }
 }
 
+// Look for a recurring harmonic sequence on the bar grid. This also
+// detects repeats separated by an odd number of bars, which cannot be
+// aligned by the four-bar blocks used for general segmentation.
+bool mapRecurringSong(const std::vector<BeatStat>& beats,
+        const std::vector<TrackSenseFrameFeature>& frames,
+        int fftSize, int offset, int first, int end, double peakLow,
+        TrackSenseResult* result) {
+    constexpr int kBar = TrackSenseDsp::kBeatsPerBar;
+    constexpr int kWindow = 12; // bars of matching harmony
+    const int bars = (end - offset) / kBar;
+    const auto existing = std::count_if(result->sections.begin(), result->sections.end(),
+            [](const auto& section) { return section.type == SectionType::Chorus; });
+    if (bars < 3 * kWindow || frames.empty() || existing >= 3) {
+        return false;
+    }
+    using Chroma = std::array<double, 12>;
+    std::vector<Chroma> harmony(bars);
+    std::size_t cursor = 0;
+    for (int bar = 0; bar < bars; ++bar) {
+        const int beat = offset + bar * kBar;
+        auto& notes = harmony[bar];
+        while (cursor < frames.size()) {
+            const auto& frame = frames[cursor];
+            const double center = frame.startFrame + fftSize / 2.0;
+            if (center >= beats[beat + kBar - 1].endFrame) {
+                break;
+            }
+            if (center >= beats[beat].startFrame) {
+                for (std::size_t k = 0; k < notes.size(); ++k) {
+                    notes[k] += frame.chroma[k];
+                }
+            }
+            ++cursor;
+        }
+        const double mean = std::accumulate(notes.begin(), notes.end(), 0.0) / notes.size();
+        for (auto& note : notes) {
+            note -= mean;
+        }
+        normalizeL2(notes.data(), static_cast<int>(notes.size()));
+    }
+    auto similarity = [&](int a, int b) {
+        return std::inner_product(harmony[a].begin(), harmony[a].end(),
+                harmony[b].begin(), 0.0);
+    };
+
+    // Prefer the beginning of a run of matches. A single repeated chord
+    // or a static pad is not enough to identify a chorus.
+    std::vector<int> choruses;
+    for (int a = 0; a + 3 * kWindow <= bars; ++a) {
+        if (offset + a * kBar < first + 32) {
+            continue;
+        }
+        int changes = 0;
+        for (int k = 1; k < kWindow; ++k) {
+            changes += similarity(a + k - 1, a + k) < 0.85;
+        }
+        if (changes < 3) {
+            continue;
+        }
+        std::vector<int> matches{a};
+        for (int b = a + kWindow; b + kWindow <= bars; ++b) {
+            double loss = 0;
+            for (int k = 0; k < kWindow && loss < 0.05 * kWindow; ++k) {
+                loss += 1.0 - similarity(a + k, b + k);
+            }
+            if (loss < 0.05 * kWindow) {
+                matches.push_back(b);
+                b += kWindow - 1;
+            }
+        }
+        if (matches.size() >= 3 && matches.size() > choruses.size()) {
+            choruses = std::move(matches);
+        }
+    }
+    if (choruses.size() <= static_cast<std::size_t>(existing)) {
+        return false;
+    }
+    // Trace the first two repeats back through their common verse.
+    // Allow a different fill in the last two bars before the chorus.
+    const int gap = choruses[1] - choruses[0];
+    int verseBars = 2;
+    while (verseBars < choruses[0] && verseBars + kWindow < gap &&
+            similarity(choruses[0] - verseBars - 1, choruses[1] - verseBars - 1) > 0.8) {
+        ++verseBars;
+    }
+    if (verseBars < 8) {
+        return false;
+    }
+    const int verseLength = verseBars * kBar;
+    const int refrainLength = (gap - verseBars) * kBar;
+    for (int& bar : choruses) {
+        bar = offset + bar * kBar;
+    }
+    const int verse = choruses.front() - verseLength;
+    const int outro = offset + ((end - offset + kBar / 2) / kBar) * kBar - 32;
+    if (verse < first + 16 || outro < choruses.back() + 16) {
+        return false;
+    }
+    auto& sections = result->sections;
+    sections.clear();
+    auto add = [&](int beat, SectionType type) {
+        sections.push_back({type, TrackSenseDsp::defaultLabelForType(type),
+                TrackSenseDsp::defaultColorForType(type), beats[beat].startFrame,
+                result->totalFrames, 0.0});
+    };
+    add(first, SectionType::Intro);
+    for (int i = offset; i + 8 < verse; i += kBar) {
+        if (i >= first + 8 &&
+                meanBand(beats, i - 8, i, &BeatStat::lowRms) < peakLow * 0.45 &&
+                meanBand(beats, i, i + 8, &BeatStat::lowRms) > peakLow * 0.75) {
+            add(i, SectionType::Drop);
+            break;
+        }
+    }
+    for (std::size_t n = 0; n < choruses.size(); ++n) {
+        const int chorus = choruses[n];
+        bool sameVerse = n < 2;
+        if (!sameVerse && chorus - choruses[n - 1] >= verseLength + 32) {
+            // A quiet bridge can start on the same chord as a verse.
+            // Check the whole progression and its rhythm, excluding fills.
+            double agreement = 0;
+            for (int k = 0; k < verseBars - 2; ++k) {
+                agreement += similarity(verse / kBar + k, chorus / kBar - verseBars + k);
+            }
+            sameVerse = agreement > 0.85 * (verseBars - 2) &&
+                    meanBand(beats, chorus - verseLength, chorus, &BeatStat::lowRms) >
+                            0.5 * meanBand(beats, verse, choruses.front(), &BeatStat::lowRms);
+        }
+        if (sameVerse) {
+            int start = chorus - verseLength;
+            // Keep the pickup when the preceding chord dies away early.
+            for (int i = start - kBar; i < start; ++i) {
+                if (beats[i].highRms < 0.6 * beats[i - 1].highRms &&
+                        beats[i].totalRms < 0.8 * beats[i - 1].totalRms) {
+                    start = i;
+                    // A falling chord may precede the vocal by several
+                    // beats. Keep the pickup at the end of that decay.
+                    while (start + 1 < chorus - verseLength &&
+                            beats[start + 1].totalRms < beats[start].totalRms) {
+                        ++start;
+                    }
+                    break;
+                }
+            }
+            add(start, SectionType::Verse);
+        } else {
+            const int bridge = choruses[n - 1] + refrainLength;
+            if (bridge + 16 <= chorus) {
+                add(bridge, SectionType::Bridge);
+                for (int i = bridge + kBar; i + 8 <= chorus; i += kBar) {
+                    if (meanBand(beats, i, i + 8, &BeatStat::lowRms) < 0.5 * peakLow) {
+                        // Include the closing accent at the start of the break.
+                        const int cut = beats[i - 1].lowAttack > 1.5 * peakLow ? i - 1 : i;
+                        add(cut, SectionType::Breakdown);
+                        for (int j = i + kBar; j + kBar <= chorus; j += kBar) {
+                            if (meanBand(beats, j, j + kBar, &BeatStat::lowRms) > 0.75 * peakLow) {
+                                add(j, SectionType::Buildup);
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        add(chorus, SectionType::Chorus);
+    }
+    add(outro, SectionType::Outro);
+    return true;
+}
+
 /// Similarity 0..1 of every pair of 4-bar blocks from harmony (chroma), timbre
 /// and level. Chroma and timbre are centered on the track average, so the
 /// comparison shows how the blocks differ, not what they share.
@@ -1452,7 +1623,10 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
         const bool immediate = first == 0 && firstFrame < m_sampleRate * 60.0 / bpm &&
                 m_hops.front().totalRms >= refPeakTotal * 0.12;
         const double start = immediate ? 0.0 : firstFrame;
-        if (!danceStyle || !mapDancePhrases(beatStats, first, end, refPeakLow, &result)) {
+        const bool mapped = danceStyle &&
+                mapDancePhrases(beatStats, first, end, refPeakLow, &result);
+        if (!mapped && !mapRecurringSong(beatStats, m_frames, m_fftSize,
+                               downbeatOffset, first, end, refPeakLow, &result)) {
             auto& sections = result.sections;
             while (sections.size() > 1 && sections[1].startFrame <= start) {
                 sections.erase(sections.begin());
@@ -1523,13 +1697,22 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(const TrackSens
     for (std::size_t i = 0; i < result.sections.size(); ++i) {
         const TrackSenseSectionType type = result.sections[i].type;
         const int occurrence = seen[static_cast<std::size_t>(type)]++;
-        // When there are more sections than pads: the first drop/chorus,
-        // the ends and the first build first, repeats of verses last
+        // Rank transitions independently of the complete waveform map.
+        // Keep the first return to a verse after a chorus. A short build
+        // and a repeated chorus with no intervening section are secondary.
+        const auto& section = result.sections[i];
+        const double durationBeats = (section.endFrame - section.startFrame) *
+                result.bpm / (60.0 * result.sampleRate);
+        const bool afterChorus = i > 0 &&
+                result.sections[i - 1].type == TrackSenseSectionType::Chorus;
         int priority = 40 - occurrence;
         switch (type) {
         case TrackSenseSectionType::Drop:
         case TrackSenseSectionType::Chorus:
             priority = occurrence == 0 ? 100 : 80 - occurrence;
+            if (afterChorus && type == TrackSenseSectionType::Chorus) {
+                priority = 55;
+            }
             break;
         case TrackSenseSectionType::Intro:
             priority = 95;
@@ -1539,12 +1722,18 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(const TrackSens
             break;
         case TrackSenseSectionType::Buildup:
             priority = occurrence == 0 ? 85 : 60 - occurrence;
+            if (durationBeats < 12.0) {
+                priority = 45;
+            }
             break;
         case TrackSenseSectionType::Breakdown:
             priority = occurrence == 0 ? 75 : 50 - occurrence;
             break;
         case TrackSenseSectionType::Verse:
             priority = occurrence == 0 ? 70 : 45 - occurrence;
+            if (afterChorus) {
+                priority = 74 - occurrence;
+            }
             break;
         case TrackSenseSectionType::Bridge:
             priority = 65;
@@ -1555,21 +1744,26 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(const TrackSens
     std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
         return a.priority > b.priority;
     });
-    if (candidates.size() > kMaxCues) {
-        candidates.resize(kMaxCues);
+    // Filter duplicates before truncating so a rejected cue frees its pad.
+    std::vector<Candidate> selected;
+    for (const auto& candidate : candidates) {
+        const double frame = result.sections[candidate.section].startFrame;
+        if (std::none_of(selected.begin(), selected.end(), [&](const auto& other) {
+                    return std::abs(result.sections[other.section].startFrame - frame) <
+                            result.sampleRate * 0.5;
+                })) {
+            selected.push_back(candidate);
+            if (selected.size() == kMaxCues) {
+                break;
+            }
+        }
     }
+    candidates = std::move(selected);
     std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
         return a.section < b.section;
     });
     for (const auto& candidate : candidates) {
         const auto& section = result.sections[candidate.section];
-        // Two cues within half a second would be the same
-        const bool duplicate = std::any_of(cues.begin(), cues.end(), [&](const auto& existing) {
-            return std::abs(existing.startFrame - section.startFrame) < result.sampleRate * 0.5;
-        });
-        if (duplicate) {
-            continue;
-        }
         const bool namedVerse = section.type == TrackSenseSectionType::Verse &&
                 (section.label == QStringLiteral("Groove") || section.label == QStringLiteral("Vocal"));
         QString label = namedVerse ? section.label : defaultLabelForType(section.type);
