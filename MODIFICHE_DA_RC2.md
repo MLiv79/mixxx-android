@@ -83,9 +83,12 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   gli altri deck.
 - **TrackSense Smart** — Corretto un riallineamento che poteva spostare gli
   Hot Cue automatici di un beat. Migliorato il riconoscimento del primo beat
-  della battuta nei brani con attacco sfalsato. La versione 2 cerca cambi
-  persistenti di energia e bassi entro sette beat da ciascun confine interno
-  tra sezioni per posizionare gli Hot Cue. In Impostazioni → Libreria
+  della battuta nei brani con attacco sfalsato. La versione 3 conserva
+  l’Intro a zero se la musica parte subito e scarta gli attacchi molto deboli.
+  Nei brani dance con più drop prolungati usa le variazioni di bassi e timbro
+  per distinguere i Break dai passaggi brevi, aggiunge le etichette Groove
+  e Vocal e cerca l’Outro 8, 16 o 32 battute prima della fine del ritmo.
+  In Impostazioni → Libreria
   si possono analizzare tutti i brani, solo quelli senza analisi o anche
   quelli con una versione precedente dell’algoritmo. La scansione mostra
   i progressi e si può interrompere senza perdere i risultati completati.

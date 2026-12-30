@@ -148,7 +148,7 @@ void AnalyzerTrackSense::applyStructureToTrack(
     // customized them manually.
     for (const auto& sec : result.sections) {
         if (sec.type == analyzer::TrackSenseSectionType::Intro && sec.endFrame > sec.startFrame) {
-            const double startF = snapToGrid(sec.startFrame);
+            const double startF = sec.startFrame == 0.0 ? 0.0 : snapToGrid(sec.startFrame);
             const double endF = snapToGrid(sec.endFrame);
             CuePointer pIntro = pTrack->findCueByType(CueType::Intro);
             if (!pIntro) {
@@ -231,7 +231,7 @@ void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         // The DSP already chose the downbeat. The first beat in the file
         // may be a pickup, so it cannot define the phase of a second bar grid.
         auto position = audio::FramePos(mc.startFrame);
-        if (pBeats) {
+        if (pBeats && mc.startFrame > 0.0) {
             const auto closest = pBeats->findClosestBeat(position);
             if (closest.isValid()) {
                 position = closest;

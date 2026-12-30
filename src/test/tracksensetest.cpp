@@ -221,6 +221,32 @@ TEST(TrackSenseTest, MagicCuesFollowLocalTransitionsOffThePhraseGrid) {
     }
 }
 
+TEST(TrackSenseTest, SkipsQuietLeadAndReservesEightBarsBeforeHardStop) {
+    constexpr int sampleRate = 16000;
+    constexpr int framesPerBeat = sampleRate / 2;
+    constexpr int stop = 256;
+    std::vector<float> pcm((stop + 16) * framesPerBeat);
+    for (int i = 0; i < static_cast<int>(pcm.size()); ++i) {
+        const int beat = i / framesPerBeat;
+        const double phase = kTwoPi * i / sampleRate;
+        const bool bass = (beat >= 80 && beat < 144) || (beat >= 192 && beat < stop);
+        const double lead = beat < 5 ? 0.003 : (beat >= stop ? 0.01 : 0.15);
+        pcm[i] = static_cast<float>(lead * std::sin(440 * phase) +
+                (bass ? 0.55 * std::sin(60 * phase) : 0.0));
+    }
+    TrackSenseDsp dsp;
+    dsp.initialize(sampleRate, 1, pcm.size());
+    dsp.processSamples(pcm.data(), static_cast<int>(pcm.size()));
+    const auto result = dsp.finalize(nullptr, 120.0, 0.0);
+    const auto cues = TrackSenseDsp::generateMagicCues(result);
+    const std::array<int, 6> expected = {5, 48, 80, 144, 192, 224};
+    ASSERT_EQ(expected.size(), cues.size());
+    for (std::size_t i = 0; i < cues.size(); ++i) {
+        EXPECT_EQ(expected[i] * framesPerBeat, cues[i].startFrame);
+        EXPECT_EQ(static_cast<int>(i), cues[i].hotCueIndex);
+    }
+}
+
 TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -354,6 +380,23 @@ TEST(TrackSenseTest, TransitionCostFavorsHarmonicAndBpmMatches) {
 
     EXPECT_LT(exactMatch, adjacentKey);
     EXPECT_LT(adjacentKey, clashAndBpmGap);
+}
+
+TEST(TrackSenseTest, ImmediateIntroSurvivesSavingWithOffsetGrid) {
+    const auto pTrack = Track::newTemporary();
+    ASSERT_TRUE(pTrack->trySetBeats(mixxx::Beats::fromConstTempo(
+            mixxx::audio::SampleRate(44100),
+            mixxx::audio::FramePos(2200.0),
+            mixxx::Bpm(120.0))));
+    TrackSenseResult result;
+    result.sampleRate = 44100;
+    result.totalFrames = 32 * result.sampleRate;
+    result.sections.push_back({TrackSenseSectionType::Intro,
+            QStringLiteral("Intro"), 0x10B981, 0.0, result.totalFrames, 1.0});
+    mixxx::AnalyzerTrackSense::applyStructureToTrack(pTrack, result, true);
+    const auto pCue = pTrack->findHotcueByIndex(0);
+    ASSERT_TRUE(pCue);
+    EXPECT_DOUBLE_EQ(0.0, pCue->getPosition().value());
 }
 
 TEST(TrackSenseTest, SavedMagicCuesKeepTheDetectedBarPhase) {
