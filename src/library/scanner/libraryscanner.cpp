@@ -697,10 +697,10 @@ void LibraryScanner::slotAddNewTrack(const QString& trackPath) {
     // For statistics tracking and to detect moved tracks
     TrackPointer pTrack = m_trackDao.addTracksAddFile(
             trackPath,
-            false);
+            false,
+            TrackDAO::kMinimumScanSeconds);
     if (!pTrack) {
-        // This happens only when there is an issue with the database which
-        // has been logged already. No need for yet another warning here.
+        // Filtered out or failed to import.
         return;
     }
 

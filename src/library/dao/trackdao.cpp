@@ -872,7 +872,8 @@ TrackId TrackDAO::addTracksAddTrack(const TrackPointer& pTrack, bool unremove) {
 
 TrackPointer TrackDAO::addTracksAddFile(
         const QString& filePath,
-        bool unremove) {
+        bool unremove,
+        int minimumSeconds) {
     const auto fileAccess = mixxx::FileAccess(mixxx::FileInfo(filePath));
     // Check that track is a supported extension.
     // TODO(uklotzde): The following check can be skipped if
@@ -949,6 +950,9 @@ TrackPointer TrackDAO::addTracksAddFile(
         // if parsing the metadata from file succeeded or failed.
     }
 
+    if (minimumSeconds > 0 && pTrack->getDuration() < minimumSeconds) {
+        return {};
+    }
     const TrackId newTrackId = addTracksAddTrack(pTrack, unremove);
     if (!newTrackId.isValid()) {
         kLogger.warning() << "addTracksAddTrack:"

@@ -70,7 +70,7 @@ Category {
 
     function removeFolder(path) {
         if (Mixxx.MobileLibrary && Mixxx.MobileLibrary.removeSourcePath) {
-            Mixxx.MobileLibrary.removeSourcePath(path);
+            if (root.isScanning || !Mixxx.MobileLibrary.removeSourcePath(path)) return;
             Mixxx.Library.rescanLibrary();
             root.refreshSources();
         }
@@ -183,7 +183,7 @@ Category {
                     }
 
                     Text {
-                        text: qsTr("Choose the folders on your device where you keep your music. Mixxx will watch them and index the tracks it finds automatically.")
+                        text: qsTr("Choose the folders on your device where you keep your music. Mixxx automatically indexes tracks lasting at least 30 seconds. Removing a folder hides its tracks without deleting files.")
                         font.pixelSize: 11
                         color: "#90a4ae"
                         wrapMode: Text.WordWrap
@@ -253,7 +253,8 @@ Category {
                                         normalColor: "#ff8a80"
                                         font.bold: true
                                         font.pixelSize: 10
-                                        text: qsTr("🗑 Remove")
+                                        enabled: !root.isScanning
+                                        text: qsTr("Remove")
                                         onClicked: {
                                             root.removeFolder(modelData.path);
                                         }

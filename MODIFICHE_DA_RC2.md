@@ -145,6 +145,10 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ### App e cartelle Android
 
+- **Scansione musicale** — La scansione automatica importa brani di almeno
+  30 secondi. Rimuovere una cartella nasconde le tracce senza cancellare i file.
+  Riaggiungerla ripristina i brani che rispettano la soglia e lascia nascoste
+  le tracce escluse manualmente.
 - **Versione** (`671e14ea38`) — Integrazione della RC2 nel ramo e versione
   Android `1.13.0-rc2-manu.1` con codice `31`. Controllata la creazione
   di `.nomedia` nella cartella QML esterna.

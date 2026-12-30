@@ -30,6 +30,11 @@ class TrackRecord;
 class TrackDAO : public QObject, public virtual DAO, public virtual GlobalTrackCacheRelocator {
     Q_OBJECT
   public:
+#ifdef Q_OS_ANDROID
+    static constexpr int kMinimumScanSeconds = 30;
+#else
+    static constexpr int kMinimumScanSeconds = 0;
+#endif
 
     enum class ResolveTrackIdFlag : int {
         ResolveOnly = 0,
@@ -168,7 +173,8 @@ class TrackDAO : public QObject, public virtual DAO, public virtual GlobalTrackC
             bool unremove);
     TrackPointer addTracksAddFile(
             const QString& filePath,
-            bool unremove);
+            bool unremove,
+            int minimumSeconds = 0);
     void addTracksFinish(bool rollback = false);
 
     bool updateTrack(const Track& track) const;

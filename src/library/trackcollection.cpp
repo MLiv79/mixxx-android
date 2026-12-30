@@ -1,5 +1,8 @@
 #include "library/trackcollection.h"
 
+#include <QSqlError>
+#include <QSqlQuery>
+
 #include "library/basetrackcache.h"
 #include "library/trackset/crate/crate.h"
 #include "moc_trackcollection.cpp"
@@ -12,6 +15,64 @@
 namespace {
 
 mixxx::Logger kLogger("TrackCollection");
+
+#ifdef Q_OS_ANDROID
+// Keep folder removal distinct from manually hiding tracks. The marker must
+// survive restarts, but expires if a track is restored separately or purged.
+bool collectFolderTracks(const QSqlDatabase& db,
+        const mixxx::FileInfo& root,
+        bool restoring,
+        QList<TrackId>* ids) {
+    QSqlQuery query(db);
+    if (!query.exec(QStringLiteral(
+                "CREATE TABLE IF NOT EXISTS android_folder_hidden (track_id INTEGER PRIMARY KEY)")) ||
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER IF NOT EXISTS android_folder_restore "
+                "AFTER UPDATE OF mixxx_deleted ON library WHEN NEW.mixxx_deleted=0 "
+                "BEGIN DELETE FROM android_folder_hidden WHERE track_id=NEW.id; END")) ||
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER IF NOT EXISTS android_folder_purge AFTER DELETE ON library "
+                "BEGIN DELETE FROM android_folder_hidden WHERE track_id=OLD.id; END"))) {
+        return false;
+    }
+
+    QString prefix = root.location();
+    if (!prefix.endsWith('/')) {
+        prefix += '/';
+    }
+    QString sql = QStringLiteral(
+            "SELECT l.id FROM library l JOIN track_locations t ON t.id=l.location "
+            "WHERE instr(t.location, :prefix)=1 AND ");
+    sql += restoring ? QStringLiteral(
+            "l.id IN (SELECT track_id FROM android_folder_hidden) AND l.duration >= :minimum")
+                     : QStringLiteral("l.mixxx_deleted=0");
+    if (!query.prepare(sql)) {
+        return false;
+    }
+    query.bindValue(QStringLiteral(":prefix"), prefix);
+    if (restoring) {
+        query.bindValue(QStringLiteral(":minimum"), TrackDAO::kMinimumScanSeconds);
+    }
+    if (!query.exec()) {
+        return false;
+    }
+    while (query.next()) {
+        ids->append(TrackId(query.value(0)));
+    }
+    if (query.lastError().isValid()) {
+        return false;
+    }
+    if (!restoring && !ids->isEmpty()) {
+        if (!query.prepare(QStringLiteral(
+                    "INSERT OR IGNORE INTO android_folder_hidden(track_id) ") + sql)) {
+            return false;
+        }
+        query.bindValue(QStringLiteral(":prefix"), prefix);
+        return query.exec();
+    }
+    return true;
+}
+#endif
 
 } // anonymous namespace
 
@@ -159,9 +220,24 @@ DirectoryDAO::AddResult TrackCollection::addDirectory(const mixxx::FileInfo& roo
     SqlTransaction transaction(m_database);
     DirectoryDAO::AddResult result = m_directoryDao.addDirectory(rootDir);
     switch (result) {
-    case DirectoryDAO::AddResult::Ok:
-        transaction.commit();
+    case DirectoryDAO::AddResult::Ok: {
+#ifdef Q_OS_ANDROID
+        QList<TrackId> ids;
+        if (!collectFolderTracks(m_database, rootDir, true, &ids) ||
+                (!ids.isEmpty() && !m_trackDao.unhideTracks(ids))) {
+            return DirectoryDAO::AddResult::SqlError;
+        }
+#endif
+        if (!transaction.commit()) {
+            return DirectoryDAO::AddResult::SqlError;
+        }
+#ifdef Q_OS_ANDROID
+        if (!ids.isEmpty()) {
+            m_trackDao.afterUnhidingTracks(ids);
+        }
+#endif
         break;
+    }
     case DirectoryDAO::AddResult::AlreadyWatching:
     case DirectoryDAO::AddResult::InvalidOrMissingDirectory:
     case DirectoryDAO::AddResult::UnreadableDirectory:
@@ -180,9 +256,24 @@ DirectoryDAO::RemoveResult TrackCollection::removeDirectory(const mixxx::FileInf
     SqlTransaction transaction(m_database);
     DirectoryDAO::RemoveResult result = m_directoryDao.removeDirectory(rootDir);
     switch (result) {
-    case DirectoryDAO::RemoveResult::Ok:
-        transaction.commit();
+    case DirectoryDAO::RemoveResult::Ok: {
+#ifdef Q_OS_ANDROID
+        QList<TrackId> ids;
+        if (!collectFolderTracks(m_database, rootDir, false, &ids) ||
+                (!ids.isEmpty() && !m_trackDao.hideTracks(ids))) {
+            return DirectoryDAO::RemoveResult::SqlError;
+        }
+#endif
+        if (!transaction.commit()) {
+            return DirectoryDAO::RemoveResult::SqlError;
+        }
+#ifdef Q_OS_ANDROID
+        if (!ids.isEmpty()) {
+            m_trackDao.afterHidingTracks(ids);
+        }
+#endif
         break;
+    }
     case DirectoryDAO::RemoveResult::NotFound:
     case DirectoryDAO::RemoveResult::SqlError:
         break;
