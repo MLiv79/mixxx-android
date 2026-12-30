@@ -36,6 +36,7 @@
 #include "library/rekordbox/rekordboxplaylistcopy.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
+#include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "mixer/sampler.h"
 #include "moc_qmlmobilelibraryproxy.cpp"
@@ -45,6 +46,7 @@
 #include "sources/soundsourceproxy.h"
 #include "track/cue.h"
 #include "track/track.h"
+#include "track/trackref.h"
 #include "util/androidbackup.h"
 #include "util/assert.h"
 #include "util/cmdlineargs.h"
@@ -423,6 +425,50 @@ void QmlMobileLibraryProxy::analyzeTracksMatching(
     if (!tracks.isEmpty()) {
         emit QmlLibraryProxy::get() -> analyzeTracks(tracks);
     }
+}
+
+QString QmlMobileLibraryProxy::deleteTrackFile(
+        QAbstractItemModel* pTrackList, int row, const QUrl& expectedUrl) {
+    auto* model = qobject_cast<QmlLibraryTrackListModel*>(pTrackList);
+    auto* manager = trackCollectionManager();
+    if (!model || !manager || !manager->internalCollection() ||
+            !model->hasCapabilities(TrackModel::Capability::Hide) ||
+            row < 0 || row >= model->rowCount() || !expectedUrl.isLocalFile() ||
+            model->getUrl(row) != expectedUrl) {
+        return tr("The selection changed. Select the track again.");
+    }
+    const QString path = expectedUrl.toLocalFile();
+    const QFileInfo file(path);
+    if (!file.isAbsolute() || !file.isFile() || file.isSymLink() ||
+            !SoundSourceProxy::isFileNameSupported(file.fileName())) {
+        return tr("This is not an available local audio file.");
+    }
+
+    // Recheck the library ID and location after the confirmation dialog.
+    auto* source = dynamic_cast<TrackModel*>(model->sourceModel());
+    if (!source) {
+        return tr("This source does not support deleting files.");
+    }
+    const auto id = source->getTrackId(model->sourceModel()->index(row, 0));
+    const auto& dao = manager->internalCollection()->getTrackDAO();
+    if (!id.isValid() || dao.getTrackLocation(id) != path) {
+        return tr("The track location changed. Select the track again.");
+    }
+    if (PlayerInfo::instance().isFileLoaded(path) ||
+            PlayerInfo::instance().isFileLoaded(file.canonicalFilePath())) {
+        return tr("Unload this track from all decks, samplers and preview before deleting it.");
+    }
+    const auto ref = TrackRef::fromFilePath(path, id);
+    QFile audio(path);
+    if (!audio.remove()) {
+        return tr("Could not delete the file: %1").arg(audio.errorString());
+    }
+    manager->purgeTracks({ref});
+    emit trackFileDeleted(file.fileName());
+    if (!dao.getTrackLocation(id).isEmpty()) {
+        return tr("The file was deleted, but its library entry could not be removed.");
+    }
+    return {};
 }
 
 QVariant QmlMobileLibraryProxy::hiddenTracks() const {

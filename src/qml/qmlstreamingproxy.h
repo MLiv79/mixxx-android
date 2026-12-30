@@ -211,6 +211,7 @@ class QmlStreamingProxy : public QObject {
     void playlistImportFinished(bool success, const QString& service, const QString& playlistTitle, const QVariantList& tracks, const QString& errorString);
 
     void downloadProgress(const QString& trackId, qreal progress, qint64 bytesReceived, qint64 bytesTotal);
+    void downloadImportFailed(const QString& path);
     void downloadFinished(const QString& trackId, const QString& localPath, const QString& targetDeck, bool autoPlay);
     void downloadFailed(const QString& trackId, const QString& errorMessage);
 
@@ -278,6 +279,10 @@ class QmlStreamingProxy : public QObject {
             const QString& targetDeck,
             bool autoPlay,
             bool allowMatching);
+    void finishDownload(const QString& trackId,
+            const QString& path,
+            const QString& targetDeck,
+            bool autoPlay);
     bool loadIntoDeck(
             const QString& localPath,
             const QString& targetDeck,

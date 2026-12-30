@@ -57,7 +57,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   RC2 e Fissa. Sul deck 2 si può attivare il contatore FPS semplice o esteso,
   con modalità attiva, eventuale dimezzamento e tempo massimo per fotogramma.
   Il contatore esteso mostra anche FPS dell’interfaccia, frequenza e ritardo
-  del timer. Evitati risvegli ripetuti per lo stesso fotogramma.
+  del timer, tempi delle fasi di rendering e sincronizzazione dei due deck.
+  Cambiare solo la modalità FPS o la diagnostica conserva il renderer corrente.
+  Evitati risvegli ripetuti per lo stesso fotogramma.
 - **Zoom** (`31fd162499`) — Corretto il salvataggio dello zoom predefinito.
   Il cursore accetta valori interi da 1 a 10.
 
@@ -126,6 +128,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   lasciando il file sul dispositivo. Dalle impostazioni si possono ripristinare
   uno o tutti i brani. Per reinserirli nelle playlist occorre aggiungerli
   manualmente. Se l’operazione fallisce, la vista conserva le righe.
+- **Eliminazione definitiva** — Il menu della traccia permette di cancellare
+  il file locale dopo conferma del percorso. I brani caricati sono protetti.
 - **Durata** (`b195fdb92a`) — Nuova colonna nella libreria Android e Booth.
   La visibilità delle colonne si adatta alla larghezza dello schermo.
 - **Download Deezer** (`b4ae5e1f0f`) — Salvataggio condiviso in
@@ -133,7 +137,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   e riconoscimento dei vecchi nomi. I nuovi nomi includono ID e formato.
   Il pulsante tra D1 e D2 scarica senza caricare il brano su un deck e mostra
   il dischetto a download completato. La lista mantiene la posizione anche
-  quando si usa D1 o D2.
+  quando si usa D1 o D2. I nuovi download nella cartella condivisa vengono
+  aggiunti automaticamente alla libreria.
 
 ### App e cartelle Android
 

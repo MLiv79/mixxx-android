@@ -593,8 +593,11 @@ Item {
                     fpsBadge.reduced = sample[4];
                     if (fpsBadge.extended && elapsed > 0) {
                         fpsBadge.diagnostics = "UI " + Math.round(fpsBadge.uiFrames * 1000 / elapsed)
-                                + "   Timer " + Math.round((sample[6] - previous[6]) * 1000 / elapsed)
-                                + "/s   +" + Math.round(sample[7]) + " ms";
+                                + "   Ctrl " + Math.round((sample[6] - previous[6]) * 1000 / elapsed)
+                                + "/s   +" + Math.round(sample[7]) + " ms"
+                                + "\nPre " + sample[8] + "  Sync " + sample[9]
+                                + "  Draw " + sample[10] + "  End " + sample[11] + " ms"
+                                + "\nSync D1 " + sample[12] + " ms   D2 " + sample[13] + " ms";
                     }
                     fpsBadge.uiFrames = 0;
                     previous = sample;

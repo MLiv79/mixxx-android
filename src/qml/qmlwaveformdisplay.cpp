@@ -396,6 +396,7 @@ void QmlWaveformDisplay::slotFrameSwapped() {
         updateFrameInterval();
     }
     requestUpdateAtFrameRate();
+    frameclock::dispatchFrameControls();
 }
 
 void QmlWaveformDisplay::updateFrameInterval() {
@@ -474,6 +475,7 @@ void QmlWaveformDisplay::geometryChange(const QRectF& newGeometry, const QRectF&
 }
 
 QSGNode* QmlWaveformDisplay::updatePaintNode(QSGNode* node, UpdatePaintNodeData*) {
+    const auto syncStart = frameclock::beginDeckSync();
     if (m_dirtyFlag.testFlag(DirtyFlag::Window)) {
         delete node;
         node = nullptr;
@@ -570,6 +572,9 @@ QSGNode* QmlWaveformDisplay::updatePaintNode(QSGNode* node, UpdatePaintNodeData*
         pRenderer->update();
     }
 
+    if (syncStart) {
+        frameclock::endDeckSync(getGroup(), syncStart);
+    }
     return pClipNode;
 }
 

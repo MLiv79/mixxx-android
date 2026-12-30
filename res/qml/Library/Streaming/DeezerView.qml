@@ -245,6 +245,20 @@ Item {
     Component.onDestruction: root.stopPreview()
 
     Connections {
+        target: Mixxx.MobileLibrary
+
+        function onTrackFileDeleted(fileName) {
+            // A second format or a legacy cached copy may still exist.
+            const match = /(?:\[deezer_(-?\d+)(?:_[^\]]+)?\]|^deezer_(-?\d+))\.[^.]+$/i.exec(fileName);
+            if (match) {
+                const id = match[1] || match[2];
+                if (typeof root.downloads[id] !== "number")
+                    root.setDownloadState(id, Mixxx.StreamingManager.isTrackCached("deezer", id) ? "saved" : "missing");
+            }
+        }
+    }
+
+    Connections {
         target: Mixxx.StreamingManager
 
         function onDeezerPreviewProgress(position) {
@@ -293,6 +307,10 @@ Item {
             root.statusMessage = targetDeck
                     ? qsTr("Track ready and loaded into %1").arg(targetDeck === "[Channel1]" ? qsTr("Deck 1") : qsTr("Deck 2"))
                     : qsTr("Track downloaded");
+        }
+
+        function onDownloadImportFailed(path) {
+            root.statusMessage = qsTr("Downloaded, but could not add to the library: %1").arg(path);
         }
 
         function onDownloadFailed(trackId, errorMessage) {

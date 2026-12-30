@@ -5,6 +5,8 @@
 #include <chrono>
 #include <functional>
 
+class QQuickWindow;
+
 namespace mixxx {
 namespace qml {
 
@@ -24,12 +26,15 @@ namespace qml {
 namespace frameclock {
 
 /// Sets the refresh period of the display and the frame rate wanted. From 60
-/// fps on, the interval of the grid is one period, or two while the device
-/// can't draw a frame on every refresh (see frameShown()); below, the whole
+/// fps on, the interval of the grid is one period. Only Original (RC2)
+/// may use two periods (see frameShown()). Below 60 fps, use the whole
 /// number of periods closest to the frame rate, not faster.
 enum class Pacing { Optimized, Original, Fixed };
 void setDisplay(std::chrono::microseconds refreshPeriod, int frameRate, Pacing pacing);
 QVariantList frameStats();
+void observeFramePhases(QQuickWindow* window, QObject* context);
+qint64 beginDeckSync();
+void endDeckSync(const QString& group, qint64 start);
 /// The interval of the grid
 std::chrono::microseconds frameInterval();
 /// The refresh period of the display
@@ -45,6 +50,9 @@ void frameShown();
 /// render thread: the ticks are counted from it, so that the waveforms move
 /// at a steady pace whatever else draws frames in between
 void tickShown();
+
+/// Called on the GUI thread after a frame to publish pending AUTO controls.
+void dispatchFrameControls();
 
 /// Milliseconds (at least 1) until the first tick of the grid that is at
 /// least minDelay away and after the last frame shown

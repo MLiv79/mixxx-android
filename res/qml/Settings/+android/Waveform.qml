@@ -11,6 +11,7 @@ Category {
     id: root
 
     property bool dirty: false
+    property bool rendererSettingsDirty: false
     label: qsTr("Waveforms")
     readonly property string graphicsApiName: {
         switch (GraphicsInfo.api) {
@@ -77,13 +78,16 @@ Category {
         stemDisplayModeInput.selected = Mixxx.Config.waveformStemSplitTracks ? "stacked" : "overlap";
         cachingInput.selected = Mixxx.Config.waveformCachingEnabled ? "on" : "off";
         generateWithAnalysisInput.selected = Mixxx.Config.waveformGenerationWithAnalysisEnabled ? "on" : "off";
+        root.rendererSettingsDirty = false;
         root.dirty = false;
     }
     function markDirty() {
+        root.rendererSettingsDirty = true;
         if (!root.dirty)
             root.dirty = true;
     }
     function reset() {
+        root.rendererSettingsDirty = true;
         overviewTypeInput.currentIndex = 2;
         overviewStereoInput.selected = "on";
         overviewMinuteMarkersInput.selected = "on";
@@ -122,6 +126,14 @@ Category {
         root.dirty = true;
     }
     function save() {
+        // Reapplying even an unchanged frame rate rebuilds the scene graph.
+        // A pacing/diagnostics change must leave the current renderer intact.
+        if (!root.rendererSettingsDirty) {
+            Mixxx.Config.waveformPacing = pacingInput.options.indexOf(pacingInput.selected);
+            Mixxx.Config.waveformFpsOverlay = fpsOverlayInput.options.indexOf(fpsOverlayInput.selected);
+            root.dirty = false;
+            return;
+        }
         Mixxx.Config.waveformOverviewType = overviewTypeInput.currentIndex;
         Mixxx.Config.waveformOverviewStereo = overviewStereoInput.selected === "on";
         Mixxx.Config.waveformOverviewMinuteMarkers = overviewMinuteMarkersInput.selected === "on";
@@ -361,7 +373,7 @@ Category {
                     id: pacingInput
                     options: [qsTr("Ottimizzata"), "RC2", qsTr("Fissa")]
                     maxWidth: Math.max(1, root.width * 0.55)
-                    onSelectedChanged: root.markDirty()
+                    onSelectedChanged: root.dirty = true
                 }
             }
             RowLayout {
@@ -373,7 +385,7 @@ Category {
                     id: fpsOverlayInput
                     options: ["Off", "FPS", qsTr("Esteso")]
                     maxWidth: Math.max(1, root.width * 0.55)
-                    onSelectedChanged: root.markDirty()
+                    onSelectedChanged: root.dirty = true
                 }
             }
             RowLayout {

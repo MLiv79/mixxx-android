@@ -8,6 +8,7 @@
 #include <QQmlEngineExtensionPlugin>
 #include <QQmlError>
 #include <QQuickStyle>
+#include <QPointer>
 #include <QQuickWindow>
 #include <QTextDocument>
 #include <memory>
@@ -24,6 +25,7 @@
 #include "qml/asyncimageprovider.h"
 #include "qml/qmlapplicationproxy.h"
 #include "qml/qmlconfigproxy.h"
+#include "qml/qmlframeclock.h"
 #include "qml/qmlcoreservices.h"
 #include "effects/effectsmanager.h"
 #include "qml/qmldlgpreferencesproxy.h"
@@ -631,6 +633,20 @@ QmlApplication::QmlApplication(
 
 void QmlApplication::slotWindowChanged(QQuickWindow* window) {
     if (window) {
+        if (auto* config = qobject_cast<QmlConfigProxy*>(QmlConfigProxyBase::s_pInstance)) {
+            auto updateProbe = [window, config, probe = QPointer<QObject>()]() mutable {
+                if (config->waveformFpsOverlay() == 2) {
+                    if (!probe) {
+                        probe = new QObject(window);
+                        frameclock::observeFramePhases(window, probe);
+                    }
+                } else {
+                    delete probe.data();
+                }
+            };
+            updateProbe();
+            connect(config, &QmlConfigProxy::waveformFpsOverlayChanged, window, updateProbe);
+        }
         connect(window,
                 &QQuickWindow::afterFrameEnd,
                 this,

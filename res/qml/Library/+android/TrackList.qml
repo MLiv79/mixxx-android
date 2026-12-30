@@ -42,6 +42,60 @@ Rectangle {
         }
     }
 
+    Dialog {
+        id: deleteFileDialog
+
+        property int trackRow: -1
+        property url trackUrl
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(460, parent.width - 32)
+        modal: true
+        title: qsTr("Permanently delete this file?")
+        contentItem: Label {
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: qsTr("The audio file will be deleted from the device and removed from the library, playlists and crates. This cannot be undone.")
+                    + "\n\n" + decodeURIComponent(deleteFileDialog.trackUrl.toString().replace(/^file:\/\//, ""))
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: qsTr("Delete permanently")
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    const error = Mixxx.MobileLibrary.deleteTrackFile(
+                            root.model, deleteFileDialog.trackRow, deleteFileDialog.trackUrl);
+                    deleteFileDialog.close();
+                    if (error) {
+                        deletionError.message = error;
+                        deletionError.open();
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: deletionError
+        property string message
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(420, parent.width - 32)
+        modal: true
+        title: qsTr("Delete track")
+        standardButtons: Dialog.Ok
+        contentItem: Label {
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: deletionError.message
+        }
+    }
+
     // Shows that the controller's browse knob moves through this list
     property bool highlighted: false
     // The name of the playlist, crate or folder shown, if known
@@ -372,6 +426,12 @@ Rectangle {
         function openPlaylistPicker(url) {
             playlistPopup.openFor(url);
         }
+        function confirmFileDeletion(trackRow, trackUrl) {
+            deleteFileDialog.trackRow = trackRow;
+            deleteFileDialog.trackUrl = trackUrl;
+            deleteFileDialog.open();
+        }
+
         function confirmTrackRemoval(trackRow, trackUrl) {
             removeTrackDialog.trackRow = trackRow;
             removeTrackDialog.trackUrl = trackUrl;
