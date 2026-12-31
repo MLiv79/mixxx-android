@@ -78,11 +78,11 @@ bool WaveformRenderBeat::preprocessInner() {
     }
 
 #ifndef __SCENEGRAPH__
-    int alpha = m_waveformRenderer->getBeatGridAlpha();
-    if (alpha == 0) {
+    const int alphaPercent = m_waveformRenderer->getBeatGridAlpha();
+    if (alphaPercent == 0) {
         return false;
     }
-    m_color.setAlphaF(alpha / 100.0f);
+    m_color.setAlphaF(alphaPercent / 100.0f);
 #endif
 
     if (!m_color.alpha()) {

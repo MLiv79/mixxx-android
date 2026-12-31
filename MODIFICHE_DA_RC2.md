@@ -100,6 +100,7 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Beatgrid sulla waveform Android** — Il primo beat di ogni battuta è
   bianco, con linee azzurre ogni 8 battute e oro ogni 16. Ogni 32 battute
   la linea è più marcata e mostra il numero della battuta se c’è spazio.
+  Risolto il conflitto tra le variabili dell’opacità che bloccava la compilazione Android.
 - **Griglia ritmica Android** — Per i brani a tempo costante, gli attacchi
   ricorrenti della cassa guidano la stima del primo beat e dei BPM. Se manca
   una pulsazione regolare nell’intro, l’analisi rapida estende una volta il campione.
