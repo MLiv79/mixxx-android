@@ -90,10 +90,53 @@ dj.masterPfl(0, 2, 0);
 assert.equal(engine.getValue("[Master]", "headMix"), 1);
 dj.masterPfl(3, 2, 127);
 assert.equal(engine.getValue("[Master]", "headMix"), -0.3);
+const assistant = "[MusicAssistant]";
+for (const [address, name] of [[0x9000, "energyPush"], [0x9001, "assistant"],
+    [0xB001, "moveLibrary"], [0xB002, "fastBrowse"],
+    [0x910D, "loadSelection"], [0x920D, "loadSelection"]]) {
+    assert.ok(inputs.get(address).includes("<key>DJCi500." + name + "</key>"));
+}
+dj.initEnergy();
+for (const [level, color] of [0, 2, 6, 7, 8, 10, 12].entries()) {
+    engine.setValue(assistant, "master_energy", level);
+    assert.equal(leds.get(0x9004), color);
+}
+dj.moveLibrary(0, 1, 1);
+assert.equal(engine.getValue("[Library]", "MoveDown"), 1);
+dj.energyPush(0, 0, 127);
+dj.moveLibrary(0, 1, 127);
+assert.equal(engine.getValue(assistant, "target"), 5);
+assert.equal(leds.get(0x9004), 10);
+assert.equal(engine.getValue("[Library]", "MoveUp"), 0);
+dj.moveLibrary(0, 1, 120);
+assert.equal(engine.getValue(assistant, "target"), 1);
+dj.moveLibrary(0, 1, 10);
+assert.equal(engine.getValue(assistant, "target"), 6);
+engine.setValue(assistant, "master_energy", 2);
+assert.equal(leds.get(0x9004), 12);
+dj.energyPush(0, 0, 0);
+assert.equal(leds.get(0x9004), 6);
+assert.ok(!values.has("[Library]MoveFocusForward"));
+dj.energyPush(0, 0, 127);
+dj.energyPush(0, 0, 0);
+assert.ok(values.has("[Library]MoveFocusForward"));
+dj.assistant(0, 1, 127);
 dj.fastBrowse(0, 2, 127);
+dj.assistant(0, 1, 0);
+assert.equal(engine.getValue(assistant, "visible"), 0);
 assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), -10);
 dj.fastBrowse(0, 2, 1);
 assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), 10);
+dj.assistant(0, 1, 127);
+dj.assistant(0, 1, 0);
+assert.equal(engine.getValue(assistant, "visible"), 1);
+dj.moveLibrary(0, 1, 3);
+assert.equal(engine.getValue(assistant, "scroll"), 3);
+dj.loadSelection(2, 13, 127, 0x92, "[Channel2]");
+assert.equal(engine.getValue(assistant, "load"), 2);
+dj.assistant(0, 1, 127);
+dj.assistant(0, 1, 0);
+assert.equal(engine.getValue(assistant, "visible"), 0);
 for (const [side, deck] of decks.entries()) {
     const status = 0x96 + side;
     const channel = side + 6;
@@ -213,4 +256,5 @@ assert.equal(engine.getValue(right, "slip_enabled"), 0);
 assert.equal(timers.size, 0);
 pad(8);
 dj.shutdown();
+assert.equal(leds.get(0x9004), 0);
 assert.equal(timers.size, 0);

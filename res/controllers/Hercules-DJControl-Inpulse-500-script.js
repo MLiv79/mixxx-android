@@ -1006,8 +1006,7 @@ DJCi500.init = function() {
     midi.sendShortMsg(0x91, 0x03, DJCi500.initialVinylMode ? 0x7F : 0x00);
     midi.sendShortMsg(0x92, 0x03, DJCi500.initialVinylMode ? 0x7F : 0x00);
 
-    //Turn On Browser button LED
-    midi.sendShortMsg(0x90, 0x05, 0x10);
+    DJCi500.initEnergy();
 
     // Connect the VUMeters
     engine.makeConnection("[Channel1]", "vu_meter", DJCi500.vuMeterUpdateDeck);
@@ -1184,12 +1183,66 @@ DJCi500.masterPfl = function(channel, control, value) {
     engine.setValue("[Master]", "headMix", blend < 1 ? 1 : DJCi500.cueBlend);
 };
 
+const assistantGroup = "[MusicAssistant]";
+// Hercules MIDI commands, B3: indexed full-bright colors, not RGB channels.
+const energyColors = [0, 0x02, 0x06, 0x07, 0x08, 0x0A, 0x0C];
+DJCi500.energyRing = function() {
+    const key = DJCi500.energyHeld && DJCi500.energyTurned ? "target" : "master_energy";
+    midi.sendShortMsg(0x90, 0x04, energyColors[engine.getValue(assistantGroup, key)] || 0);
+};
+
+DJCi500.initEnergy = function() {
+    DJCi500.energyHeld = DJCi500.energyTurned = false;
+    DJCi500.assistantTurned = false;
+    DJCi500.energyConnection = engine.makeConnection(assistantGroup, "master_energy", DJCi500.energyRing);
+    DJCi500.energyRing();
+};
+
+DJCi500.energyPush = function(channel, control, value) {
+    if (value) {
+        DJCi500.energyHeld = true;
+        DJCi500.energyTurned = false;
+        return;
+    }
+    if (!DJCi500.energyHeld) {
+        return;
+    }
+    DJCi500.energyHeld = false;
+    if (!DJCi500.energyTurned) {
+        if (engine.getValue(assistantGroup, "visible")) {
+            engine.setValue(assistantGroup, "visible", 0);
+        } else {
+            engine.setValue("[Library]", "MoveFocusForward", 1);
+            engine.setValue("[Library]", "MoveFocusForward", 0);
+        }
+    }
+    DJCi500.energyRing();
+};
+
+DJCi500.loadSelection = function(channel, control, value, status, group) {
+    if (engine.getValue(assistantGroup, "visible")) {
+        if (value) {
+            engine.setValue(assistantGroup, "load", channel);
+        }
+        return;
+    }
+    const deck = channel === 1 ? DJCi500.deckA : DJCi500.deckB;
+    deck.loadButton.input(channel, control, value, status, group);
+};
+
 DJCi500.assistant = function(channel, control, value) {
+    if (value) {
+        DJCi500.assistantTurned = false;
+    } else if (DJCi500.browserOffFocusMode && !DJCi500.assistantTurned) {
+        const visible = engine.getValue(assistantGroup, "visible");
+        engine.setValue(assistantGroup, "visible", visible ? 0 : 1);
+    }
     DJCi500.browserOffFocusMode = value > 0;
 };
 
 DJCi500.fastBrowse = function(channel, control, value) {
     if (value && value !== 64) {
+        DJCi500.assistantTurned = true;
         engine.setValue("[Playlist]", "SelectTrackKnob", 10 * (value > 64 ? value - 128 : value));
     }
 };
@@ -1217,6 +1270,25 @@ DJCi500.resetPitch = function(channel, control, value) {
 };
 
 DJCi500.moveLibrary = function(channel, control, value, _status, _group) {
+    if (!value || value === 64) {
+        return;
+    }
+    const delta = value > 64 ? value - 128 : value;
+    if (DJCi500.energyHeld) {
+        DJCi500.energyTurned = true;
+        const level = engine.getValue(assistantGroup, "target") ||
+                engine.getValue(assistantGroup, "master_energy") || 3;
+        engine.setValue(assistantGroup, "target", Math.max(1, Math.min(6, level + delta)));
+        DJCi500.energyRing();
+        return;
+    }
+    if (DJCi500.browserOffFocusMode) {
+        DJCi500.assistantTurned = true;
+    }
+    if (engine.getValue(assistantGroup, "visible")) {
+        engine.setValue(assistantGroup, "scroll", engine.getValue(assistantGroup, "scroll") + delta);
+        return;
+    }
     if (value > 0x3F) {
         if (DJCi500.browserOffFocusMode) {
             engine.setValue("[Playlist]", "SelectTrackKnob", -1);
@@ -1670,7 +1742,10 @@ DJCi500.shutdown = function() {
         engine.setValue(side.group, "selection", 0);
     }
     // Cleanup
-    midi.sendShortMsg(0x90, 0x05, 0x00); // Turn browser led off
+    if (DJCi500.energyConnection) {
+        DJCi500.energyConnection.disconnect();
+    }
+    midi.sendShortMsg(0x90, 0x04, 0);
     midi.sendShortMsg(0xB0, 0x7F, 0x7E);
 
 };

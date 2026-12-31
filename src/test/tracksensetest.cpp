@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "analyzer/analyzertracksense.h"
+#include "analyzer/musiccompatibility.h"
 #include "analyzer/tracksensecoordinator.h"
 #include "analyzer/tracksensedsp.h"
 #include "analyzer/tracksensestore.h"
@@ -142,6 +143,8 @@ TEST(TrackSenseTest, DetectsCompleteEdmTrackStructureAccurately) {
 
     const TrackSenseResult result = dsp.finalize(nullptr, kBpm, 0.0);
     ASSERT_TRUE(result.isValid());
+    EXPECT_GE(result.musicEnergy, 1);
+    EXPECT_LE(result.musicEnergy, 6);
     EXPECT_EQ(result.barsPerPhrase, 8);
     ASSERT_GE(result.sections.size(), 5u);
 
@@ -275,6 +278,29 @@ TEST(TrackSenseTest, AutoDjFollowsSilenceDefaultsAndPreservesManualEndpoints) {
     EXPECT_DOUBLE_EQ(90000, outro->getEndPosition().value());
 }
 
+TEST(TrackSenseTest, MusicEnergyUsesDurationAndRhythmWithoutChangingLegacyMaps) {
+    TrackSenseResult result;
+    EXPECT_EQ(result.estimateEnergy(), 0);
+    result.bpm = 75;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, 99, 0.3},
+            {TrackSenseSectionType::Drop, {}, 0, 99, 100, 1.0}};
+    EXPECT_EQ(result.estimateEnergy(), 1);
+    EXPECT_GT(result.estimateEnergy(1), result.estimateEnergy(0));
+    result.bpm = 155;
+    result.sections = {{TrackSenseSectionType::Drop, {}, 0, 0, 100, 1.0}};
+    EXPECT_EQ(result.estimateEnergy(1), 6);
+    EXPECT_EQ(result.musicEnergy, 0);
+}
+
+TEST(TrackSenseTest, AssistantHandlesWheelWrapRelativeKeysAndHalfTempo) {
+    EXPECT_DOUBLE_EQ(musicCompatibility(4, 4, 128, 64, -8, -8), 100);
+    EXPECT_DOUBLE_EQ(musicCompatibility(4, 4, 128, 128, 12, 1), 96);
+    EXPECT_DOUBLE_EQ(musicCompatibility(4, 4, 128, 128, 8, -8), 98);
+    EXPECT_GT(musicCompatibility(6, 6, 128, 129, -8, -7),
+            musicCompatibility(6, 1, 128, 128, -8, -8));
+    EXPECT_DOUBLE_EQ(musicCompatibility(4, 4, 0, 128, 0, -8), 45);
+}
+
 TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -293,18 +319,23 @@ TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     };
 
     const QString location = QStringLiteral("/music/club/test_track.flac");
+    input.musicEnergy = 5;
     TrackSenseStore::save(location, input);
+    EXPECT_EQ(TrackSenseStore::takeEnergyUpdates().value(location), 5);
     TrackSenseStore::clearMemoryCache();
+    EXPECT_EQ(TrackSenseStore::readEnergy(location), 5);
 
     const auto loaded = TrackSenseStore::load(location);
     ASSERT_TRUE(loaded.has_value());
     EXPECT_DOUBLE_EQ(loaded->bpm, 126.0);
+    EXPECT_EQ(loaded->musicEnergy, 5);
     EXPECT_EQ(loaded->barsPerPhrase, 8);
     ASSERT_EQ(loaded->sections.size(), 3u);
     EXPECT_EQ(loaded->sections[1].label, QStringLiteral("Drop"));
     EXPECT_DOUBLE_EQ(loaded->sections[1].energy, 0.95);
 
     TrackSenseStore::remove(location);
+    EXPECT_EQ(TrackSenseStore::cachedEnergy(location), 0);
     EXPECT_FALSE(TrackSenseStore::hasAnalysis(location));
 }
 

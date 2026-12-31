@@ -72,6 +72,9 @@ struct TrackSenseResult {
     double mixFrames[6]{-1, -1, -1, -1, -1, -1};
     double firstBeatFrame{0.0};
     std::vector<TrackSenseSection> sections;
+    // Zero denotes a legacy map. Its section-based estimate needs no new scan.
+    int musicEnergy{0};
+    int estimateEnergy(double rhythm = -1.0) const;
 
     bool isValid() const {
         return sampleRate > 0.0 && totalFrames > 0.0 && !sections.empty();

@@ -6006,4 +6006,66 @@ Do you want to select an input device?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>MusicAssistant</name>
+    <message>
+        <source>Target energy  ·  %1 / 6</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track energy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save. Check that the track is in the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto uses TrackSense. A dot marks a manual level.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Music Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No master track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close Music Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding compatible tracks…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target E%1    ·    BPM    ·    Camelot    ·    Match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No suggestions yet. Run TrackSense or assign energy levels in the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load deck %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EnergyBadge</name>
+    <message>
+        <source>Music Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit energy</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

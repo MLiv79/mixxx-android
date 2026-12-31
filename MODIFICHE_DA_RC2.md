@@ -36,7 +36,19 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   la libreria con LIB DOCK o HIDE, anche dopo un riavvio o una rotazione
   dello schermo.
 
+### Assistente musicale e TrackSense
+
+- **Energia E1–E6** — TrackSense riutilizza le analisi esistenti senza
+  rileggere l’audio. La libreria salva i livelli automatici e le correzioni
+  manuali. I deck Onyx mostrano il livello del brano.
+- **Suggerimenti** — L’assistente ordina i brani per energia desiderata, BPM
+  e tonalità Camelot e aggiorna la lista al cambio del master o del livello.
+
 ### Controller Hercules DJControl Inpulse 500
+
+- **ENERGY e ASSISTANT** — L’anello indica l’energia del master. Premi e
+  ruota ENERGY per scegliere il livello, premi ASSISTANT per aprire i
+  suggerimenti e usa LOAD per caricare il brano su un deck fermo.
 
 - **Mappatura Android** — Mixxx usa la mappatura integrata Manu DeckFX anche
   per la porta abbreviata #2. Il Master regola il Main di Mixxx. Aggiunti

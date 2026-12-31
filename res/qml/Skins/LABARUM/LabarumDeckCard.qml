@@ -244,6 +244,14 @@ Rectangle {
                         text: root.trackLoaded ? (root.track.artist || "") : qsTr("Drag from LIB DOCK or tap")
                     }
 
+                    Skin.EnergyBadge {
+                        visible: stageStyle.onyx && root.trackLoaded
+                        Layout.preferredHeight: 17
+                        Layout.preferredWidth: 30
+                        trackUrl: root.track ? root.track.trackLocationUrl : ""
+                        openAssistant: true
+                    }
+
                     // Key badge
                     Rectangle {
                         visible: root.trackLoaded

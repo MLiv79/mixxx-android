@@ -1,5 +1,6 @@
 import QtCore as Core
 import ".." as Skin
+import "../.." as Shared
 import "." as LibraryComponent
 import Mixxx 1.0 as Mixxx
 import Qt.labs.qmlmodels
@@ -552,6 +553,8 @@ Rectangle {
             required property color decoration
             required property var display
             required property string file_url
+            required property int column
+            readonly property bool titleCell: view.defs[column]?.columnIdx === Mixxx.TrackListColumn.SQLColumns.Title
             required property int row
             required property bool selected
 
@@ -570,6 +573,7 @@ Rectangle {
                 property var tableView: view
 
                 anchors.fill: parent
+                anchors.leftMargin: item.titleCell ? 37 : 0
                 focus: true
                 sourceComponent: delegate
 
@@ -578,6 +582,13 @@ Rectangle {
                 //     if (track)
                 //         Mixxx.Library.analyze(track)
                 {}
+            }
+            Loader {
+                anchors.left: parent.left
+                anchors.leftMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                active: item.titleCell
+                sourceComponent: Shared.EnergyBadge { trackUrl: item.file_url }
             }
             // Workaround needed for WaveformOverview column to load the data
             // TableView.onReused: {

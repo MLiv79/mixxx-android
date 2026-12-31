@@ -19,16 +19,16 @@
             <!--Browser section (Encoder button)-->
             <control>
                 <group>[Library]</group>
-                <key>MoveFocus</key>
+                <key>DJCi500.energyPush</key>
                 <description>Browser button</description>
                 <status>0x90</status>
                 <midino>0x00</midino>
                 <options>
-                    <normal />
+                    <script-binding />
                 </options>
             </control>
 
-            <!--Assistant-->
+            <!-- Legacy AutoDJ shortcut (distinct from Assistant 90 01) -->
             <control>
                 <group>[AutoDJ]</group>
                 <key>enabled</key>
@@ -110,7 +110,7 @@
             <!--LOAD A-->
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.loadButton.input</key>
+                <key>DJCi500.loadSelection</key>
                 <description>LOAD A button</description>
                 <status>0x91</status>
                 <midino>0x0D</midino>
@@ -325,7 +325,7 @@
             <!--LOAD B-->
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.loadButton.input</key>
+                <key>DJCi500.loadSelection</key>
                 <description>LOAD B button</description>
                 <status>0x92</status>
                 <midino>0x0D</midino>

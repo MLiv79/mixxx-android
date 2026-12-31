@@ -118,6 +118,11 @@ PlayerManager::PlayerManager(UserSettingsPointer pConfig,
                   ConfigKey(kAppGroup, QStringLiteral("num_auxiliaries")), true, true)),
           m_pTrackAnalysisScheduler(TrackAnalysisScheduler::NullPointer()) {
     m_pCONumDecks->addAlias(ConfigKey(kLegacyGroup, QStringLiteral("num_decks")));
+    // Register before controller scripts start, independently of skin loading.
+    for (const auto* key : {"master_energy", "target", "visible", "scroll", "load"}) {
+        m_musicAssistantControls.push_back(std::make_unique<ControlObject>(
+                ConfigKey(QStringLiteral("[MusicAssistant]"), QString::fromLatin1(key))));
+    }
     m_pCONumDecks->connectValueChangeRequest(this,
             &PlayerManager::slotChangeNumDecks, Qt::DirectConnection);
     m_pCONumSamplers->addAlias(ConfigKey(kLegacyGroup, QStringLiteral("num_samplers")));

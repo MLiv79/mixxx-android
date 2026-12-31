@@ -34,6 +34,9 @@ QString resolvedRootDirectory(const QString& configuredRoot) {
 void TrackSenseStore::setStorageRoot(const QString& rootDirectory) {
     std::unique_lock locker(s_lock);
     s_storageRoot = rootDirectory;
+    s_energyUpdates.clear();
+    s_energy.clear();
+    ++s_revision;
     s_memoryCache.clear();
 }
 
@@ -71,6 +74,7 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
     QJsonObject root;
     root[QStringLiteral("v")] = result.version;
     root[QStringLiteral("algorithm")] = result.algorithmVersion;
+    root[QStringLiteral("musicEnergy")] = result.musicEnergy;
     QJsonArray generated;
     for (const auto& cue : result.generatedCues) {
         generated.append(QJsonArray{cue.hotCueIndex, cue.startFrame, cue.label,
@@ -102,6 +106,10 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
     }
     const QJsonObject root = doc.object();
     TrackSenseResult result;
+    result.musicEnergy = root.value(QStringLiteral("musicEnergy")).toInt();
+    if (result.musicEnergy < 1 || result.musicEnergy > 6) {
+        result.musicEnergy = 0;
+    }
     result.version = root.value(QStringLiteral("v")).toInt(1);
     if (result.version < TrackSenseResult::kCurrentVersion) {
         // Analyzed again with the better structure detection
@@ -180,6 +188,12 @@ bool TrackSenseStore::save(const QString& trackLocation, const TrackSenseResult&
         return false;
     }
     s_memoryCache.insert(trackLocation, new TrackSenseResult(result));
+    const int level = result.musicEnergy ? result.musicEnergy : result.estimateEnergy();
+    if (s_energy.value(trackLocation, -1) != level) {
+        s_energy.insert(trackLocation, level);
+        s_energyUpdates.insert(trackLocation, level);
+        ++s_revision;
+    }
     return true;
 }
 
@@ -208,12 +222,79 @@ std::optional<TrackSenseResult> TrackSenseStore::load(const QString& trackLocati
         if (const auto* cached = s_memoryCache.object(trackLocation)) {
             return *cached;
         }
+        const int level = parsed->musicEnergy ? parsed->musicEnergy : parsed->estimateEnergy();
+        if (s_energy.value(trackLocation, -1) != level) {
+            s_energy.insert(trackLocation, level);
+            s_energyUpdates.insert(trackLocation, level);
+            ++s_revision;
+        }
         s_memoryCache.insert(trackLocation, new TrackSenseResult(*parsed));
     }
     return parsed;
 }
 
 // static
+int TrackSenseStore::cachedEnergy(const QString& location) {
+    std::shared_lock locker(s_lock);
+    return s_energy.value(location, -1);
+}
+
+quint64 TrackSenseStore::energyRevision() {
+    std::shared_lock locker(s_lock);
+    return s_revision;
+}
+
+QHash<QString, int> TrackSenseStore::takeEnergyUpdates() {
+    std::unique_lock locker(s_lock);
+    QHash<QString, int> updates;
+    updates.swap(s_energyUpdates);
+    return updates;
+}
+
+void TrackSenseStore::restoreEnergyUpdates(const QHash<QString, int>& updates) {
+    std::unique_lock locker(s_lock);
+    for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
+        if (s_energy.value(it.key(), -1) == it.value()) {
+            s_energyUpdates.insert(it.key(), it.value());
+        }
+    }
+}
+
+int TrackSenseStore::readEnergy(const QString& location, int storedLevel) {
+    if (storedLevel >= 1 && storedLevel <= 6) {
+        std::unique_lock locker(s_lock);
+        if (!s_energy.contains(location)) {
+            s_energy.insert(location, storedLevel);
+        }
+        return s_energy.value(location);
+    }
+    QString path;
+    {
+        std::shared_lock locker(s_lock);
+        const int known = s_energy.value(location, -1);
+        if (known >= 0) {
+            return known;
+        }
+        path = filePathForLocation(location);
+    }
+    // Never evict full deck analyses while indexing a large library.
+    QFile file(path);
+    int level = 0;
+    if (file.open(QIODevice::ReadOnly)) {
+        if (const auto map = fromJson(file.readAll())) {
+            level = map->musicEnergy ? map->musicEnergy : map->estimateEnergy();
+        }
+    }
+    std::unique_lock locker(s_lock);
+    if (!s_energy.contains(location) && path == filePathForLocation(location)) {
+        s_energy.insert(location, level);
+        if (level > 0) {
+            s_energyUpdates.insert(location, level);
+        }
+    }
+    return s_energy.value(location);
+}
+
 bool TrackSenseStore::hasAnalysis(const QString& trackLocation) {
     return load(trackLocation).has_value();
 }
@@ -227,6 +308,9 @@ void TrackSenseStore::remove(const QString& trackLocation) {
     {
         std::unique_lock locker(s_lock);
         s_memoryCache.remove(trackLocation);
+        s_energy.insert(trackLocation, 0);
+        s_energyUpdates.insert(trackLocation, 0);
+        ++s_revision;
         path = filePathForLocation(trackLocation);
     }
     QFile::remove(path);
@@ -236,6 +320,8 @@ void TrackSenseStore::remove(const QString& trackLocation) {
 void TrackSenseStore::clearMemoryCache() {
     std::unique_lock locker(s_lock);
     s_memoryCache.clear();
+    s_energy.clear();
+    ++s_revision;
 }
 
 } // namespace analyzer

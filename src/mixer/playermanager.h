@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QMap>
+#include <vector>
 #include <QObject>
 
 #include "analyzer/trackanalysisscheduler.h"
@@ -297,6 +298,7 @@ class PlayerManager : public PlayerManagerInterface {
     EngineMixer* m_pEngine;
     SamplerBank* m_pSamplerBank;
     std::unique_ptr<ControlObject> m_pCONumDecks;
+    std::vector<std::unique_ptr<ControlObject>> m_musicAssistantControls;
     std::unique_ptr<ControlObject> m_pCONumSamplers;
     std::unique_ptr<ControlObject> m_pCONumPreviewDecks;
     std::unique_ptr<ControlObject> m_pCONumMicrophones;

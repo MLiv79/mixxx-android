@@ -10,6 +10,12 @@ ApplicationWindow {
     id: root
     title: "Mixxx DB"
 
+    Loader {
+        active: Mixxx.Core.ready
+        anchors.fill: parent
+        sourceComponent: Skin.MusicAssistant {}
+    }
+
     readonly property bool isMobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     // The main window of the skin, for the settings that depend on it
     readonly property var skinItem: content.item

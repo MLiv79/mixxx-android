@@ -6710,4 +6710,66 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
             <translation>Avvia</translation>
         </message>
     </context>
+    <context>
+        <name>MusicAssistant</name>
+        <message>
+            <source>Target energy  ·  %1 / 6</source>
+            <translation>Energia desiderata  ·  %1 / 6</translation>
+        </message>
+        <message>
+            <source>Auto</source>
+            <translation>Auto</translation>
+        </message>
+        <message>
+            <source>Track energy</source>
+            <translation>Energia del brano</translation>
+        </message>
+        <message>
+            <source>Could not save. Check that the track is in the library.</source>
+            <translation>Salvataggio non riuscito. Verifica che il brano sia nella libreria.</translation>
+        </message>
+        <message>
+            <source>Auto uses TrackSense. A dot marks a manual level.</source>
+            <translation>Auto usa TrackSense. Un punto indica un livello impostato a mano.</translation>
+        </message>
+        <message>
+            <source>Music Assistant</source>
+            <translation>Assistente musicale</translation>
+        </message>
+        <message>
+            <source>No master track</source>
+            <translation>Nessun brano master</translation>
+        </message>
+        <message>
+            <source>Close Music Assistant</source>
+            <translation>Chiudi assistente musicale</translation>
+        </message>
+        <message>
+            <source>Finding compatible tracks…</source>
+            <translation>Ricerca dei brani compatibili…</translation>
+        </message>
+        <message>
+            <source>Target E%1    ·    BPM    ·    Camelot    ·    Match</source>
+            <translation>Obiettivo E%1    ·    BPM    ·    Camelot    ·    Affinità</translation>
+        </message>
+        <message>
+            <source>No suggestions yet. Run TrackSense or assign energy levels in the library.</source>
+            <translation>Nessun suggerimento. Analizza i brani con TrackSense o assegna i livelli di energia in libreria.</translation>
+        </message>
+        <message>
+            <source>Load deck %1</source>
+            <translation>Carica sul deck %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>EnergyBadge</name>
+        <message>
+            <source>Music Assistant</source>
+            <translation>Assistente musicale</translation>
+        </message>
+        <message>
+            <source>Edit energy</source>
+            <translation>Modifica energia</translation>
+        </message>
+    </context>
 </TS>
