@@ -124,6 +124,8 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     Q_PROPERTY(QmlWaveformDisplayOptions waveformOptions READ waveformOptions
                     WRITE set_waveformOptions NOTIFY waveformOptionsChanged);
     // Percent, 0..100
+    Q_PROPERTY(int waveformBeatGridStyle READ waveformBeatGridStyle WRITE set_waveformBeatGridStyle
+                    NOTIFY waveformBeatGridStyleChanged);
     Q_PROPERTY(double waveformBeatGridAlpha READ waveformBeatGridAlpha WRITE
                     set_waveformBeatGridAlpha NOTIFY
                             waveformBeatGridAlphaChanged);
@@ -429,6 +431,7 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     PROPERTY_DECL_ACCESSOR(QmlWaveformDisplayType, waveformType);
     PROPERTY_DECL_ACCESSOR(QmlWaveformDisplayOptions, waveformOptions);
     // Percent, 0..100
+    PROPERTY_DECL_ACCESSOR(int, waveformBeatGridStyle);
     PROPERTY_DECL_ACCESSOR(double, waveformBeatGridAlpha);
     PROPERTY_DECL_ACCESSOR(double, waveformStemOpacity);
     PROPERTY_DECL_ACCESSOR(double, waveformStemOutlineOpacity);
@@ -576,6 +579,7 @@ class QmlConfigProxy : public QmlConfigProxyBase {
     void waveformEndOfTrackWarningTimeChanged();
     void waveformTypeChanged();
     void waveformOptionsChanged();
+    void waveformBeatGridStyleChanged();
     void waveformBeatGridAlphaChanged();
     void waveformStemOpacityChanged();
     void waveformStemOutlineOpacityChanged();

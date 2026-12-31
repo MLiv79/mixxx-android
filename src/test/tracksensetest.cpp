@@ -402,6 +402,59 @@ TEST(TrackSenseTest, BatchOnlyReplacesUnmodifiedGeneratedCuesUnlessExplicitlyReq
     EXPECT_EQ(pExtra, pTrack->findHotcueByIndex(8));
 }
 
+TEST(TrackSenseTest, BeatGridStylesReserveExactGeometryAndLeaveTheMiddleClear) {
+    namespace grid = mixxx::waveform::beatgrid;
+    EXPECT_EQ(grid::Style::Full, grid::styleFromSetting(99));
+    for (int setting : {0, 1, 2}) {
+        const auto style = grid::styleFromSetting(setting);
+        for (float height : {8.f, 24.f, 48.f, 100.f, 240.f}) {
+            for (int bar : {0, 2, 9, 17, 33}) {
+                int vertices = 0;
+                float left = 100.f;
+                float right = 100.f;
+                int top = 0;
+                int bottom = 0;
+                auto point = [&](float x, float y) {
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    EXPECT_GE(y, 10.f);
+                    EXPECT_LE(y, 10.f + height);
+                    if (y < 10.f + height * 0.4f) {
+                        ++top;
+                    } else if (y > 10.f + height * 0.6f) {
+                        ++bottom;
+                    }
+                };
+                grid::marker(style, grid::level(bar), 100.f, 10.f, 10.f + height, 1.f,
+                        [&](float x1, float y1, float x2, float y2) {
+                            point(x1, y1);
+                            point(x2, y2);
+                            vertices += 6;
+                        },
+                        [&](float ax, float ay, float bx, float by, float cx, float cy) {
+                            point(ax, ay);
+                            point(bx, by);
+                            point(cx, cy);
+                            vertices += 3;
+                        });
+                EXPECT_EQ(grid::verticesPerBeat(style), vertices);
+                EXPECT_EQ(top, bottom);
+                if (style == grid::Style::Dots) {
+                    EXPECT_EQ(vertices, top + bottom);
+                    if (height >= 24.f) {
+                        EXPECT_GE(right - left, 5.f);
+                    }
+                } else {
+                    EXPECT_EQ(vertices / 3, top + bottom);
+                }
+                if (style != grid::Style::Full) {
+                    EXPECT_FLOAT_EQ(200.f, left + right);
+                }
+            }
+        }
+    }
+}
+
 TEST(TrackSenseTest, WaveformBarsFollowSectionBeatsAndKeepCounting) {
     namespace grid = mixxx::waveform::beatgrid;
     const grid::Anchor start{5, 1};

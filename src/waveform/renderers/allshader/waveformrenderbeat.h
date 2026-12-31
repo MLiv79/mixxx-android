@@ -44,6 +44,11 @@ class allshader::WaveformRenderBeat final
     }
 
 #ifdef Q_OS_ANDROID
+    void setGridStyle(int style) {
+        m_gridStyle = mixxx::waveform::beatgrid::styleFromSetting(style);
+        m_cacheValid = false;
+    }
+
     void setSectionFrames(const QList<double>& frames) {
         m_sectionFrames = frames;
         m_anchorsDirty = true;
@@ -61,6 +66,7 @@ class allshader::WaveformRenderBeat final
         int bar; // zero on beats other than the first beat of a bar
     };
     using Anchor = mixxx::waveform::beatgrid::Anchor;
+    mixxx::waveform::beatgrid::Style m_gridStyle{mixxx::waveform::beatgrid::Style::Full};
     QList<double> m_sectionFrames;
     std::vector<Anchor> m_anchors;
     bool m_anchorsDirty{true};

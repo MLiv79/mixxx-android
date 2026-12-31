@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 namespace mixxx::waveform::beatgrid {
 
 // Number bars from one. A new section can end a partial bar, but it
@@ -32,6 +34,54 @@ constexpr Level level(int bar) {
         return Level::Sixteen;
     }
     return completed % 8 == 0 ? Level::Eight : Level::Bar;
+}
+
+enum class Style { Full, Ticks, Dots };
+
+constexpr Style styleFromSetting(int value) {
+    return value == 1 ? Style::Ticks : value == 2 ? Style::Dots : Style::Full;
+}
+
+constexpr int verticesPerBeat(Style style) {
+    // One rectangle, two rectangles, or two filled 12-sided discs.
+    return style == Style::Dots ? 60 : style == Style::Ticks ? 12 : 6;
+}
+
+// Sizes are in logical waveform pixels. Keep the centre clear even in
+// a very narrow slip lane. All coordinates share the same beat axis.
+template<typename Rect, typename Triangle>
+void marker(Style style, Level level, float x, float top, float bottom,
+        float width, Rect rect, Triangle triangle) {
+    if (style == Style::Full) {
+        rect(x, top, x + width, bottom);
+        return;
+    }
+    const float height = bottom - top;
+    const int rank = static_cast<int>(level);
+    const float limit = height * 0.30f;
+    if (style == Style::Ticks) {
+        const float fraction = 0.04f + 0.03f * rank;
+        const float length = std::min(limit, std::clamp(height * fraction,
+                4.f + 2.f * rank, 8.f + 4.f * rank));
+        const float halfWidth = 1.f + 0.25f * rank;
+        rect(x - halfWidth, top, x + halfWidth, top + length);
+        rect(x - halfWidth, bottom - length, x + halfWidth, bottom);
+        return;
+    }
+
+    const float diameter = std::min(limit, std::clamp(height * 0.05f, 5.f, 7.f) + rank);
+    const float radius = diameter * 0.5f;
+    const float inset = std::min(2.f, height * 0.04f);
+    constexpr float points[][2] = {{1, 0}, {0.866f, 0.5f}, {0.5f, 0.866f},
+            {0, 1}, {-0.5f, 0.866f}, {-0.866f, 0.5f}, {-1, 0},
+            {-0.866f, -0.5f}, {-0.5f, -0.866f}, {0, -1}, {0.5f, -0.866f}, {0.866f, -0.5f}};
+    for (float y : {top + inset + radius, bottom - inset - radius}) {
+        for (int i = 1; i < 11; ++i) {
+            triangle(x + radius, y,
+                    x + points[i][0] * radius, y + points[i][1] * radius,
+                    x + points[i + 1][0] * radius, y + points[i + 1][1] * radius);
+        }
+    }
 }
 
 // Tiny seven-segment digits use the line geometry itself. The counting

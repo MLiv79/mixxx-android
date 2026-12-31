@@ -386,6 +386,7 @@ class QmlWaveformRendererBeat
         : public QmlWaveformRendererFactory {
     Q_OBJECT
     Q_PROPERTY(QColor color MEMBER m_color NOTIFY colorChanged REQUIRED)
+    Q_PROPERTY(int gridStyle MEMBER m_gridStyle NOTIFY gridStyleChanged)
     Q_PROPERTY(QList<double> sectionFrames MEMBER m_sectionFrames NOTIFY sectionFramesChanged)
     QML_NAMED_ELEMENT(WaveformRendererBeat)
 
@@ -395,10 +396,12 @@ class QmlWaveformRendererBeat
             const override;
   signals:
     void colorChanged(const QColor&);
+    void gridStyleChanged(int style);
     void sectionFramesChanged(const QList<double>& frames);
 
   private:
     QColor m_color;
+    int m_gridStyle{0};
     QList<double> m_sectionFrames;
     ::WaveformRendererAbstract::PositionSource m_position{::WaveformRendererAbstract::Play};
 };

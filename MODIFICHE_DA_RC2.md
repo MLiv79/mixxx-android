@@ -102,8 +102,10 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   di ±6 semitoni, Reset, Key Lock, Key Sync e compatibilità armonica con
   gli altri deck.
 - **Beatgrid sulla waveform Android** — Il primo beat di ogni battuta è
-  bianco, con linee azzurre ogni 8 battute e oro ogni 16. Ogni 32 battute
-  la linea è più marcata e mostra il numero della battuta se c’è spazio.
+  bianco, con riferimenti azzurri ogni 8 battute e oro ogni 16. Ogni 32 battute
+  il segno è più marcato e mostra il numero della battuta se c’è spazio.
+  In Waveforms → Beat-grid style si possono scegliere le linee intere
+  (predefinite) oppure tacche o punti sui bordi superiore e inferiore.
   Risolto il conflitto tra le variabili dell’opacità che bloccava la compilazione Android.
 - **Griglia ritmica Android** — Per i brani a tempo costante, gli attacchi
   ricorrenti della cassa guidano la stima del primo beat e dei BPM. Se manca

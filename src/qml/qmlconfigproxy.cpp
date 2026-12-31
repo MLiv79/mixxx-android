@@ -736,6 +736,7 @@ void QmlConfigProxy::set_waveformOptions(QmlWaveformDisplay::Options value) {
     emit waveformOptionsChanged();
 }
 
+PROPERTY_IMPL(kWaveformGroup, QStringLiteral("beatGridStyle"), int, waveformBeatGridStyle, 0);
 PROPERTY_IMPL_GETTER(kWaveformGroup, kBeatGridAlphaKey, double, waveformBeatGridAlpha, 90);
 void QmlConfigProxy::set_waveformBeatGridAlpha(double value) {
     const double sanitizedValue = std::clamp(value, 0.0, 100.0);

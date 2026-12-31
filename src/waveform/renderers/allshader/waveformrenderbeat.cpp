@@ -193,15 +193,15 @@ bool WaveformRenderBeat::preprocessInner() {
 #endif
     }
 
-    const int numVerticesPerLine = 6; // 2 triangles
     const int numBoxesPerBeat = (m_isSlipRenderer && splitStemTracks)
             ? mixxx::kMaxSupportedStems
             : 1;
-    int boxes = static_cast<int>(m_visibleBeats.size()) * numBoxesPerBeat;
+    const int boxes = static_cast<int>(m_visibleBeats.size()) * numBoxesPerBeat;
 #ifdef Q_OS_ANDROID
-    boxes += labelBoxes;
+    const int reserved = boxes * grid::verticesPerBeat(m_gridStyle) + labelBoxes * 6;
+#else
+    const int reserved = boxes * 6;
 #endif
-    const int reserved = boxes * numVerticesPerLine;
     if (geometry().vertexCount() != reserved) {
         geometry().allocate(reserved);
     }
@@ -235,9 +235,12 @@ bool WaveformRenderBeat::preprocessInner() {
 #ifdef Q_OS_ANDROID
         auto color = normal;
         float width = 1.f;
-        switch (grid::level(bar)) {
+        const auto level = grid::level(bar);
+        switch (level) {
         case grid::Level::Beat:
-            color.setW(alpha * 0.72f);
+            if (m_gridStyle == grid::Style::Full) {
+                color.setW(alpha * 0.72f);
+            }
             break;
         case grid::Level::Bar:
             color = {1.f, 1.f, 1.f, alpha};
@@ -259,7 +262,7 @@ bool WaveformRenderBeat::preprocessInner() {
                 float originX = x1;
                 grid::label(bar, [&](int left, int top, int right, int bottom, bool backing) {
                     if (backing) {
-                        originX = x1 - right;
+                        originX = x1 - right - (m_gridStyle == grid::Style::Full ? 0.f : 7.f);
                     }
                     vertexUpdater.addRectangle({originX + left, 2.f + top},
                             {originX + right, 2.f + bottom}, backing ? background : gold);
@@ -267,9 +270,14 @@ bool WaveformRenderBeat::preprocessInner() {
             }
             break;
         }
-        const float x2 = x1 + width;
         auto line = [&](float top, float bottom) {
-            vertexUpdater.addRectangle({x1, top}, {x2, bottom}, color);
+            grid::marker(m_gridStyle, level, x1, top, bottom, width,
+                    [&](float l, float t, float r, float b) {
+                        vertexUpdater.addRectangle({l, t}, {r, b}, color);
+                    },
+                    [&](float ax, float ay, float bx, float by, float cx, float cy) {
+                        vertexUpdater.addTriangle({ax, ay}, {bx, by}, {cx, cy}, color);
+                    });
         };
 #else
         const float x2 = x1 + 1.f;

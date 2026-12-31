@@ -297,6 +297,9 @@ QmlWaveformRendererFactory::Renderer QmlWaveformRendererBeat::create(
     auto pRenderer = std::make_unique<allshader::WaveformRenderBeat>(
             waveformWidget, m_position);
 #ifdef Q_OS_ANDROID
+    pRenderer->setGridStyle(m_gridStyle);
+    connect(this, &QmlWaveformRendererBeat::gridStyleChanged,
+            pRenderer.get(), &allshader::WaveformRenderBeat::setGridStyle);
     pRenderer->setSectionFrames(m_sectionFrames);
     connect(this, &QmlWaveformRendererBeat::sectionFramesChanged,
             pRenderer.get(), &allshader::WaveformRenderBeat::setSectionFrames);

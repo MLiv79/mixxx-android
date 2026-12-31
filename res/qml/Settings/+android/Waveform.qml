@@ -62,6 +62,7 @@ Category {
         highDetailInput.selected = (options & Mixxx.WaveformDisplay.Option.HighDetail) ? "on" : "off";
         defaultZoomInput.value = Math.max(1, Math.min(10, Math.round(Mixxx.Config.waveformDefaultZoom)));
         endOfTrackWarningInput.value = Mixxx.Config.waveformEndOfTrackWarningTime;
+        beatGridStyleInput.currentIndex = Math.max(0, Math.min(2, Mixxx.Config.waveformBeatGridStyle));
         beatGridAlphaInput.value = Mixxx.Config.waveformBeatGridAlpha;
         playMarkerPositionInput.value = Mixxx.Config.waveformPlayMarkerPosition * 100;
         visualGainAllInput.value = Mixxx.Config.waveformVisualGainAll;
@@ -107,6 +108,7 @@ Category {
         highDetailInput.selected = "off";
         defaultZoomInput.value = 3;
         endOfTrackWarningInput.value = 30;
+        beatGridStyleInput.currentIndex = 0;
         beatGridAlphaInput.value = 90;
         playMarkerPositionInput.value = 50;
         visualGainAllInput.value = 2;
@@ -126,7 +128,8 @@ Category {
         root.dirty = true;
     }
     function save() {
-        // Only the FPS overlay can change independently of the renderer.
+        // Grid style and the FPS overlay can change without rebuilding the renderer.
+        Mixxx.Config.waveformBeatGridStyle = beatGridStyleInput.currentIndex;
         // A pacing change must also reapply zoom and rebuild the track nodes.
         if (!root.rendererSettingsDirty) {
             Mixxx.Config.waveformFpsOverlay = fpsOverlayInput.options.indexOf(fpsOverlayInput.selected);
@@ -436,6 +439,23 @@ Category {
                 suffix: "s"
 
                 onValueChanged: root.markDirty()
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: root.width < 520 ? 1 : 2
+                columnSpacing: 8
+                rowSpacing: 6
+
+                WaveformSettingParameter {
+                    label: qsTr("Beat-grid style")
+                }
+                Skin.ComboBox {
+                    id: beatGridStyleInput
+                    Layout.fillWidth: root.width < 520
+                    Layout.preferredWidth: root.width < 520 ? -1 : 260
+                    model: [qsTr("Full lines"), qsTr("Edge ticks"), qsTr("Edge dots")]
+                    onCurrentIndexChanged: root.dirty = true
+                }
             }
             WaveformSliderRow {
                 id: beatGridAlphaInput
