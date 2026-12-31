@@ -2,8 +2,11 @@
 
 #include <QDir>
 #include <QMetaType>
+#include <QScopedValueRollback>
+#include <cmath>
 
 #include "control/controlobject.h"
+#include "control/controlpotmeter.h"
 #include "effects/backends/effectsbackendmanager.h"
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/outputeffectchain.h"
@@ -33,12 +36,28 @@ class DeckFxChain final : public PerGroupEffectChain {
                       SignalProcessingStage::Postfader,
                       pManager,
                       pMessenger),
-              m_selection(ConfigKey(group(), "selection")) {
+              m_selection(ConfigKey(group(), "selection")),
+              m_knob(ConfigKey(group(), "knob_position"), 0.0, 1.0),
+              m_route(group(), QStringLiteral("group_%1_enable").arg(deck.name())) {
         addEffectSlot(QStringLiteral("[DeckFX_%1_Effect1]").arg(deck.name()));
         m_pControlChainMix->set(0.0);
-        ControlObject::set(ConfigKey(group(),
-                                   QStringLiteral("group_%1_enable").arg(deck.name())),
-                1.0);
+        m_knob.setDefaultValue(0.5);
+        m_knob.set(0.5);
+        // The two halves of FILTER/FX have the same intensity but opposite
+        // dial positions. Keep the direction when a client writes mix directly.
+        connect(&m_knob, &ControlObject::valueChanged, this, [this](double position) {
+            if (!m_syncing) {
+                QScopedValueRollback<bool> guard(m_syncing, true);
+                m_pControlChainMix->set(std::abs(2.0 * position - 1.0));
+            }
+        });
+        connect(m_pControlChainMix.get(), &ControlObject::valueChanged, this, [this](double mix) {
+            if (!m_syncing) {
+                QScopedValueRollback<bool> guard(m_syncing, true);
+                m_knob.set(0.5 + (m_knob.get() < 0.5 ? -0.5 : 0.5) * mix);
+            }
+        });
+        ControlObject::set(m_route, 1.0);
         m_selection.connectValueChangeRequest(this, &DeckFxChain::selectEffect);
     }
 
@@ -64,6 +83,9 @@ class DeckFxChain final : public PerGroupEffectChain {
         }
         m_pControlChainMix->set(0.0);
         pSlot->setEnabled(false);
+        if (pPreset) {
+            ControlObject::set(m_route, 1.0);
+        }
         pSlot->loadEffectFromPreset(pPreset);
         if (pSlot->isLoaded()) {
             ControlObject::set(ConfigKey(group(), "enabled"), 1.0);
@@ -78,6 +100,9 @@ class DeckFxChain final : public PerGroupEffectChain {
     }
 
     ControlObject m_selection;
+    ControlPotmeter m_knob;
+    bool m_syncing{false};
+    const ConfigKey m_route;
 };
 } // anonymous namespace
 

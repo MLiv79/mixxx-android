@@ -303,12 +303,13 @@ Rectangle {
                     compact: root.compact || root.twoColKnobs
                     knobSize: root.tightHeight ? 22 : (root.twoColKnobs ? 25 : 31)
                     group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
-                    key: ch.deckFxActive ? "mix" : "super1"
+                    key: ch.deckFxActive ? "knob_position" : "super1"
+                    halfSweep: 120
                     killKey: "enabled"
                     killInverted: true
                     label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF")
                     accentColor: stageStyle.filter
-                    defaultValue: ch.deckFxActive ? 0 : 0.5
+                    defaultValue: 0.5
                 }
             }
 
@@ -355,10 +356,11 @@ Rectangle {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
                         group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
-                        key: ch.deckFxActive ? "mix" : "super1"
+                        key: ch.deckFxActive ? "knob_position" : "super1"
+                        halfSweep: 120
                         killKey: "enabled"; killInverted: true
                         label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF")
-                        accentColor: stageStyle.filter; defaultValue: ch.deckFxActive ? 0 : 0.5
+                        accentColor: stageStyle.filter; defaultValue: 0.5
                     }
                 }
             }

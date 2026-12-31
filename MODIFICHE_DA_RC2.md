@@ -55,9 +55,12 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   volume cuffie, Cue/Master, Master PFL e comandi SHIFT per EQ, loop e pad.
 - **Effetti** (`84ac1cd077`) — Selezione e intensità indipendenti sui deck 1
   e 2 per Echo, Reverb, Flanger e Phaser. Attivato l’invio audio a Echo e
-  Reverb. La manopola FILTER di LABARUM segue l’intensità dell’effetto
-  selezionato e i LED ne indicano lo stato. Un indicatore mostra l’effetto nell’interfaccia
-  Android e nelle skin Booth, LABARUM e Lite.
+  Reverb. FX agisce sui deck in riproduzione, SHIFT + FX sul singolo deck.
+  I LED indicano la selezione anche a intensità zero. Un indicatore mostra
+  l’effetto nell’interfaccia Android e nelle skin Booth, LABARUM e Lite.
+- **FILTER/FX** — Onyx e LABARUM mostrano la posizione fisica con corsa
+  di ±120° e intensità zero al centro. Dopo una modifica sul touchscreen,
+  la manopola fisica riprende il controllo quando raggiunge il valore a schermo.
 - **Sampler** (`ff9647d93b`) — I due banchi di pad controllano 16 campionatori.
   Aggiornati caricamento, riproduzione, arresto, espulsione e colori dei LED.
 - **Slicer** (`ff9647d93b`) — Salti e temporizzazione dei pad seguono la griglia

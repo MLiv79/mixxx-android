@@ -74,6 +74,17 @@ TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
     const ConfigKey rightSelection(right, "selection");
     const auto pSlot = m_pEffectsManager->getEffectChain(left)->getEffectSlot(0);
     ControlObject::set(rightSelection, 1);
+    const ConfigKey knob(right, "knob_position");
+    const ConfigKey mix(right, "mix");
+    EXPECT_EQ(0.5, ControlObject::get(knob));
+    ControlObject::set(knob, 0.25);
+    EXPECT_EQ(0.5, ControlObject::get(mix));
+    ControlObject::set(mix, 1.0);
+    EXPECT_EQ(0.0, ControlObject::get(knob));
+    ControlObject::set(knob, 0.75);
+    EXPECT_EQ(0.5, ControlObject::get(mix));
+    ControlObject::set(knob, 0.5);
+    EXPECT_EQ(0.0, ControlObject::get(mix));
     ControlObject::set(ConfigKey(right, "mix"), 0.75);
     const QStringList names = {QStringLiteral("echo"), QStringLiteral("reverb"),
             QStringLiteral("flanger"), QStringLiteral("phaser")};
@@ -84,7 +95,9 @@ TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
         }
 #endif
         ControlObject::set(ConfigKey(left, "enabled"), 0);
+        ControlObject::set(ConfigKey(left, "group_[Channel1]_enable"), 0);
         ControlObject::set(leftSelection, index + 1);
+        EXPECT_EQ(1.0, ControlObject::get(ConfigKey(left, "group_[Channel1]_enable")));
         EXPECT_EQ(1.0, ControlObject::get(ConfigKey(left, "enabled")));
         EXPECT_EQ(1.0, ControlObject::get(ConfigKey("[DeckFX_[Channel1]_Effect1]", "enabled")));
         if (index < 2) {
@@ -96,6 +109,7 @@ TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
         ControlObject::set(ConfigKey(left, "mix"), 0.5);
     }
     ControlObject::set(leftSelection, 0);
+    EXPECT_EQ(0.0, ControlObject::get(ConfigKey(left, "mix")));
     EXPECT_FALSE(pSlot->isLoaded());
     EXPECT_EQ(1.0, ControlObject::get(rightSelection));
     EXPECT_EQ(0.75, ControlObject::get(ConfigKey(right, "mix")));
