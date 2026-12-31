@@ -260,10 +260,9 @@ void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         if (slot < 0) {
             continue;
         }
-        // The DSP already chose the downbeat. The first beat in the file
-        // may be a pickup, so it cannot define the phase of a second bar grid.
+        // A confirmed vocal pickup can lie between two grid beats.
         auto position = audio::FramePos(mc.startFrame);
-        if (pBeats && mc.startFrame > 0.0) {
+        if (!mc.exactAttack && pBeats && mc.startFrame > 0.0) {
             const auto closest = pBeats->findClosestBeat(position);
             if (closest.isValid()) {
                 position = closest;

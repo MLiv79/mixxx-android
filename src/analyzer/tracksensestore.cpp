@@ -63,6 +63,9 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
         obj[QStringLiteral("s")] = s.startFrame;
         obj[QStringLiteral("e")] = s.endFrame;
         obj[QStringLiteral("n")] = s.energy;
+        if (s.cueFrame >= 0) {
+            obj[QStringLiteral("cue")] = s.cueFrame;
+        }
         sectionsArr.append(obj);
     }
     QJsonObject root;
@@ -142,6 +145,10 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
         sec.startFrame = obj.value(QStringLiteral("s")).toDouble(0.0);
         sec.endFrame = obj.value(QStringLiteral("e")).toDouble(0.0);
         sec.energy = obj.value(QStringLiteral("n")).toDouble(0.0);
+        const double cue = obj.value(QStringLiteral("cue")).toDouble(-1);
+        if (cue >= 0 && cue < sec.endFrame && cue < result.totalFrames) {
+            sec.cueFrame = cue;
+        }
         if (sec.endFrame > sec.startFrame) {
             result.sections.push_back(sec);
         }

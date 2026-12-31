@@ -458,6 +458,30 @@ TEST(TrackSenseTest, ImmediateIntroSurvivesSavingWithOffsetGrid) {
     EXPECT_DOUBLE_EQ(0.0, pCue->getPosition().value());
 }
 
+TEST(TrackSenseTest, PickupSurvivesCacheAndGridWithoutMovingStructuralAnchor) {
+    constexpr int rate = 16000;
+    constexpr double beat = rate / 2;
+    const auto track = Track::newTemporary();
+    ASSERT_TRUE(track->trySetBeats(mixxx::Beats::fromConstTempo(
+            mixxx::audio::SampleRate(rate), mixxx::audio::FramePos(0), mixxx::Bpm(120))));
+    TrackSenseResult result;
+    result.sampleRate = rate;
+    result.totalFrames = 192 * beat;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, 32 * beat, 0.3},
+            {TrackSenseSectionType::Drop, {}, 0, 32 * beat, 96 * beat, 0.9, 30.5 * beat},
+            {TrackSenseSectionType::Breakdown, {}, 0, 96 * beat, 192 * beat, 0.4, 97 * beat}};
+    result.mixFrames[4] = 32 * beat;
+    auto cached = TrackSenseStore::fromJson(TrackSenseStore::toJson(result));
+    ASSERT_TRUE(cached);
+    ASSERT_EQ(3u, cached->sections.size());
+    EXPECT_DOUBLE_EQ(32 * beat, cached->sections[1].startFrame);
+    mixxx::AnalyzerTrackSense::applyBatchCues(track, &*cached, {}, false, 32);
+    ASSERT_EQ(4u, cached->generatedCues.size());
+    EXPECT_DOUBLE_EQ(30.5 * beat, cached->generatedCues[1].startFrame);
+    EXPECT_DOUBLE_EQ(97 * beat, cached->generatedCues[2].startFrame);
+    EXPECT_DOUBLE_EQ(32 * beat, cached->generatedCues[3].startFrame);
+}
+
 TEST(TrackSenseTest, SavedMagicCuesKeepTheDetectedBarPhase) {
     constexpr int kSampleRate = 44100;
     constexpr double kBeat = kSampleRate / 2.0;

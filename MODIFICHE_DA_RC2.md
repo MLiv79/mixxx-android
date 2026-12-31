@@ -102,8 +102,14 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   una pulsazione regolare nell’intro, l’analisi rapida estende una volta il campione.
 - **TrackSense v6** — Doppio tocco su CUE per il banco B, anche su Inpulse 500.
   Fino a 12 cue strutturali e quattro punti IN/OUT da 32/16 o 16/8 battute.
-  Indicatori, zone e conto alla rovescia configurabili. I soli punti di mix
-  si possono aggiornare dalla libreria senza rileggere l’audio già analizzato in v6.
+  Indicatori, zone e conto alla rovescia configurabili. Dalla v6 si possono
+  aggiornare i soli punti di mix senza rileggere l’audio.
+- **TrackSense v7** — Gli Hot Cue possono anticipare o seguire il cambio
+  di sezione per includere l’attacco della frase senza spostare la beatgrid.
+  Migliorato il riconoscimento dei drop ripetuti e dei cambi di ritmo.
+- **Impostazioni Android → TrackSense** — Le schede Mix Points, Hot Cues
+  e BPM e tonalità riuniscono la scelta 32/16 o 16/8, gli automatismi e
+  la rianalisi della raccolta con la possibilità di conservare le beatgrid.
 - **TrackSense Smart** — Corretto un riallineamento che poteva spostare gli
   Hot Cue automatici di un beat. Migliorato il riconoscimento del primo beat
   della battuta nei brani con attacco sfalsato. TrackSense conserva

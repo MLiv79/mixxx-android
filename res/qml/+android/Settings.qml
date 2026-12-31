@@ -526,38 +526,45 @@ Popup {
                             enabled: visible
                         }
 
+                        Settings.TrackSenseBatch {
+                            id: trackSenseSection
+                            anchors.fill: parent
+                            visible: categoryList.currentIndex === 3
+                            enabled: visible
+                        }
+
                         Settings.Waveform {
                             id: waveformSection
                             anchors.fill: parent
-                            visible: categoryList.currentIndex === 3
+                            visible: categoryList.currentIndex === 4
                             enabled: visible
                         }
 
                         Settings.Interface {
                             id: interfaceSection
                             anchors.fill: parent
-                            visible: categoryList.currentIndex === 4
+                            visible: categoryList.currentIndex === 5
                             enabled: visible
                         }
 
                         Settings.Stems {
                             id: stemsSection
                             anchors.fill: parent
-                            visible: categoryList.currentIndex === 5
+                            visible: categoryList.currentIndex === 6
                             enabled: visible
                         }
 
                         Settings.Vinyl {
                             id: vinylSection
                             anchors.fill: parent
-                            visible: categoryList.currentIndex === 6
+                            visible: categoryList.currentIndex === 7
                             enabled: visible
                         }
 
                         Settings.About {
                             id: aboutSection
                             anchors.fill: parent
-                            visible: categoryList.currentIndex === 7
+                            visible: categoryList.currentIndex === 8
                             enabled: visible
                         }
 
@@ -570,6 +577,7 @@ Popup {
                                 soundHardwareSection,
                                 controllerSection,
                                 librarySection,
+                                trackSenseSection,
                                 waveformSection,
                                 interfaceSection,
                                 stemsSection,
@@ -580,11 +588,12 @@ Popup {
                             controllerSection.activated.connect(function() { categoryList.currentIndex = 1; });
                             controllerSection.requestNavigateToAudio.connect(function() { categoryList.currentIndex = 0; });
                             librarySection.activated.connect(function() { categoryList.currentIndex = 2; });
-                            waveformSection.activated.connect(function() { categoryList.currentIndex = 3; });
-                            interfaceSection.activated.connect(function() { categoryList.currentIndex = 4; });
-                            stemsSection.activated.connect(function() { categoryList.currentIndex = 5; });
-                            vinylSection.activated.connect(function() { categoryList.currentIndex = 6; });
-                            aboutSection.activated.connect(function() { categoryList.currentIndex = 7; });
+                            trackSenseSection.activated.connect(function() { categoryList.currentIndex = 3; });
+                            waveformSection.activated.connect(function() { categoryList.currentIndex = 4; });
+                            interfaceSection.activated.connect(function() { categoryList.currentIndex = 5; });
+                            stemsSection.activated.connect(function() { categoryList.currentIndex = 6; });
+                            vinylSection.activated.connect(function() { categoryList.currentIndex = 7; });
+                            aboutSection.activated.connect(function() { categoryList.currentIndex = 8; });
                             root.updateActiveCategory();
                         }
                     }
@@ -615,6 +624,11 @@ Popup {
             label: QT_TR_NOOP("Music Library")
             iconGlyph: "📁"
             subtext: QT_TR_NOOP("Folders, Track scanning")
+        }
+        ListElement {
+            label: QT_TR_NOOP("TrackSense")
+            iconGlyph: "🎯"
+            subtext: QT_TR_NOOP("Mix Points, Hot Cues, BPM & key")
         }
         ListElement {
             label: QT_TR_NOOP("Waveforms")

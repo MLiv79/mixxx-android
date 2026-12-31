@@ -34,6 +34,7 @@ struct TrackSenseSection {
     double startFrame{0.0};
     double endFrame{0.0};
     double energy{0.0}; // Normalized 0..1 average RMS relative to track peak
+    double cueFrame{-1.0}; // Optional pickup or delayed onset, independent of phrase start.
 };
 
 inline bool isMixPoint(int slot, const QString& label) {
@@ -51,6 +52,7 @@ struct TrackSenseMagicCue {
     double startFrame{0.0};
     QString label;
     uint32_t colorRgb{0xFFFFFF};
+    bool exactAttack{false}; // Only used while applying newly generated cues.
 };
 
 struct TrackSenseResult {
@@ -58,7 +60,7 @@ struct TrackSenseResult {
     static constexpr int kCurrentVersion = 2;
 
     // Independent of the JSON format. Missing in legacy analyses.
-    static constexpr int kAlgorithmVersion = 6;
+    static constexpr int kAlgorithmVersion = 7;
     int algorithmVersion{kAlgorithmVersion};
     int version{kCurrentVersion};
     std::vector<TrackSenseMagicCue> generatedCues;

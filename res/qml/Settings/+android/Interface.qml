@@ -24,7 +24,6 @@ Category {
         trackTimeDisplayInput.selected = trackTimeDisplayInput.options[Mixxx.Config.controlPositionDisplay] || "elapsed";
         timeMode.currentIndex = Mixxx.Config.controlTimeFormat;
         doublePressLoadToCloneInput.selected = Mixxx.Config.controlCloneDeckOnLoadDoubleTap ? "on" : "off";
-        trackSenseAutoScanInput.selected = Mixxx.Config.trackSenseAutoScan ? "on" : "off";
         trackLoadPointInput.currentIndex = Mixxx.Config.controlCueRecall;
         loadingTrackWhenPlayingInput.selected = loadingTrackWhenPlayingInput.options[Mixxx.Config.controlLoadWhenDeckPlaying] || "reject";
         resetOnTrackLoadInput.selected = resetOnTrackLoadInput.options[Mixxx.Config.controlSpeedAutoReset] || "none";
@@ -92,7 +91,6 @@ Category {
         Mixxx.Config.controlPositionDisplay = trackTimeDisplayInput.options.indexOf(trackTimeDisplayInput.selected);
         Mixxx.Config.controlTimeFormat = timeMode.currentIndex;
         Mixxx.Config.controlCloneDeckOnLoadDoubleTap = doublePressLoadToCloneInput.selected === "on";
-        Mixxx.Config.trackSenseAutoScan = trackSenseAutoScanInput.selected === "on";
         Mixxx.Config.controlCueRecall = trackLoadPointInput.currentIndex;
         Mixxx.Config.controlLoadWhenDeckPlaying = loadingTrackWhenPlayingInput.options.indexOf(loadingTrackWhenPlayingInput.selected);
         Mixxx.Config.controlSpeedAutoReset = resetOnTrackLoadInput.options.indexOf(resetOnTrackLoadInput.selected);
@@ -1196,16 +1194,6 @@ Category {
                                 Text { Layout.fillWidth: true; text: qsTr("Double-tap LOAD to clone deck"); color: Theme.white; font.pixelSize: 13 }
                                 RatioChoice {
                                     id: doublePressLoadToCloneInput
-                                    options: ["on", "off"]
-                                    onSelectedChanged: decksTab.dirty = true
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text { Layout.fillWidth: true; text: qsTr("Allow TrackSense scan on track load (off = manual only)"); color: Theme.white; font.pixelSize: 13 }
-                                RatioChoice {
-                                    id: trackSenseAutoScanInput
                                     options: ["on", "off"]
                                     onSelectedChanged: decksTab.dirty = true
                                 }
