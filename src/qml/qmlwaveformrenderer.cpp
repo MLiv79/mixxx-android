@@ -296,6 +296,11 @@ QmlWaveformRendererFactory::Renderer QmlWaveformRendererBeat::create(
         mixxx::qml::WaveformRendererSignalBaseOptions options) const {
     auto pRenderer = std::make_unique<allshader::WaveformRenderBeat>(
             waveformWidget, m_position);
+#ifdef Q_OS_ANDROID
+    pRenderer->setSectionFrames(m_sectionFrames);
+    connect(this, &QmlWaveformRendererBeat::sectionFramesChanged,
+            pRenderer.get(), &allshader::WaveformRenderBeat::setSectionFrames);
+#endif
     waveformWidget->setDisplayBeatGridAlpha(m_color.alphaF() * 100);
     pRenderer->setColor(m_color);
     connect(this,

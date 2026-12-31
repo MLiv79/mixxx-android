@@ -352,6 +352,7 @@ void QmlPlayerProxy::rebuildSectionsVariant() {
         map[QStringLiteral("color")] = QColor::fromRgb(s.colorRgb);
         map[QStringLiteral("startFraction")] = std::clamp(s.startFrame / totalFrames, 0.0, 1.0);
         map[QStringLiteral("endFraction")] = std::clamp(s.endFrame / totalFrames, 0.0, 1.0);
+        map[QStringLiteral("startFrame")] = s.startFrame;
         map[QStringLiteral("startSeconds")] = s.startFrame / sr;
         map[QStringLiteral("endSeconds")] = s.endFrame / sr;
         map[QStringLiteral("energy")] = s.energy;

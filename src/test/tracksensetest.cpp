@@ -15,6 +15,7 @@
 #include "track/beats.h"
 #include "track/cue.h"
 #include "track/track.h"
+#include "waveform/renderers/allshader/beatgridlayout.h"
 
 namespace {
 
@@ -399,6 +400,24 @@ TEST(TrackSenseTest, BatchOnlyReplacesUnmodifiedGeneratedCuesUnlessExplicitlyReq
     EXPECT_FALSE(pTrack->findHotcueByIndex(2));
     EXPECT_FALSE(pTrack->findHotcueByIndex(3));
     EXPECT_EQ(pExtra, pTrack->findHotcueByIndex(8));
+}
+
+TEST(TrackSenseTest, WaveformBarsFollowSectionBeatsAndKeepCounting) {
+    namespace grid = mixxx::waveform::beatgrid;
+    const grid::Anchor start{5, 1};
+    EXPECT_EQ(0, start.barAt(4));
+    EXPECT_EQ(grid::Level::ThirtyTwo, grid::level(start.barAt(5)));
+    EXPECT_EQ(grid::Level::Beat, grid::level(start.barAt(6)));
+    EXPECT_EQ(grid::Level::Bar, grid::level(start.barAt(9)));
+    EXPECT_EQ(grid::Level::Eight, grid::level(start.barAt(37)));
+    EXPECT_EQ(grid::Level::Sixteen, grid::level(start.barAt(69)));
+    const auto next = start.next(101);
+    EXPECT_EQ(33, next.barAt(133));
+    EXPECT_EQ(grid::Level::ThirtyTwo, grid::level(next.barAt(133)));
+    EXPECT_EQ(65, next.barAt(261));
+    const auto partial = start.next(12);
+    EXPECT_EQ(3, partial.barAt(12));
+    EXPECT_EQ(0, partial.barAt(13));
 }
 
 TEST(TrackSenseTest, ComputesExactPhrasePositionAndBarAlignedSyncDelta) {

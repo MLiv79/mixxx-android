@@ -232,6 +232,7 @@ Item {
             splitStemTracks: root.splitStemTracks || Mixxx.Config.waveformStemSplitTracks
         }
         Mixxx.WaveformRendererBeat {
+            sectionFrames: root.deckPlayer?.trackSections?.map(section => section.startFrame) ?? []
             color: Qt.rgba(161 / 255, 161 / 255, 161 / 255, Mixxx.Config.waveformBeatGridAlpha / 100)
         }
         Mixxx.WaveformRendererMark {
