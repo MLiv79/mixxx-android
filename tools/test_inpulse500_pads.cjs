@@ -56,6 +56,44 @@ for (const file of ["midi-components-0.0.js", "Hercules-DJControl-Inpulse-500-sc
 const dj = context.DJCi500;
 engine.setValue("[App]", "num_samplers", 16);
 const decks = [new dj.Deck([1, 3], 1), new dj.Deck([2, 4], 2)];
+[dj.deckA, dj.deckB] = decks;
+const xml = fs.readFileSync("res/controllers/Hercules_DJControl_Inpulse_500.midi.xml", "utf8");
+const inputs = new Map();
+for (const [, block] of xml.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<control>([\s\S]*?)<\/control>/g)) {
+    const field = name => block.match(new RegExp("<" + name + ">(.*?)</" + name + ">"))[1];
+    const address = Number(field("status")) * 256 + Number(field("midino"));
+    assert.ok(!inputs.has(address), "Duplicate MIDI input " + address.toString(16));
+    inputs.set(address, block);
+    if (block.includes("<script-binding")) {
+        const key = field("key");
+        const handler = key.replace(/\[(\d+)\]/g, ".$1").split(".")
+            .reduce((parent, part) => parent?.[part], context);
+        assert.equal(typeof handler, "function", key);
+    }
+}
+for (const status of [0x96, 0x97]) {
+    for (let note = 0; note < 128; ++note) {
+        assert.ok(inputs.has(status * 256 + note));
+    }
+}
+for (const [cc, key] of [[3, "gain"], [4, "headGain"], [5, "headMix"]]) {
+    for (const [offset, part] of [[0, "msb"], [32, "lsb"]]) {
+        const input = inputs.get(0xB000 + cc + offset);
+        assert.ok(input.includes("<group>[Master]</group>"));
+        assert.ok(input.includes("<key>" + key + "</key>"));
+        assert.ok(input.includes("<fourteen-bit-" + part + "/>"));
+    }
+}
+engine.setValue("[Master]", "headMix", -0.3);
+dj.masterPfl(0, 2, 127);
+dj.masterPfl(0, 2, 0);
+assert.equal(engine.getValue("[Master]", "headMix"), 1);
+dj.masterPfl(3, 2, 127);
+assert.equal(engine.getValue("[Master]", "headMix"), -0.3);
+dj.fastBrowse(0, 2, 127);
+assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), -10);
+dj.fastBrowse(0, 2, 1);
+assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), 10);
 for (const [side, deck] of decks.entries()) {
     const status = 0x96 + side;
     const channel = side + 6;

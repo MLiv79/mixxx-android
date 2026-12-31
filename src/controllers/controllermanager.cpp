@@ -1,5 +1,6 @@
 #include "controllers/controllermanager.h"
 
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 #include <QThread>
@@ -71,6 +72,23 @@ namespace {
 QString sanitizeDeviceName(QString name) {
     return name.replace(" ", "_").replace("/", "_").replace("\\", "_");
 }
+
+#ifdef Q_OS_ANDROID
+// Android may append a port or instance suffix. Also recognize the
+// abbreviated second-port name reported on the tablet.
+QString bundledInpulseMapping(Controller* controller, UserSettingsPointer config) {
+    static const QRegularExpression model(
+            QStringLiteral(R"((?:\b|dj[\s_-]*control[\s_-]*)i[nm]pulse[\s_-]*500(?![a-z0-9]))"
+                           R"(|^(?:hercules\s+)?dj\s*control\s*i[nm]pulse\s*#2$)"),
+            QRegularExpression::CaseInsensitiveOption);
+    if (controller->mappingExtension() != MIDI_MAPPING_EXTENSION ||
+            !model.match(controller->getName()).hasMatch()) {
+        return {};
+    }
+    return resourceMappingsPath(config) +
+            QStringLiteral("Hercules_DJControl_Inpulse_500.midi.xml");
+}
+#endif
 
 QFileInfo findMappingFile(const QString& pathOrFilename, const QStringList& paths) {
     QFileInfo fileInfo(pathOrFilename);
@@ -344,6 +362,29 @@ void ControllerManager::slotSetUpDevices() {
 
         // The filename for this device name.
         QString deviceName = sanitizeDeviceName(name);
+#ifdef Q_OS_ANDROID
+        const QString bundled = bundledInpulseMapping(pController, m_pConfig);
+        if (!bundled.isEmpty()) {
+            // Resolve the XML and its sibling scripts in the APK even when
+            // an older user mapping was saved for this particular port.
+            if (CmdlineArgs::Instance().getSafeMode() ||
+                    !m_pConfig->getValue(ConfigKey("[Controller]", deviceName), 1)) {
+                continue;
+            }
+            auto mapping = LegacyControllerMappingFileHandler::loadMapping(
+                    QFileInfo(bundled), resourceMappingsPath(m_pConfig));
+            if (!mapping) {
+                qWarning() << "Cannot load bundled Inpulse mapping" << bundled;
+                continue;
+            }
+            qInfo() << "Using bundled mapping" << bundled << "for" << name;
+            mapping->loadSettings(m_pConfig, name);
+            m_pConfig->set(ConfigKey(kSettingsGroup, deviceName), bundled);
+            pController->setMapping(std::move(mapping));
+            openController(pController);
+            continue;
+        }
+#endif
 
         // Plug and play: a controller that has never been configured gets a
         // matching mapping from the ones shipped with Mixxx.
@@ -583,6 +624,19 @@ void ControllerManager::slotApplyMapping(Controller* pController,
         return;
     }
 
+#ifdef Q_OS_ANDROID
+    const QString bundled = bundledInpulseMapping(pController, m_pConfig);
+    if (!bundled.isEmpty() && pMapping && pMapping->filePath() != bundled) {
+        pMapping = LegacyControllerMappingFileHandler::loadMapping(
+                QFileInfo(bundled), resourceMappingsPath(m_pConfig));
+        if (!pMapping) {
+            qWarning() << "Cannot load bundled Inpulse mapping" << bundled;
+            emit mappingApplied(false);
+            return;
+        }
+        pMapping->loadSettings(m_pConfig, pController->getName());
+    }
+#endif
     closeController(pController);
     ConfigKey key(kSettingsGroup, sanitizeDeviceName(pController->getName()));
     if (!pMapping) {

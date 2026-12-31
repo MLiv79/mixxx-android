@@ -116,6 +116,7 @@ const pairColorsOff = [0x12, 0x12, 0x02, 0x02, 0x4C, 0x4C, 0x40, 0x40];
 //                          SLICER                           //
 ///////////////////////////////////////////////////////////////
 DJCi500.slicers = {};
+DJCi500.bankConnections = [];
 
 // Master VU Meter callbacks
 DJCi500.vuMeterUpdateMaster = function(value, _group, control) {
@@ -1170,6 +1171,51 @@ DJCi500.crossfader = function(channel, control, value, status, group) {
 };
 
 // Browser button. We move it to a custom JS function to avoid having to focus the Mixxx window for it to respond
+// Master PFL alternates between monitoring Main and the previous cue blend.
+DJCi500.cueBlend = -1;
+DJCi500.masterPfl = function(channel, control, value) {
+    if (!value) {
+        return;
+    }
+    const blend = engine.getValue("[Master]", "headMix");
+    if (blend < 1) {
+        DJCi500.cueBlend = blend;
+    }
+    engine.setValue("[Master]", "headMix", blend < 1 ? 1 : DJCi500.cueBlend);
+};
+
+DJCi500.assistant = function(channel, control, value) {
+    DJCi500.browserOffFocusMode = value > 0;
+};
+
+DJCi500.fastBrowse = function(channel, control, value) {
+    if (value && value !== 64) {
+        engine.setValue("[Playlist]", "SelectTrackKnob", 10 * (value > 64 ? value - 128 : value));
+    }
+};
+
+DJCi500.longLoop = function(channel, control, value) {
+    const deck = channel === 1 ? DJCi500.deckA : DJCi500.deckB;
+    engine.setValue(deck.currentDeck, "beatloop_4_activate", value ? 1 : 0);
+};
+
+DJCi500.holdMode = function(channel, control, value) {
+    if (value) {
+        const deck = channel === 1 ? DJCi500.deckA : DJCi500.deckB;
+        DJCi500.selectSlicer(deck.currentDeck, control === 0x42);
+        if (control === 0x40) {
+            engine.setValue(deck.currentDeck, "tracksense_bank", 1);
+        }
+    }
+};
+
+DJCi500.resetPitch = function(channel, control, value) {
+    if (value) {
+        const deck = channel === 6 ? DJCi500.deckA : DJCi500.deckB;
+        engine.setValue(deck.currentDeck, "pitch_adjust", 0);
+    }
+};
+
 DJCi500.moveLibrary = function(channel, control, value, _status, _group) {
     if (value > 0x3F) {
         if (DJCi500.browserOffFocusMode) {
@@ -1338,6 +1384,7 @@ DJCi500.initFx = function() {
             side.pickup = true;
             DJCi500.refreshFxLeds();
         });
+        engine.makeConnection(group, "enabled", DJCi500.refreshFxLeds);
         return side;
     });
     DJCi500.refreshFxLeds();
@@ -1346,7 +1393,8 @@ DJCi500.initFx = function() {
 DJCi500.refreshFxLeds = function() {
     const sides = DJCi500.fxSides;
     const shifted = sides.some(side => side.shift);
-    const selected = sides.filter(side => !shifted || side.shift)
+    const selected = sides.filter(side => (!shifted || side.shift) &&
+            engine.getValue(side.group, "enabled"))
         .map(side => engine.getValue(side.group, "selection"));
     for (let fx = 1; fx <= 4; ++fx) {
         const brightness = selected.indexOf(fx) >= 0 ? 0x7F : 0;
@@ -1364,7 +1412,11 @@ DJCi500.fxButton = function(_channel, control, value, status) {
     if (shifted.length === 1) {
         const group = shifted[0].group;
         const current = engine.getValue(group, "selection");
-        engine.setValue(group, "selection", current === fx ? 0 : fx);
+        if (current === fx && !engine.getValue(group, "enabled")) {
+            engine.setValue(group, "enabled", 1);
+        } else {
+            engine.setValue(group, "selection", current === fx ? 0 : fx);
+        }
     } else if (shifted.length === 0 && status === 0x90) {
         for (const side of DJCi500.fxSides) {
             if (engine.getValue(side.group, "selection") === fx) {
@@ -1536,7 +1588,7 @@ DJCi500.finishSlice = function(state, immediate) {
 };
 
 DJCi500.slicerButtonFunc = function(_channel, control, value, _status, group) {
-    const pad = control - 0x20;
+    const pad = control >= 0x28 ? control - 0x28 : control - 0x20;
     const state = DJCi500.slicers[group];
     if (!state || pad < 0 || pad >= 8) {
         return;

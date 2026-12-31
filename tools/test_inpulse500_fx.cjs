@@ -7,7 +7,7 @@ const engine = {
         callbacks.set(group + key, callback);
     },
     getValue(group, key) {
-        return values.get(group + key) ?? (key === "super1" ? 0.5 : 0);
+        return values.get(group + key) ?? (key === "enabled" ? 1 : key === "super1" ? 0.5 : 0);
     },
     setValue(group, key, value) {
         values.set(group + key, value);
@@ -92,5 +92,9 @@ press(4);
 check(0, 2);
 assert.equal(dj.handleFxKnob(1, 100, false), true);
 assert.equal(dj.handleFxKnob(1, 64, false), false);
+engine.setValue(right.group, "enabled", 0);
+assert.equal(leds.get(0x9015), 0);
+press(2, right);
+check(0, 2);
 dj.shutdown();
 check(0, 0);

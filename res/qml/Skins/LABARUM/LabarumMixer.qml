@@ -103,6 +103,14 @@ Rectangle {
 
         readonly property string eqGroup: `[EqualizerRack1_${group}_Effect1]`
         readonly property string qfxGroup: `[QuickEffectRack1_${group}]`
+        readonly property string deckFxGroup: `[DeckFX_${group}]`
+        readonly property bool deckFxActive: deckFxSelection.value > 0
+        readonly property string fxLabel: ["", "ECHO", "REVERB", "FLANGER", "PHASER"][deckFxSelection.value] || ""
+        Mixxx.ControlProxy {
+            id: deckFxSelection
+            group: ch.deckFxGroup
+            key: ch.group === "[Channel1]" || ch.group === "[Channel2]" ? "selection" : ""
+        }
 
         Mixxx.ControlProxy { id: pflCtrl; group: ch.group; key: "pfl" }
         Mixxx.ControlProxy { id: qfxEnableCtrl; group: ch.qfxGroup; key: "enabled" }
@@ -294,13 +302,13 @@ Rectangle {
                     Layout.fillWidth: true
                     compact: root.compact || root.twoColKnobs
                     knobSize: root.tightHeight ? 22 : (root.twoColKnobs ? 25 : 31)
-                    group: ch.qfxGroup
-                    key: "super1"
+                    group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
+                    key: ch.deckFxActive ? "mix" : "super1"
                     killKey: "enabled"
                     killInverted: true
-                    label: qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF"
+                    label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF")
                     accentColor: stageStyle.filter
-                    defaultValue: 0.5
+                    defaultValue: ch.deckFxActive ? 0 : 0.5
                 }
             }
 
@@ -346,9 +354,11 @@ Rectangle {
                     LabarumKnob {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
-                        group: ch.qfxGroup; key: "super1"; killKey: "enabled"; killInverted: true
-                        label: qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF"
-                        accentColor: stageStyle.filter; defaultValue: 0.5
+                        group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
+                        key: ch.deckFxActive ? "mix" : "super1"
+                        killKey: "enabled"; killInverted: true
+                        label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF")
+                        accentColor: stageStyle.filter; defaultValue: ch.deckFxActive ? 0 : 0.5
                     }
                 }
             }

@@ -63,6 +63,8 @@ TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
         const auto pChain = m_pEffectsManager->getEffectChain(
                 QStringLiteral("[DeckFX_%1]").arg(group));
         ASSERT_TRUE(pChain);
+        EXPECT_EQ(1.0, ControlObject::get(ConfigKey(pChain->group(),
+                               QStringLiteral("group_%1_enable").arg(group))));
         EXPECT_EQ(1, pChain->getActiveChannels().size());
         EXPECT_TRUE(pChain->getActiveChannels().contains(input));
     }
@@ -81,7 +83,13 @@ TEST_F(QmlEffectsProxyTest, DeckFxSelectionAndMixAreIndependent) {
             continue;
         }
 #endif
+        ControlObject::set(ConfigKey(left, "enabled"), 0);
         ControlObject::set(leftSelection, index + 1);
+        EXPECT_EQ(1.0, ControlObject::get(ConfigKey(left, "enabled")));
+        EXPECT_EQ(1.0, ControlObject::get(ConfigKey("[DeckFX_[Channel1]_Effect1]", "enabled")));
+        if (index < 2) {
+            EXPECT_EQ(1.0, ControlObject::get(ConfigKey(left, "super1")));
+        }
         EXPECT_EQ(QStringLiteral("org.mixxx.effects.") + names.at(index), pSlot->id());
         EXPECT_EQ(index + 1, ControlObject::get(leftSelection));
         EXPECT_EQ(0.0, ControlObject::get(ConfigKey(left, "mix")));

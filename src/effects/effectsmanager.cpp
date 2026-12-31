@@ -36,7 +36,9 @@ class DeckFxChain final : public PerGroupEffectChain {
               m_selection(ConfigKey(group(), "selection")) {
         addEffectSlot(QStringLiteral("[DeckFX_%1_Effect1]").arg(deck.name()));
         m_pControlChainMix->set(0.0);
-        enableForInputChannel(deck);
+        ControlObject::set(ConfigKey(group(),
+                                   QStringLiteral("group_%1_enable").arg(deck.name())),
+                1.0);
         m_selection.connectValueChangeRequest(this, &DeckFxChain::selectEffect);
     }
 
@@ -63,6 +65,14 @@ class DeckFxChain final : public PerGroupEffectChain {
         m_pControlChainMix->set(0.0);
         pSlot->setEnabled(false);
         pSlot->loadEffectFromPreset(pPreset);
+        if (pSlot->isLoaded()) {
+            ControlObject::set(ConfigKey(group(), "enabled"), 1.0);
+            // Echo and Reverb link their input send to the metaknob.
+            // Keep the send open and use the deck's mix for intensity.
+            if (value == 1 || value == 2) {
+                setSuperParameter(1.0, true);
+            }
+        }
         pSlot->setEnabled(pSlot->isLoaded());
         m_selection.setAndConfirm(pSlot->isLoaded() ? value : 0.0);
     }

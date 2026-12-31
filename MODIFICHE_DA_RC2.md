@@ -38,15 +38,19 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ### Controller Hercules DJControl Inpulse 500
 
+- **Mappatura Android** — Mixxx usa la mappatura integrata Manu DeckFX anche
+  per la porta abbreviata #2. Il Master regola il Main di Mixxx. Aggiunti
+  volume cuffie, Cue/Master, Master PFL e comandi SHIFT per EQ, loop e pad.
 - **Effetti** (`84ac1cd077`) — Selezione e intensità indipendenti sui deck 1
-  e 2 per Echo, Reverb, Flanger e Phaser. Aggiornati i LED e la gestione delle
-  manopole. Un indicatore mostra l’effetto e la sua intensità nell’interfaccia
+  e 2 per Echo, Reverb, Flanger e Phaser. Attivato l’invio audio a Echo e
+  Reverb. La manopola FILTER di LABARUM segue l’intensità dell’effetto
+  selezionato e i LED ne indicano lo stato. Un indicatore mostra l’effetto nell’interfaccia
   Android e nelle skin Booth, LABARUM e Lite.
 - **Sampler** (`ff9647d93b`) — I due banchi di pad controllano 16 campionatori.
   Aggiornati caricamento, riproduzione, arresto, espulsione e colori dei LED.
 - **Slicer** (`ff9647d93b`) — Salti e temporizzazione dei pad seguono la griglia
   dei beat. Al rilascio vengono ripristinati gli stati di loop e Slip.
-- **Test** — Aggiunti test JavaScript per effetti, pad, LED e sincronizzazione
+- **Test** — Aggiunti test JavaScript per associazioni MIDI, effetti, pad, LED e sincronizzazione
   e test C++ per gli effetti indipendenti dei due deck.
 
 ### Forme d’onda e prestazioni
