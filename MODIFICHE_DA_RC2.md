@@ -43,6 +43,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   manuali. I deck Onyx mostrano il livello del brano.
   Corretto il percorso QML del badge energia nella libreria Android, che
   poteva impedire il caricamento delle skin all’avvio.
+  Il badge compare una sola volta accanto al titolo e passa al selettore
+  il percorso del brano per salvare il livello manuale o ripristinare Auto.
 - **Suggerimenti** — L’assistente ordina i brani per energia desiderata, BPM
   e tonalità Camelot e aggiorna la lista al cambio del master o del livello.
 

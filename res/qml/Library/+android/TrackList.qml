@@ -546,14 +546,16 @@ Rectangle {
             }
         }
         delegate: Item {
-            id: item
+            id: trackCell
 
             required property url cover_art
             required property color decoration
             required property var display
-            required property string file_url
+            required property url file_url
             required property int column
-            readonly property bool titleCell: view.defs[column]?.columnIdx === Mixxx.TrackListColumn.SQLColumns.Title
+            // Column zero is the preview button, which also uses the Title field.
+            readonly property bool titleCell: column > 0 &&
+                    view.defs[column]?.columnIdx === Mixxx.TrackListColumn.SQLColumns.Title
             required property int row
             required property bool selected
 
@@ -563,16 +565,16 @@ Rectangle {
                 id: loader
 
                 property var capabilities: root.model ? root.model.getCapabilities() : Mixxx.LibraryTrackListModel.Capability.None
-                property url cover_art: item.cover_art
-                property color decoration: item.decoration
-                property var display: item.display
-                property url file_url: item.file_url
-                property int row: item.row
-                property bool selected: item.selected
+                property url cover_art: trackCell.cover_art
+                property color decoration: trackCell.decoration
+                property var display: trackCell.display
+                property url file_url: trackCell.file_url
+                property int row: trackCell.row
+                property bool selected: trackCell.selected
                 property var tableView: view
 
                 anchors.fill: parent
-                anchors.leftMargin: item.titleCell ? 37 : 0
+                anchors.leftMargin: trackCell.titleCell ? 37 : 0
                 focus: true
                 sourceComponent: delegate
 
@@ -586,8 +588,8 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.leftMargin: 2
                 anchors.verticalCenter: parent.verticalCenter
-                active: item.titleCell
-                sourceComponent: Skin.EnergyBadge { trackUrl: item.file_url }
+                active: trackCell.titleCell
+                sourceComponent: Skin.EnergyBadge { trackUrl: trackCell.file_url }
             }
             // Workaround needed for WaveformOverview column to load the data
             // TableView.onReused: {
