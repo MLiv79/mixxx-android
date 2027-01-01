@@ -1465,9 +1465,44 @@ DJCi500.initFx = function() {
             DJCi500.refreshFxLeds();
         });
         engine.makeConnection(group, "enabled", DJCi500.refreshFxLeds);
+        engine.makeConnection("[EffectRack1_EffectUnit1]",
+            `group_${side.deck}_enable`, DJCi500.refreshFxLeds);
+        engine.makeConnection(`[QuickEffectRack1_${side.deck}]`,
+            "enabled", DJCi500.refreshFxLeds);
         return side;
     });
+    engine.makeConnection("[EffectRack1_EffectUnit1]", "enabled", DJCi500.refreshFxLeds);
+    for (let fx = 1; fx <= 3; ++fx) {
+        engine.makeConnection(`[EffectRack1_EffectUnit1_Effect${fx}]`,
+            "enabled", DJCi500.refreshFxLeds);
+    }
     DJCi500.refreshFxLeds();
+};
+
+DJCi500.padFxActive = function(side, fx) {
+    if (fx === 4) {
+        return engine.getValue(`[QuickEffectRack1_${side.deck}]`, "enabled") > 0;
+    }
+    return engine.getValue("[EffectRack1_EffectUnit1]", `group_${side.deck}_enable`) > 0 &&
+        engine.getValue(`[EffectRack1_EffectUnit1_Effect${fx}]`, "enabled") > 0;
+};
+
+DJCi500.togglePadFx = function(side, fx) {
+    const on = !DJCi500.padFxActive(side, fx);
+    if (fx === 4) {
+        engine.setValue(`[QuickEffectRack1_${side.deck}]`, "enabled", on ? 1 : 0);
+        return;
+    }
+    const unit = "[EffectRack1_EffectUnit1]";
+    if (on) {
+        // Use the same audio path as LABARUM/ONYX PADFX, without also
+        // processing the deck through the separate DeckFX chain.
+        engine.setValue(side.group, "selection", 0);
+        engine.setValue(unit, "enabled", 1);
+    }
+    // Keep the software pad's toggle semantics, including its shared slot.
+    engine.setValue(unit, `group_${side.deck}_enable`, on ? 1 : 0);
+    engine.setValue(`[EffectRack1_EffectUnit1_Effect${fx}]`, "enabled", on ? 1 : 0);
 };
 
 DJCi500.refreshFxLeds = function() {
@@ -1477,7 +1512,12 @@ DJCi500.refreshFxLeds = function() {
             engine.getValue(side.group, "enabled"))
         .map(side => engine.getValue(side.group, "selection"));
     for (let fx = 1; fx <= 4; ++fx) {
-        const brightness = selected.indexOf(fx) >= 0 ? 0x7F : 0;
+        const padActive = (shifted || fx === 4) &&
+            (fx === 4 || engine.getValue("[EffectRack1_EffectUnit1]", "enabled") > 0) &&
+            sides.some(side => (!shifted || side.shift) && DJCi500.padFxActive(side, fx));
+        // While SHIFT is held, the LEDs describe the software pads they control.
+        const deckActive = !shifted && fx <= 3 && selected.indexOf(fx) >= 0;
+        const brightness = padActive || deckActive ? 0x7F : 0;
         midi.sendShortMsg(0x90, 0x13 + fx, brightness);
         midi.sendShortMsg(0x93, 0x13 + fx, brightness);
     }
@@ -1490,6 +1530,22 @@ DJCi500.fxButton = function(_channel, control, value, status) {
     const fx = control - 0x13;
     const shifted = DJCi500.fxSides.filter(side => side.shift);
     if (shifted.length > 1 || (!shifted.length && status !== 0x90)) {
+        return;
+    }
+    if (shifted.length === 1 && fx >= 1 && fx <= 4) {
+        DJCi500.togglePadFx(shifted[0], fx);
+        return;
+    }
+    if (fx === 4) {
+        let targets = DJCi500.fxSides.filter(side => engine.getValue(side.deck, "play"));
+        if (!targets.length) {
+            targets = [DJCi500.fxSides.find(side => engine.getValue(side.deck, "track_loaded")) ||
+                DJCi500.fxSides[0]];
+        }
+        const on = !targets.some(side => DJCi500.padFxActive(side, 4));
+        for (const side of targets) {
+            engine.setValue(`[QuickEffectRack1_${side.deck}]`, "enabled", on ? 1 : 0);
+        }
         return;
     }
     const sides = shifted.length ? shifted : DJCi500.fxSides;

@@ -57,11 +57,12 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Mappatura Android** — Mixxx usa la mappatura integrata Manu DeckFX anche
   per la porta abbreviata #2. Il Master regola il Main di Mixxx. Aggiunti
   volume cuffie, Cue/Master, Master PFL e comandi SHIFT per EQ, loop e pad.
-- **Effetti** (`84ac1cd077`) — Selezione e intensità indipendenti sui deck 1
-  e 2 per Echo, Reverb, Flanger e Phaser. Attivato l’invio audio a Echo e
-  Reverb. FX agisce sui deck in riproduzione, SHIFT + FX sul singolo deck.
-  I LED indicano la selezione anche a intensità zero. Un indicatore mostra
-  l’effetto nell’interfaccia Android e nelle skin Booth, LABARUM e Lite.
+- **Effetti** — FX1–FX3 senza SHIFT mantengono gli effetti DeckFX sui deck
+  in riproduzione. SHIFT + FX1–FX3 attiva gli stessi slot e invii audio del
+  PADFX di Onyx e LABARUM sul deck scelto, con LED sincronizzati mentre
+  SHIFT è premuto. Il rack PADFX è condiviso, come i pulsanti software.
+  FX4 controlla CFX sui deck in riproduzione, SHIFT + FX4 sul singolo deck;
+  il LED riflette lo stato CFX anche all’avvio. CFX sostituisce Phaser su FX4.
 - **FILTER/FX** — Onyx e LABARUM mostrano la posizione fisica con corsa
   di ±120° e intensità zero al centro. Dopo una modifica sul touchscreen,
   la manopola fisica riprende il controllo quando raggiunge il valore a schermo.
@@ -70,7 +71,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Slicer** (`ff9647d93b`) — Salti e temporizzazione dei pad seguono la griglia
   dei beat. Al rilascio vengono ripristinati gli stati di loop e Slip.
 - **Test** — Aggiunti test JavaScript per associazioni MIDI, effetti, pad, LED e sincronizzazione
-  e test C++ per gli effetti indipendenti dei due deck.
+  e test C++ per gli effetti indipendenti dei due deck. Verificata la parità
+  tra SHIFT + FX e il comando QML del PADFX, inclusi routing e stato CFX iniziale.
 
 ### Forme d’onda e prestazioni
 

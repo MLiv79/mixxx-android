@@ -35,41 +35,41 @@ vm.runInNewContext(fs.readFileSync("res/controllers/Hercules-DJControl-Inpulse-5
 const dj = context.DJCi500;
 dj.initFx();
 const [left, right] = dj.fxSides;
-function press(fx, side) {
-    if (side) {
-        side.shift = true;
-    }
-    const status = side ? 0x93 : 0x90;
+function press(fx) {
+    const status = 0x90;
     for (const value of [127, 0]) {
         dj.fxButton(status & 15, 0x13 + fx, value, status);
     }
-    if (side) {
-        side.shift = false;
-    }
     dj.refreshFxLeds();
+}
+// Set up independent DeckFX states for the knob/pickup tests below.
+// SHIFT now controls the software PADFX and is tested separately.
+function toggleDeckSelection(fx, side) {
+    engine.setValue(side.group, "selection",
+        engine.getValue(side.group, "selection") === fx ? 0 : fx);
 }
 function check(a, b) {
     assert.equal(engine.getValue(left.group, "selection"), a);
     assert.equal(engine.getValue(right.group, "selection"), b);
-    for (let fx = 1; fx <= 4; fx++) {
+    for (let fx = 1; fx <= 3; fx++) {
         for (const status of [0x90, 0x93]) {
             assert.equal(leds.get(status * 256 + 0x13 + fx), fx === a || fx === b ? 127 : 0);
         }
     }
 }
-for (let fx = 1; fx <= 4; fx++) {
+for (let fx = 1; fx <= 3; fx++) {
     press(fx);
     check(fx, 0);
     assert.equal(engine.getValue(left.group, "mix"), 0);
     press(fx);
     check(0, 0);
-    press(fx, left);
+    toggleDeckSelection(fx, left);
     check(fx, 0);
-    press(fx, right);
+    toggleDeckSelection(fx, right);
     check(fx, fx);
-    press(fx, left);
+    toggleDeckSelection(fx, left);
     check(0, fx);
-    press(fx, left);
+    toggleDeckSelection(fx, left);
     press(fx);
     check(0, 0);
 }
@@ -89,32 +89,21 @@ assert.equal(engine.getValue(left.group, "mix"), 1);
 assert.equal(engine.getValue(right.group, "mix"), 0.75);
 press(2);
 check(0, 0);
-press(1, left);
-press(2, right);
+toggleDeckSelection(1, left);
+toggleDeckSelection(2, right);
 check(1, 2);
-left.shift = true;
-dj.refreshFxLeds();
-assert.equal(leds.get(0x9314), 127);
-assert.equal(leds.get(0x9315), 0);
-left.shift = false;
-right.shift = true;
-dj.refreshFxLeds();
-assert.equal(leds.get(0x9314), 0);
-assert.equal(leds.get(0x9315), 127);
-right.shift = false;
-dj.refreshFxLeds();
 dj.handleFxKnob(1, 64, false);
 assert.equal(leds.get(0x9014), 127);
 assert.equal(engine.getValue(left.group, "mix"), 0);
-press(1, left);
+toggleDeckSelection(1, left);
 check(0, 2);
-press(1, left);
+toggleDeckSelection(1, left);
 assert.equal(engine.getValue(left.group, "mix"), 0);
 dj.handleFxKnob(1, 32, false);
 assert.equal(engine.getValue(left.group, "knob_position"), 0.25);
 assert.equal(engine.getValue(left.group, "mix"), 0.5);
 assert.equal(engine.getValue(right.group, "mix"), 0.75);
-press(4, left);
+toggleDeckSelection(4, left);
 check(4, 2);
 assert.equal(engine.getValue(left.group, "mix"), 0.5);
 dj.handleFxKnob(1, 20, false);
@@ -131,7 +120,7 @@ assert.equal(engine.getValue(left.group, "knob_position"), 0);
 assert.equal(engine.getValue(left.group, "mix"), 1);
 dj.handleFxKnob(1, 127, false);
 assert.equal(engine.getValue(left.group, "knob_position"), 1);
-press(4);
+toggleDeckSelection(4, left);
 check(0, 2);
 assert.equal(dj.handleFxKnob(1, 100, false), true);
 assert.equal(dj.handleFxKnob(1, 64, false), false);
@@ -139,7 +128,7 @@ engine.setValue(right.group, "enabled", 0);
 assert.equal(leds.get(0x9015), 0);
 dj.handleFxKnob(2, 85, false);
 engine.setValue(right.group, "mix", 0.9);
-press(2, right);
+press(2);
 check(0, 2);
 assert.ok(Math.abs(engine.getValue(right.group, "mix") - 1 / 3) < 1e-8);
 dj.shutdown();
