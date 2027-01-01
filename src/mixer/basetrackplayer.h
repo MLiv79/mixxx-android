@@ -206,6 +206,9 @@ class BaseTrackPlayerImpl : public BaseTrackPlayer {
     parented_ptr<ControlProxy> m_pLoopInPoint;
     parented_ptr<ControlProxy> m_pLoopOutPoint;
     std::unique_ptr<ControlObject> m_pDuration;
+    // Inpulse 500 mapping/skin feedback; zero when the mapping is disconnected.
+    std::unique_ptr<ControlObject> m_pHerculesControlled;
+    std::unique_ptr<ControlObject> m_pHerculesFxUnit;
 
     // TODO() these COs are reconnected during runtime
     // This may lock the engine

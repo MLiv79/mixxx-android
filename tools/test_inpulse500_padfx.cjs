@@ -1,210 +1,85 @@
-const fs = require("node:fs");
-const vm = require("node:vm");
 const assert = require("node:assert/strict");
+const createController = require("./inpulse500_test_helpers.cjs");
 
-const values = new Map(), listeners = new Map(), leds = new Map();
-const engine = {
-    getValue(group, key) {
-        return values.get(group + key) ?? 0;
-    },
-    setValue(group, key, value) {
-        if (engine.getValue(group, key) === value) {
-            return;
-        }
-        values.set(group + key, value);
-        for (const fn of listeners.get(group + key) ?? []) {
-            fn(value, group, key);
-        }
-    },
-    makeConnection(group, key, fn) {
-        const callbacks = listeners.get(group + key) ?? new Set();
-        listeners.set(group + key, callbacks);
-        callbacks.add(fn);
-        return {
-            disconnect: () => callbacks.delete(fn),
-            trigger: () => fn(engine.getValue(group, key), group, key),
-        };
-    },
-    softTakeover() {},
-    softTakeoverIgnoreNextValue() {},
-};
-const context = vm.createContext({
-    engine,
-    ColorMapper: function() {},
-    script: {deckFromGroup: group => Number(group?.match(/\d+/)?.[0])},
-    midi: {sendShortMsg: (status, note, value) => leds.set(status * 256 + note, value)},
-});
-for (const file of ["midi-components-0.0.js", "Hercules-DJControl-Inpulse-500-script.js"]) {
-    vm.runInContext(fs.readFileSync("res/controllers/" + file, "utf8"), context, {filename: file});
+const {engine, dj, send, button} = createController();
+function set(group, key, value) { engine.setParameter(group, key, value); }
+function get(group, key) { return engine.getParameter(group, key); }
+function select(n) { button(0x90, 0x13 + n); }
+function move14(side, cc, value) {
+    send(0xB0 + side, cc, value >> 7);
+    send(0xB0 + side, cc + 32, value & 127);
 }
-const dj = context.DJCi500;
-const unit = "[EffectRack1_EffectUnit1]";
-const slot = fx => `[EffectRack1_EffectUnit1_Effect${fx}]`;
-const deck = number => `[Channel${number}]`;
-const route = number => `group_${deck(number)}_enable`;
-const cfx = number => `[QuickEffectRack1_${deck(number)}]`;
-for (const number of [1, 2]) {
-    engine.setValue(cfx(number), "enabled", 1);
-}
-dj.initFx();
-assert.equal(leds.get(0x9017), 127, "CFX LED must reflect its initial enabled state");
-assert.equal(leds.get(0x9317), 127);
-dj.deckA = new dj.Deck([1, 3], 1);
-dj.deckB = new dj.Deck([2, 4], 2);
-
-// Dispatch the real XML bindings, including SHIFT's shifted-channel release.
-const xml = fs.readFileSync("res/controllers/Hercules_DJControl_Inpulse_500.midi.xml", "utf8");
-const bindings = new Map();
-for (const [, block] of xml.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<control>([\s\S]*?)<\/control>/g)) {
-    if (!block.includes("<script-binding")) {
-        continue;
-    }
-    const field = name => block.match(new RegExp("<" + name + ">(.*?)</" + name + ">"))[1];
-    bindings.set(Number(field("status")) * 256 + Number(field("midino")),
-        {key: field("key"), group: field("group")});
-}
-function send(status, note, value) {
-    const binding = bindings.get(status * 256 + note);
-    assert.ok(binding, `Missing binding ${status.toString(16)}:${note.toString(16)}`);
-    const path = binding.key.split(".");
-    const name = path.pop();
-    const owner = path.reduce((object, part) => object[part], context);
-    owner[name](status & 15, note, value, status, binding.group);
-}
-function shift(number, down) {
-    send((down ? 0x90 : 0x93) + number, 4, down ? 127 : 0);
-}
-function press(fx, shifted = true) {
-    send(shifted ? 0x93 : 0x90, 0x13 + fx, 127);
-    send(shifted ? 0x93 : 0x90, 0x13 + fx, 0);
-}
-function led(fx, on) {
-    for (const status of [0x90, 0x93]) {
-        assert.equal(leds.get(status * 256 + 0x13 + fx), on ? 127 : 0);
+// All absolute controls use normalized software values and wait for pickup.
+for (const side of [1, 2]) {
+    const first = `[Channel${side}]`, second = `[Channel${side + 2}]`;
+    const controls = [[0, "volume"], [5, "pregain"], [8, "rate"],
+        [2, "parameter1"], [3, "parameter2"], [4, "parameter3"]];
+    for (const [cc, key] of controls) {
+        const eq = key.startsWith("parameter");
+        const a = eq ? `[EqualizerRack1_${first}_Effect1]` : first;
+        const b = eq ? `[EqualizerRack1_${second}_Effect1]` : second;
+        set(a, key, 0.25); set(b, key, 0.75);
+        select(side);
+        move14(side, cc, 0);
+        assert.equal(get(a, key), 0.25);
+        move14(side, cc, 4096);
+        assert.ok(Math.abs(get(a, key) - 0.25) < 0.0001);
+        move14(side, cc, 5000);
+        const saved = get(a, key);
+        assert.ok(saved > 0.25);
+        select(side + 2);
+        // A delayed LSB from the old deck cannot combine with its old MSB.
+        send(0xB0 + side, cc + 32, 127);
+        assert.equal(get(b, key), 0.75);
+        move14(side, cc, 5000);
+        assert.equal(get(b, key), 0.75);
+        move14(side, cc, 12288);
+        move14(side, cc, 13000);
+        assert.ok(get(b, key) > 0.75);
+        assert.equal(get(a, key), saved);
+        // A touchscreen edit rearms pickup even without switching deck.
+        set(b, key, 0.2);
+        move14(side, cc, 14000);
+        assert.equal(get(b, key), 0.2);
+        move14(side, cc, 3000);
+        assert.ok(get(b, key) < 0.2);
     }
 }
-function reset() {
-    engine.setValue(unit, "enabled", 1);
-    for (const number of [1, 2]) {
-        engine.setValue(unit, route(number), 0);
-        engine.setValue(`[DeckFX_${deck(number)}]`, "selection", 0);
-        engine.setValue(deck(number), "play", 0);
-        engine.setValue(deck(number), "track_loaded", 0);
-    }
-    for (const fx of [1, 2, 3]) {
-        engine.setValue(slot(fx), "enabled", 0);
-    }
+// FILTER/FX follows deck N's macro, not the physical side's old shared unit.
+const unit = n => `[EffectRack1_EffectUnit${n}]`;
+const slot = n => `[EffectRack1_EffectUnit${n}_Effect1]`;
+for (let n = 1; n <= 4; ++n) {
+    set(slot(n), "enabled", 1);
+    set(unit(n), "super1", 0.5);
+    set(unit(n), "mix", 0.7);
 }
-
-// Compare the MIDI action with the actual QML click handler used by both skins.
-const qml = fs.readFileSync("res/qml/Skins/LABARUM/LabarumDeckCard.qml", "utf8");
-const padClick = qml.slice(qml.indexOf("id: padFxItem")).match(/onClicked: \{([^}]+)\}/)[1];
-for (const number of [1, 2]) {
-    for (const fx of [1, 2, 3]) {
-        for (const routed of [0, 1]) {
-            for (const enabled of [0, 1]) {
-                reset();
-                engine.setValue(unit, route(number), routed);
-                engine.setValue(slot(fx), "enabled", enabled);
-                engine.setValue(unit, "mix", 0.6);
-                engine.setValue(unit, "super1", 0.7);
-                const expected = {unitDeckEn: {value: routed}, slotEn: {value: enabled}};
-                vm.runInNewContext(padClick, expected);
-                shift(number, true);
-                press(fx);
-                assert.equal(engine.getValue(unit, route(number)), expected.unitDeckEn.value);
-                assert.equal(engine.getValue(slot(fx), "enabled"), expected.slotEn.value);
-                assert.equal(engine.getValue(unit, route(3 - number)), 0);
-                assert.equal(engine.getValue(unit, "mix"), 0.6);
-                assert.equal(engine.getValue(unit, "super1"), 0.7);
-                led(fx, expected.unitDeckEn.value > 0 && expected.slotEn.value > 0);
-                shift(number, false);
-            }
-        }
+for (const n of [1, 3, 2, 4]) {
+    const side = n % 2 ? 1 : 2;
+    select(n);
+    const other = Array.from({length: 4}, (_, i) => get(unit(i + 1), "super1"));
+    send(0xB0 + side, 1, 64);
+    assert.equal(get(unit(n), "super1"), 0.5);
+    send(0xB0 + side, 1, 32);
+    assert.equal(get(unit(n), "super1"), 0.5);
+    send(0xB0 + side, 1, 0);
+    assert.equal(get(unit(n), "super1"), 1);
+    send(0xB0 + side, 1, 64);
+    assert.equal(get(unit(n), "super1"), 0);
+    send(0xB0 + side, 1, 127);
+    assert.equal(get(unit(n), "super1"), 1);
+    assert.equal(get(unit(n), "mix"), 0.7, "Macro is not dry/wet intensity");
+    for (let i = 1; i <= 4; ++i) {
+        if (i !== n) { assert.equal(get(unit(i), "super1"), other[i - 1]); }
     }
+    // Changing to filter mode requires a new pickup on the independent CFX.
+    set(slot(n), "enabled", 0);
+    const quick = `[QuickEffectRack1_[Channel${n}]]`;
+    set(quick, "super1", 0.5);
+    send(0xB0 + side, 1, 120);
+    assert.equal(get(quick, "super1"), 0.5);
+    send(0xB0 + side, 1, 64);
+    send(0xB0 + side, 1, 32);
+    assert.equal(get(quick, "super1"), 0.25);
 }
-
-// A bypassed rack is enabled too; the independent DeckFX is not doubled.
-reset();
-engine.setValue(unit, "enabled", 0);
-engine.setValue("[DeckFX_[Channel1]]", "selection", 1);
-shift(1, true);
-press(1);
-assert.equal(engine.getValue(unit, "enabled"), 1);
-assert.equal(engine.getValue("[DeckFX_[Channel1]]", "selection"), 0);
-led(1, true);
-
-// Touchscreen writes immediately update the hardware SHIFT layer.
-engine.setValue(slot(1), "enabled", 0);
-led(1, false);
-engine.setValue(slot(1), "enabled", 1);
-led(1, true);
-engine.setValue(unit, route(1), 0);
-led(1, false);
-engine.setValue(unit, route(2), 1);
-led(1, false);
-shift(1, false);
-shift(2, true);
-led(1, true);
-press(1);
-assert.equal(engine.getValue(unit, route(2)), 0);
-assert.equal(engine.getValue(slot(1), "enabled"), 0);
-shift(2, false);
-
-// Both decks use the software pad's shared slot, not a private effect copy.
-reset();
-shift(1, true);
-press(1);
-shift(1, false);
-shift(2, true);
-press(1);
-assert.equal(engine.getValue(unit, route(1)), 1);
-assert.equal(engine.getValue(unit, route(2)), 1);
-press(1);
-assert.equal(engine.getValue(unit, route(1)), 1);
-assert.equal(engine.getValue(slot(1), "enabled"), 0);
-shift(2, false);
-
-// CFX is already enabled at startup. FX4 shows it without requiring a press.
-led(4, true);
-shift(1, true);
-press(4);
-assert.equal(engine.getValue(cfx(1), "enabled"), 0);
-assert.equal(engine.getValue(cfx(2), "enabled"), 1);
-led(4, false);
-engine.setValue(cfx(1), "enabled", 1);
-led(4, true);
-shift(1, false);
-engine.setValue(deck(1), "play", 1);
-engine.setValue(deck(2), "play", 1);
-press(4, false);
-assert.equal(engine.getValue(cfx(1), "enabled"), 0);
-assert.equal(engine.getValue(cfx(2), "enabled"), 0);
-led(4, false);
-press(4, false);
-led(4, true);
-
-// With only one deck playing, unshifted CFX leaves the other deck alone.
-engine.setValue(deck(2), "play", 0);
-press(4, false);
-assert.equal(engine.getValue(cfx(1), "enabled"), 0);
-assert.equal(engine.getValue(cfx(2), "enabled"), 1);
-// With both stopped, prefer the loaded deck.
-engine.setValue(deck(1), "play", 0);
-engine.setValue(deck(2), "track_loaded", 1);
-press(4, false);
-assert.equal(engine.getValue(cfx(1), "enabled"), 0);
-assert.equal(engine.getValue(cfx(2), "enabled"), 0);
-led(4, false);
-
-// Ambiguous two-SHIFT presses must not modify either deck.
-shift(1, true);
-shift(2, true);
-const before = new Map(values);
-press(1);
-press(4);
-assert.deepEqual(values, before);
-shift(1, false);
-shift(2, false);
 dj.shutdown();
-console.log("Inpulse 500 PADFX: MIDI bindings, audio routing, QML parity and LEDs passed.");
+console.log("Inpulse 500: volume/EQ/gain/tempo/FX pickup, stale MIDI and independent macro controls passed.");

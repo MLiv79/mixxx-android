@@ -98,6 +98,10 @@ BaseTrackPlayerImpl::BaseTrackPlayerImpl(
     // Duration of the current song, we create this one because nothing else does.
     m_pDuration = std::make_unique<ControlObject>(
         ConfigKey(getGroup(), "duration"));
+    m_pHerculesControlled = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_controlled"));
+    m_pHerculesFxUnit = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_fx_unit"));
 
     // Track color of the current track
     m_pTrackColor = std::make_unique<ControlObject>(

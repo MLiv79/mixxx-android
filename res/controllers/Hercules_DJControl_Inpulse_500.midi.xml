@@ -4107,7 +4107,7 @@
             <!-- CC's MIDI Channel 5 (0xB4  Deck B - SHIFT mode)-->
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x90</status>
             <midino>0x14</midino>
             <options>
@@ -4116,7 +4116,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x90</status>
             <midino>0x15</midino>
             <options>
@@ -4125,7 +4125,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x90</status>
             <midino>0x16</midino>
             <options>
@@ -4134,7 +4134,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x90</status>
             <midino>0x17</midino>
             <options>
@@ -4143,7 +4143,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x93</status>
             <midino>0x14</midino>
             <options>
@@ -4152,7 +4152,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x93</status>
             <midino>0x15</midino>
             <options>
@@ -4161,7 +4161,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x93</status>
             <midino>0x16</midino>
             <options>
@@ -4170,7 +4170,7 @@
         </control>
         <control>
             <group>[Master]</group>
-            <key>DJCi500.fxButton</key>
+            <key>DJCi500.deckSelector</key>
             <status>0x93</status>
             <midino>0x17</midino>
             <options>

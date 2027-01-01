@@ -47,7 +47,10 @@ function tick() {
 const context = vm.createContext({
     engine,
     ColorMapper: function() {},
-    script: {deckFromGroup: group => Number(group?.match(/\d+/)?.[0])},
+    script: {
+        deckFromGroup: group => Number(group?.match(/\d+/)?.[0]),
+        absoluteLinInverse: (value, min, max, low, high) => low + (value - min) / (max - min) * (high - low),
+    },
     midi: {sendShortMsg: (status, note, value) => leds.set(status * 256 + note, value)},
 });
 for (const file of ["midi-components-0.0.js", "Hercules-DJControl-Inpulse-500-script.js"]) {

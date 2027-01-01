@@ -103,6 +103,13 @@ Rectangle {
 
         readonly property string eqGroup: `[EqualizerRack1_${group}_Effect1]`
         readonly property string qfxGroup: `[QuickEffectRack1_${group}]`
+        Mixxx.ControlProxy { id: herculesUnit; group: ch.group; key: "hercules_fx_unit" }
+        readonly property string herculesGroup: `[EffectRack1_EffectUnit${Math.max(1, herculesUnit.value)}]`
+        Mixxx.ControlProxy { id: herculesSlot1; group: ch.herculesGroup.slice(0, -1) + "_Effect1]"; key: "enabled" }
+        Mixxx.ControlProxy { id: herculesSlot2; group: ch.herculesGroup.slice(0, -1) + "_Effect2]"; key: "enabled" }
+        Mixxx.ControlProxy { id: herculesSlot3; group: ch.herculesGroup.slice(0, -1) + "_Effect3]"; key: "enabled" }
+        readonly property bool herculesFxActive: herculesUnit.value > 0 &&
+            (herculesSlot1.value > 0 || herculesSlot2.value > 0 || herculesSlot3.value > 0)
         readonly property string deckFxGroup: `[DeckFX_${group}]`
         readonly property bool deckFxActive: deckFxSelection.value > 0
         readonly property string fxLabel: ["", "ECHO", "REVERB", "FLANGER", "PHASER"][deckFxSelection.value] || ""
@@ -302,14 +309,14 @@ Rectangle {
                     Layout.fillWidth: true
                     compact: root.compact || root.twoColKnobs
                     knobSize: root.tightHeight ? 22 : (root.twoColKnobs ? 25 : 31)
-                    group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
-                    key: ch.deckFxActive ? "knob_position" : "super1"
-                    halfSweep: 120
+                    group: ch.herculesFxActive ? ch.herculesGroup : (ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup)
+                    key: !ch.herculesFxActive && ch.deckFxActive ? "knob_position" : "super1"
+                    halfSweep: 135
                     killKey: "enabled"
                     killInverted: true
-                    label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF")
+                    label: ch.herculesFxActive ? "FX PARAM" : ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF")
                     accentColor: stageStyle.filter
-                    defaultValue: 0.5
+                    defaultValue: ch.herculesFxActive ? 0.0 : 0.5
                 }
             }
 
@@ -355,12 +362,12 @@ Rectangle {
                     LabarumKnob {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                         compact: true; knobSize: 16
-                        group: ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup
-                        key: ch.deckFxActive ? "knob_position" : "super1"
-                        halfSweep: 120
+                        group: ch.herculesFxActive ? ch.herculesGroup : (ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup)
+                        key: !ch.herculesFxActive && ch.deckFxActive ? "knob_position" : "super1"
+                        halfSweep: 135
                         killKey: "enabled"; killInverted: true
-                        label: ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF")
-                        accentColor: stageStyle.filter; defaultValue: 0.5
+                        label: ch.herculesFxActive ? "FX PARAM" : ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF")
+                        accentColor: stageStyle.filter; defaultValue: ch.herculesFxActive ? 0.0 : 0.5
                     }
                 }
             }

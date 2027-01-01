@@ -116,7 +116,6 @@ const pairColorsOff = [0x12, 0x12, 0x02, 0x02, 0x4C, 0x4C, 0x40, 0x40];
 //                          SLICER                           //
 ///////////////////////////////////////////////////////////////
 DJCi500.slicers = {};
-DJCi500.bankConnections = [];
 
 // Master VU Meter callbacks
 DJCi500.vuMeterUpdateMaster = function(value, _group, control) {
@@ -180,56 +179,16 @@ DJCi500.numberIndicator = function(value, group, _control) {
     }
 };
 
-DJCi500.fxSelIndicator = function(_value, group, _control, _status) {
-    const deckA = DJCi500.deckA.currentDeck;
-    const deckB = DJCi500.deckB.currentDeck;
-    let active = false;
-
-    if (group === "[EffectRack1_EffectUnit1]") {
-        active = engine.getValue(group, `group_${deckA}_enable`);
-        if (active) {
-            midi.sendShortMsg(0x96, 0x63, 0x74);
-        } else {
-            midi.sendShortMsg(0x96, 0x63, 0x00);
-        }
-        active = engine.getValue(group, `group_${deckB}_enable`);
-        if (active) {
-            midi.sendShortMsg(0x97, 0x63, 0x74);
-        } else {
-            midi.sendShortMsg(0x97, 0x63, 0x00);
-        }
-    } else if (group === "[EffectRack1_EffectUnit2]") {
-        active = engine.getValue(group, `group_${deckA}_enable`);
-        if (active) {
-            midi.sendShortMsg(0x96, 0x67, 0x74);
-        } else {
-            midi.sendShortMsg(0x96, 0x67, 0x00);
-        }
-        active = engine.getValue(group, `group_${deckB}_enable`);
-        if (active) {
-            midi.sendShortMsg(0x97, 0x67, 0x74);
-        } else {
-            midi.sendShortMsg(0x97, 0x67, 0x00);
-        }
-    }
-};
-
-DJCi500.fxEnabledIndicator = function(_value, group, _control, _status) {
-    const deckA = DJCi500.deckA.currentDeck;
-    const deckB = DJCi500.deckB.currentDeck;
-    const active = engine.getValue(group, "enabled");
-
-    if (group === `[QuickEffectRack1_${deckA}]`) {
-        midi.sendShortMsg(0x96, 0x66, active ? 0x1C : 0x60);
-    } else if (group === `[QuickEffectRack1_${deckB}]`) {
-        midi.sendShortMsg(0x97, 0x66, active ? 0x1C : 0x60);
-    }
-};
+// Refresh only the pads belonging to the currently selected software decks.
+DJCi500.fxSelIndicator = function() { DJCi500.refreshPadFx(); };
+DJCi500.fxEnabledIndicator = function() { DJCi500.refreshPadFx(); };
 
 DJCi500.Deck = function(deckNumbers, midiChannel) {
     components.Deck.call(this, deckNumbers);
     // Allow components to access deck variables
     const deckData = this;
+    this.side = midiChannel;
+    this.padMode = 1;
 
     // For loop and looprolls
     const fractions = ["0.125", "0.25", "0.5", "1", "2", "4", "8", "16"];
@@ -256,8 +215,6 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     this.shiftButton = new components.Button({
         midi: [0x90 + midiChannel, 0x04],
         input: function(_channel, _control, value, _status, _group) {
-            DJCi500.fxSides[midiChannel - 1].shift = value === 0x7F;
-            DJCi500.refreshFxLeds();
             if (value === 0x7F) {
                 deckData.shift();
             } else {
@@ -565,6 +522,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             midi: [0x90 + midiChannel, 0x0F + (i - 1)],
             input: function(_channel, control, value) {
                 if (value) {
+                    deckData.padMode = control - 0x0F + 1;
                     DJCi500.selectSlicer(deckData.currentDeck, control === 0x11);
                     const now = Date.now();
                     const second = control === 0x0F && now - deckData.lastCueTap < 350;
@@ -893,14 +851,14 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         }
     });
 
-    // Set the current channel FX route with the two extra PADs
+    // Dedicated unit per software deck: pad 4 routes it, pad 8 bypasses it.
     this.effectButtons[4] = new components.Button({
         midi: [0x95 + midiChannel, 0x63],
         number: 4,
         shiftOffset: 8,
         shiftControl: true,
         sendShifted: true,
-        group: "[EffectRack1_EffectUnit1]",
+        group: `[EffectRack1_EffectUnit${midiChannel}]`,
         input: function(channel, _control, value, _status, _group) {
             if (value === 0x7F) {
                 const deckGroup = deckData.currentDeck;
@@ -914,12 +872,11 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         number: 8,
         shiftOffset: 8,
         shiftControl: true,
-        sendShifted: false,
-        group: "[EffectRack1_EffectUnit2]",
+        sendShifted: true,
+        group: `[EffectRack1_EffectUnit${midiChannel}]`,
         input: function(_channel, _control, value, _status, _group) {
             if (value === 0x7F) {
-                const deckGroup = deckData.currentDeck;
-                script.toggleControl(this.group, `group_${deckGroup}_enable`);
+                script.toggleControl(this.group, "enabled");
             }
         }
     });
@@ -930,17 +887,11 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         number: midiChannel,
         group: `[QuickEffectRack1_[Channel${midiChannel}]]`,
         input: function(channel, control, value, _status, _group) {
-            const rack = DJCi500.updateEffectStatus(midiChannel, deckData.currentDeck);
-            if (DJCi500.handleFxKnob(midiChannel, value, rack)) {
-                return;
-            }
-            if (rack) {
-                // Move the effects knobs
-                engine.setValue(`[EffectRack1_EffectUnit${this.number}]`, "super1", Math.abs(script.absoluteNonLin(value, 0.0, 0.5, 1.0, 0, 127) - 0.5)*2);
-            } else {
-                // Move the filter knob
-                engine.setValue(`[QuickEffectRack1_${deckData.currentDeck}]`, "super1", script.absoluteNonLin(value, 0.0, 0.5, 1.0, 0, 127));
-            }
+            const rack = DJCi500.updateEffectStatus(deckData.currentDeck);
+            const target = rack ? DJCi500.unitForDeck(deckData.currentDeck) : this.group;
+            const position = value <= 64 ? value / 128 : 0.5 + (value - 64) / 126;
+            const parameter = rack ? Math.abs(position * 2 - 1) : position;
+            DJCi500.pickupWrite(this, target, "super1", parameter, 1 / 64);
         },
     });
 
@@ -989,6 +940,10 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             c.group = this.currentDeck;
         }
     });
+    [this.volume, this.gainKnob, this.pitchFader, ...this.eqKnob.slice(1)].forEach(pot => {
+        DJCi500.installPickup(pot);
+    });
+    this.filterKnob.disconnect = function() { this.pickup = null; };
 };
 
 // Give the custom Deck all the methods of the generic deck
@@ -1043,24 +998,6 @@ DJCi500.init = function() {
     engine.getValue("[Main]", "vu_meter_left");
     engine.getValue("[Main]", "vu_meter_right");
 
-    // Connect the FX selection leds
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "group_[Channel1]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit2]", "group_[Channel1]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "group_[Channel2]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit2]", "group_[Channel2]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "group_[Channel3]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit2]", "group_[Channel3]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "group_[Channel4]_enable", DJCi500.fxSelIndicator);
-    engine.makeConnection("[EffectRack1_EffectUnit2]", "group_[Channel4]_enable", DJCi500.fxSelIndicator);
-
-    engine.makeConnection("[QuickEffectRack1_[Channel1]]", "enabled", DJCi500.fxEnabledIndicator);
-    engine.makeConnection("[QuickEffectRack1_[Channel2]]", "enabled", DJCi500.fxEnabledIndicator);
-    engine.makeConnection("[QuickEffectRack1_[Channel3]]", "enabled", DJCi500.fxEnabledIndicator);
-    engine.makeConnection("[QuickEffectRack1_[Channel4]]", "enabled", DJCi500.fxEnabledIndicator);
-
-    DJCi500.initSlicer("[Channel1]", 0x96);
-    DJCi500.initSlicer("[Channel2]", 0x97);
-
     // Turn on lights:
     for (let i = 0; i < 2; i++) {
         // PAD 5 Key and tempo range controls
@@ -1097,29 +1034,18 @@ DJCi500.init = function() {
 
     DJCi500.tempoTimer = engine.beginTimer(250, DJCi500.tempoLEDs);
 
-    DJCi500.initFx();
-
     // Create the deck objects
     DJCi500.deckA = new DJCi500.Deck([1, 3], 1);
     DJCi500.deckB = new DJCi500.Deck([2, 4], 2);
     DJCi500.deckA.setCurrentDeck("[Channel1]");
     DJCi500.deckB.setCurrentDeck("[Channel2]");
-    DJCi500.bankConnections = [DJCi500.deckA, DJCi500.deckB].map(deck => {
-        const connection = engine.makeConnection(deck.currentDeck, "tracksense_bank",
-            value => deck.setHotcueBank(value));
-        connection.trigger();
-        return connection;
-    });
+    DJCi500.initFx();
 
     // Request physical positions only after both deck handlers are ready.
     midi.sendShortMsg(0xB0, 0x7F, 0x7F);
 
-    // Update the fx rack selection
-    DJCi500.fxSelIndicator(0, "[EffectRack1_EffectUnit1]", 0, 0);
-    DJCi500.fxSelIndicator(0, "[EffectRack1_EffectUnit2]", 0, 0);
-
-    DJCi500.fxEnabledIndicator(0, "[QuickEffectRack1_[Channel1]]", 0, 0);
-    DJCi500.fxEnabledIndicator(0, "[QuickEffectRack1_[Channel2]]", 0, 0);
+    DJCi500.refreshPadFx();
+    DJCi500.refreshDeckLeds();
 };
 
 // Crossfader control, set the curve
@@ -1445,172 +1371,220 @@ DJCi500.tempoLEDs = function() {
     }// else tempo
 };
 
-DJCi500.fxSides = [];
-
-DJCi500.syncFxMix = function(side) {
-    // No MIDI position yet: keep the signal dry until the first report.
-    engine.setValue(side.group, "knob_position", side.last === null ? 0.5 : side.last);
+// Based on upstream Inpulse 500 v1.6c: FX buttons select decks, Mode 7
+// operates effect slots. Unlike upstream's two shared units, unit N belongs
+// exclusively to deck N. Pad 4 is routing; pad 8 is the unit bypass.
+DJCi500.unitForDeck = function(group) {
+    return `[EffectRack1_EffectUnit${script.deckFromGroup(group)}]`;
 };
 
-DJCi500.initFx = function() {
-    DJCi500.fxSides = [1, 2].map(number => {
-        const group = `[DeckFX_[Channel${number}]]`;
-        const side = {group, deck: `[Channel${number}]`, shift: false, pickup: false, last: null};
-        engine.makeConnection(group, "selection", () => {
-            // Only pick up the old filter position when leaving DeckFX.
-            side.pickup = !engine.getValue(group, "selection");
-            if (!side.pickup) {
-                DJCi500.syncFxMix(side);
-            }
-            DJCi500.refreshFxLeds();
-        });
-        engine.makeConnection(group, "enabled", DJCi500.refreshFxLeds);
-        engine.makeConnection("[EffectRack1_EffectUnit1]",
-            `group_${side.deck}_enable`, DJCi500.refreshFxLeds);
-        engine.makeConnection(`[QuickEffectRack1_${side.deck}]`,
-            "enabled", DJCi500.refreshFxLeds);
-        return side;
-    });
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "enabled", DJCi500.refreshFxLeds);
-    for (let fx = 1; fx <= 3; ++fx) {
-        engine.makeConnection(`[EffectRack1_EffectUnit1_Effect${fx}]`,
-            "enabled", DJCi500.refreshFxLeds);
+// Pickup uses normalized parameters (including logarithmic gain/EQ controls).
+// Never reuse a previous destination's sample or a stale 14-bit MSB.
+DJCi500.pickupWrite = function(source, group, key, value, tolerance) {
+    const target = engine.getParameter(group, key);
+    const address = group + key;
+    let state = source.pickup;
+    if (!state || state.address !== address) {
+        state = {address, previous: null, latched: false, expected: target};
+        source.pickup = state;
     }
-    DJCi500.refreshFxLeds();
+    if (Math.abs(target - state.expected) > 0.000001) {
+        state.latched = false;
+        state.previous = null;
+    }
+    const crossed = state.previous !== null &&
+        (state.previous - target) * (value - target) <= 0;
+    state.latched = state.latched || Math.abs(value - target) <= tolerance || crossed;
+    state.previous = value;
+    if (state.latched) {
+        engine.setParameter(group, key, value);
+    }
+    state.expected = engine.getParameter(group, key);
 };
 
-DJCi500.padFxActive = function(side, fx) {
-    if (fx === 4) {
-        return engine.getValue(`[QuickEffectRack1_${side.deck}]`, "enabled") > 0;
-    }
-    return engine.getValue("[EffectRack1_EffectUnit1]", `group_${side.deck}_enable`) > 0 &&
-        engine.getValue(`[EffectRack1_EffectUnit1_Effect${fx}]`, "enabled") > 0;
+DJCi500.installPickup = function(pot) {
+    pot.softTakeover = false; // The destination-aware pickup above owns this control.
+    pot.connect = function() {};
+    pot.disconnect = function() {
+        this.pickup = null;
+        this.MSB = undefined;
+        this._firstLSB = undefined;
+    };
+    pot.inSetParameter = function(value) {
+        DJCi500.pickupWrite(this, this.group, this.inKey, value, 1 / this.max);
+    };
 };
 
-DJCi500.togglePadFx = function(side, fx) {
-    const on = !DJCi500.padFxActive(side, fx);
-    if (fx === 4) {
-        engine.setValue(`[QuickEffectRack1_${side.deck}]`, "enabled", on ? 1 : 0);
-        return;
-    }
-    const unit = "[EffectRack1_EffectUnit1]";
-    if (on) {
-        // Use the same audio path as LABARUM/ONYX PADFX, without also
-        // processing the deck through the separate DeckFX chain.
-        engine.setValue(side.group, "selection", 0);
-        engine.setValue(unit, "enabled", 1);
-    }
-    // Keep the software pad's toggle semantics, including its shared slot.
-    engine.setValue(unit, `group_${side.deck}_enable`, on ? 1 : 0);
-    engine.setValue(`[EffectRack1_EffectUnit1_Effect${fx}]`, "enabled", on ? 1 : 0);
-};
-
-DJCi500.refreshFxLeds = function() {
-    const sides = DJCi500.fxSides;
-    const shifted = sides.some(side => side.shift);
-    const selected = sides.filter(side => (!shifted || side.shift) &&
-            engine.getValue(side.group, "enabled"))
-        .map(side => engine.getValue(side.group, "selection"));
-    for (let fx = 1; fx <= 4; ++fx) {
-        const padActive = (shifted || fx === 4) &&
-            (fx === 4 || engine.getValue("[EffectRack1_EffectUnit1]", "enabled") > 0) &&
-            sides.some(side => (!shifted || side.shift) && DJCi500.padFxActive(side, fx));
-        // While SHIFT is held, the LEDs describe the software pads they control.
-        const deckActive = !shifted && fx <= 3 && selected.indexOf(fx) >= 0;
-        const brightness = padActive || deckActive ? 0x7F : 0;
-        midi.sendShortMsg(0x90, 0x13 + fx, brightness);
-        midi.sendShortMsg(0x93, 0x13 + fx, brightness);
-    }
-};
-
-DJCi500.fxButton = function(_channel, control, value, status) {
-    if (value !== 0x7F) {
-        return;
-    }
-    const fx = control - 0x13;
-    const shifted = DJCi500.fxSides.filter(side => side.shift);
-    if (shifted.length > 1 || (!shifted.length && status !== 0x90)) {
-        return;
-    }
-    if (shifted.length === 1 && fx >= 1 && fx <= 4) {
-        DJCi500.togglePadFx(shifted[0], fx);
-        return;
-    }
-    if (fx === 4) {
-        let targets = DJCi500.fxSides.filter(side => engine.getValue(side.deck, "play"));
-        if (!targets.length) {
-            targets = [DJCi500.fxSides.find(side => engine.getValue(side.deck, "track_loaded")) ||
-                DJCi500.fxSides[0]];
-        }
-        const on = !targets.some(side => DJCi500.padFxActive(side, 4));
-        for (const side of targets) {
-            engine.setValue(`[QuickEffectRack1_${side.deck}]`, "enabled", on ? 1 : 0);
-        }
-        return;
-    }
-    const sides = shifted.length ? shifted : DJCi500.fxSides;
-    const selected = sides.filter(side => engine.getValue(side.group, "selection") === fx);
-    const active = selected.filter(side => engine.getValue(side.group, "enabled"));
-    if (active.length) {
-        // A lit shared button still clears that effect on both decks.
-        for (const side of selected) {
-            engine.setValue(side.group, "selection", 0);
-        }
-        return;
-    }
-    let targets = selected.length ? selected : sides.filter(side => engine.getValue(side.deck, "play"));
-    if (!targets.length) {
-        targets = [sides.find(side => engine.getValue(side.deck, "track_loaded")) || sides[0]];
-    }
-    for (const side of targets) {
-        if (engine.getValue(side.group, "selection") !== fx) {
-            engine.setValue(side.group, "selection", fx);
-        } else {
-            DJCi500.syncFxMix(side);
-            engine.setValue(side.group, "enabled", 1);
-        }
-    }
-};
-
-DJCi500.handleFxKnob = function(number, value, rack) {
-    const side = DJCi500.fxSides[number - 1];
-    const active = engine.getValue(side.group, "selection") > 0;
-    const position = value <= 64 ? value / 128 : 0.5 + (value - 64) / 126;
-    const previous = side.last;
-    side.last = position;
-    if (active) {
-        // A touchscreen edit cannot move the non-motorized hardware. Wait
-        // until the physical dial reaches or crosses the position on screen.
-        const target = engine.getValue(side.group, "knob_position");
-        if (previous !== null && Math.abs(previous - target) > 0.01 &&
-                Math.abs(position - target) > 0.01 && (previous - target) * (position - target) > 0) {
-            return true;
-        }
-        DJCi500.syncFxMix(side);
-        return true;
-    }
-    if (side.pickup) {
-        const target = rack
-            ? 0.5 + engine.getValue(`[EffectRack1_EffectUnit${number}]`, "super1") / 2
-            : engine.getValue(`[QuickEffectRack1_[Channel${number}]]`, "super1");
-        const nearTarget = Math.abs(position - target) <= 0.01;
-        const wasNearTarget = previous !== null && Math.abs(previous - target) <= 0.01;
-        const crossed = previous !== null && (previous - target) * (position - target) <= 0;
-        side.pickup = !nearTarget && !wasNearTarget && !crossed;
-        if (!nearTarget && !wasNearTarget) {
+DJCi500.updateEffectStatus = function(group) {
+    const unit = DJCi500.unitForDeck(group);
+    for (let i = 1; i <= 3; ++i) {
+        if (engine.getValue(unit.slice(0, -1) + `_Effect${i}]`, "enabled")) {
             return true;
         }
     }
     return false;
 };
 
-DJCi500.updateEffectStatus = function(midiChannel, _channel) {
-    let status = false;
-    for (let i = 1; i <= 3; i++) {
-        status = status || engine.getValue(`[EffectRack1_EffectUnit${midiChannel}_Effect${i}]`, "enabled");
+DJCi500.refreshPadFx = function() {
+    for (const deck of [DJCi500.deckA, DJCi500.deckB]) {
+        if (!deck) {
+            continue;
+        }
+        const unit = DJCi500.unitForDeck(deck.currentDeck);
+        const states = [
+            engine.getValue(unit.slice(0, -1) + "_Effect1]", "enabled"),
+            engine.getValue(unit.slice(0, -1) + "_Effect2]", "enabled"),
+            engine.getValue(unit.slice(0, -1) + "_Effect3]", "enabled"),
+            engine.getValue(unit, `group_${deck.currentDeck}_enable`),
+            0, 0,
+            engine.getValue(`[QuickEffectRack1_${deck.currentDeck}]`, "enabled"),
+            engine.getValue(unit, "enabled"),
+        ];
+        const off = [0x7C, 0x7C, 0x7C, 0, 0x30, 0x30, 0x60, 0];
+        const on = [0x7F, 0x7F, 0x7F, 0x74, 0x5C, 0x5C, 0x1C, 0x74];
+        for (let pad = 0; pad < 8; ++pad) {
+            for (const offset of [0, 8]) {
+                midi.sendShortMsg(0x95 + deck.side, 0x60 + pad + offset,
+                    states[pad] ? on[pad] : off[pad]);
+            }
+        }
     }
-    return status;
-    // return engine.getValue("[EffectRack1_EffectUnit" + midiChannel + "]", "group_[Channel" + channel + "]_enable");
+};
+
+DJCi500.refreshDeckLeds = function() {
+    for (let number = 1; number <= 4; ++number) {
+        const deck = number % 2 ? DJCi500.deckA : DJCi500.deckB;
+        const selected = deck && deck.currentDeck === `[Channel${number}]`;
+        for (const status of [0x90, 0x93]) {
+            midi.sendShortMsg(status, 0x13 + number, selected ? 0x7F : 0);
+        }
+    }
+};
+
+DJCi500.updateDeckStatus = function(deck) {
+    const group = deck.currentDeck;
+    const index = script.deckFromGroup(group) - 1;
+    deck.jogWheel.vinylMode = deck.vinylButtonState[index];
+    deck.jogWheelShift.vinylMode = deck.vinylButtonState[index];
+    deck.pitchRangeId = Math.max(0, deck.pitchRanges.indexOf(engine.getValue(group, "rateRange")));
+    midi.sendShortMsg(0x90 + deck.side, 0x03, deck.vinylButtonState[index] ? 127 : 0);
+    DJCi500.vuMeterUpdateDeck(engine.getValue(group, "vu_meter"), group);
+    DJCi500.vuMeterPeakDeck(engine.getValue(group, "peak_indicator"), group);
+    DJCi500.numberIndicator(engine.getValue(group, "play_indicator") ? 127 : 0, group);
+    DJCi500.refreshPadFx();
+    DJCi500.refreshDeckLeds();
+};
+
+DJCi500.Deck.prototype.setCurrentDeck = function(group) {
+    const previous = this.currentDeck;
+    if (DJCi500.slicers[previous]) {
+        DJCi500.selectSlicer(previous, false);
+    }
+    // Release held hotcues on the old deck before reconnecting their controls.
+    if (previous !== group) {
+        this.lastCueTap = 0;
+        this.hotcueButtons.forEach(pad => {
+            if (engine.getValue(pad.group, pad.inKey)) {
+                pad.inSetValue(0);
+            }
+        });
+        engine.setValue(previous, "hercules_controlled", 0);
+    }
+    if (this.bankConnection) {
+        this.bankConnection.disconnect();
+    }
+    components.Deck.prototype.setCurrentDeck.call(this, group);
+    const number = script.deckFromGroup(group);
+    this.effectButtons.forEach(button => {
+        button.disconnect();
+        button.group = button.group.replace(/EffectUnit\d+/, `EffectUnit${number}`);
+        button.connect();
+        button.trigger();
+    });
+    this.bankConnection = engine.makeConnection(group, "tracksense_bank",
+        value => this.setHotcueBank(value));
+    this.bankConnection.trigger();
+    if (DJCi500.slicers[group]) {
+        DJCi500.selectSlicer(group, this.padMode === 3);
+    }
+    engine.setValue(group, "hercules_controlled", this.side);
+    DJCi500.updateDeckStatus(this);
+};
+
+DJCi500.deckSelector = function(_channel, control, value) {
+    if (value !== 127) {
+        return;
+    }
+    const number = control - 0x13;
+    const count = Math.min(4, engine.getValue("[App]", "num_decks"));
+    if (number < 1 || number > count) {
+        return;
+    }
+    const deck = number % 2 ? DJCi500.deckA : DJCi500.deckB;
+    const group = `[Channel${number}]`;
+    if (deck.currentDeck !== group) {
+        deck.setCurrentDeck(group);
+    }
+    DJCi500.refreshDeckLeds();
+};
+
+DJCi500.fxConnections = [];
+DJCi500.fxConfigured = new Set();
+DJCi500.fxRouteConnections = new Set();
+DJCi500.configureFxDecks = function() {
+    const count = Math.min(4, engine.getValue("[App]", "num_decks"));
+    for (let number = 1; number <= count; ++number) {
+        const group = `[Channel${number}]`;
+        const unit = DJCi500.unitForDeck(group);
+        if (!DJCi500.fxConfigured.has(number)) {
+            DJCi500.fxConfigured.add(number);
+            engine.setValue(group, "hercules_fx_unit", number);
+            // Retire the separate Manu DeckFX audio path for this mapping.
+            if (number <= 2) {
+                engine.setValue(`[DeckFX_${group}]`, "selection", 0);
+            }
+            for (const [target, key] of [[unit, "enabled"],
+                [unit, `group_${group}_enable`],
+                [`[QuickEffectRack1_${group}]`, "enabled"],
+                ...[1, 2, 3].map(i => [unit.slice(0, -1) + `_Effect${i}]`, "enabled"])]) {
+                DJCi500.fxConnections.push(engine.makeConnection(target, key, DJCi500.refreshPadFx));
+            }
+            if (!DJCi500.slicers[group]) {
+                DJCi500.initSlicer(group, number % 2 ? 0x96 : 0x97);
+            }
+        }
+        // Enforce dedicated routing, including mix buses which could otherwise
+        // apply a deck's FX to the other decks a second time downstream.
+        const inputs = ["[Master]", "[MasterOutput]", "[Headphone]", "[BusLeft]", "[BusCenter]", "[BusRight]",
+            ...Array.from({length: count}, (_, i) => `[Channel${i + 1}]`)];
+        for (const input of inputs) {
+            if (input === group) {
+                continue;
+            }
+            const key = `group_${input}_enable`;
+            const address = unit + key;
+            if (!DJCi500.fxRouteConnections.has(address)) {
+                DJCi500.fxRouteConnections.add(address);
+                engine.setValue(unit, key, 0);
+                DJCi500.fxConnections.push(engine.makeConnection(unit, key, value => {
+                    if (value) {
+                        engine.setValue(unit, key, 0);
+                    }
+                }));
+            }
+        }
+    }
+    for (const deck of [DJCi500.deckA, DJCi500.deckB]) {
+        if (deck && script.deckFromGroup(deck.currentDeck) > count) {
+            deck.setCurrentDeck(`[Channel${deck.side}]`);
+        }
+    }
+    DJCi500.refreshDeckLeds();
+};
+
+DJCi500.initFx = function() {
+    DJCi500.configureFxDecks();
+    DJCi500.fxConnections.push(engine.makeConnection("[App]", "num_decks", DJCi500.configureFxDecks));
 };
 
 ///////////////////////////////////////////////////////////////
@@ -1813,14 +1787,31 @@ DJCi500.slicerButtonFunc = function(_channel, control, value, _status, group) {
 };
 
 DJCi500.shutdown = function() {
-    DJCi500.bankConnections.forEach(connection => connection.disconnect());
+    if (DJCi500.tempoTimer) {
+        engine.stopTimer(DJCi500.tempoTimer);
+        DJCi500.tempoTimer = 0;
+    }
+    DJCi500.fxConnections.forEach(connection => connection.disconnect());
+    DJCi500.fxConnections = [];
+    DJCi500.fxConfigured.clear();
+    DJCi500.fxRouteConnections.clear();
+    for (const deck of [DJCi500.deckA, DJCi500.deckB]) {
+        if (deck && deck.bankConnection) {
+            deck.bankConnection.disconnect();
+        }
+    }
+    for (let number = 1; number <= Math.min(4, engine.getValue("[App]", "num_decks")); ++number) {
+        engine.setValue(`[Channel${number}]`, "hercules_controlled", 0);
+        engine.setValue(`[Channel${number}]`, "hercules_fx_unit", 0);
+    }
     for (const state of Object.values(DJCi500.slicers)) {
         DJCi500.finishSlice(state, true);
     }
-    for (const side of DJCi500.fxSides) {
-        engine.setValue(side.group, "selection", 0);
-    }
     // Cleanup
+    for (let number = 1; number <= 4; ++number) {
+        midi.sendShortMsg(0x90, 0x13 + number, 0);
+        midi.sendShortMsg(0x93, 0x13 + number, 0);
+    }
     if (DJCi500.energyConnection) {
         DJCi500.energyConnection.disconnect();
     }
