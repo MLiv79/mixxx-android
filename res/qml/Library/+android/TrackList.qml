@@ -1,6 +1,5 @@
 import QtCore as Core
 import ".." as Skin
-import "../.." as Shared
 import "." as LibraryComponent
 import Mixxx 1.0 as Mixxx
 import Qt.labs.qmlmodels
@@ -588,7 +587,7 @@ Rectangle {
                 anchors.leftMargin: 2
                 anchors.verticalCenter: parent.verticalCenter
                 active: item.titleCell
-                sourceComponent: Shared.EnergyBadge { trackUrl: item.file_url }
+                sourceComponent: Skin.EnergyBadge { trackUrl: item.file_url }
             }
             // Workaround needed for WaveformOverview column to load the data
             // TableView.onReused: {

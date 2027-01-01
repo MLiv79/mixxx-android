@@ -41,6 +41,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Energia E1–E6** — TrackSense riutilizza le analisi esistenti senza
   rileggere l’audio. La libreria salva i livelli automatici e le correzioni
   manuali. I deck Onyx mostrano il livello del brano.
+  Corretto il percorso QML del badge energia nella libreria Android, che
+  poteva impedire il caricamento delle skin all’avvio.
 - **Suggerimenti** — L’assistente ordina i brani per energia desiderata, BPM
   e tonalità Camelot e aggiorna la lista al cambio del master o del livello.
 
