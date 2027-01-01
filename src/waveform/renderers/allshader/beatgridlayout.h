@@ -4,8 +4,7 @@
 
 namespace mixxx::waveform::beatgrid {
 
-// Number bars from one. A new section can end a partial bar, but it
-// must not reset the running count when the eight-bar HUD wraps.
+// A vocal pickup or a section change must never restart the bar count.
 struct Anchor {
     int beat;
     int bar;
@@ -13,10 +12,6 @@ struct Anchor {
     int barAt(int index) const {
         const int offset = index - beat;
         return offset >= 0 && offset % 4 == 0 ? bar + offset / 4 : 0;
-    }
-
-    Anchor next(int index) const {
-        return {index, bar + (index - beat + 3) / 4};
     }
 };
 
@@ -34,6 +29,25 @@ constexpr Level level(int bar) {
         return Level::Sixteen;
     }
     return completed % 8 == 0 ? Level::Eight : Level::Bar;
+}
+
+// Two hollow strokes, four sides, two triangles per side.
+constexpr int kDiamondVertices = 2 * 4 * 2 * 3;
+
+template<typename Triangle>
+void diamond(float x, float height, Triangle triangle) {
+    const float radius = std::min(8.f, height * 0.20f);
+    const float y = radius + 1.f;
+    for (float dx : {-1.f, 1.f}) {
+        for (float dy : {-1.f, 1.f}) {
+            auto stroke = [&](float outer, float inner, bool accent) {
+                triangle(x + dx * outer, y, x, y + dy * outer, x + dx * inner, y, accent);
+                triangle(x + dx * inner, y, x, y + dy * outer, x, y + dy * inner, accent);
+            };
+            stroke(radius, radius * 0.30f, false);
+            stroke(radius * 0.88f, radius * 0.44f, true);
+        }
+    }
 }
 
 enum class Style { Full, Ticks, Dots };

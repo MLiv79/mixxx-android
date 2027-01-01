@@ -6646,6 +6646,74 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
     <context>
         <name>TrackSenseBatch</name>
         <message>
+            <source>Mix IN / OUT · Primary and alternate lengths</source>
+            <translation>Mix IN / OUT · Durata principale e alternativa</translation>
+        </message>
+        <message>
+            <source>%1 / %2 bars</source>
+            <translation>%1 / %2 battute</translation>
+        </message>
+        <message>
+            <source>Smart</source>
+            <translation>Smart</translation>
+        </message>
+        <message>
+            <source>Vocal</source>
+            <translation>Voce</translation>
+        </message>
+        <message>
+            <source>Vocal end</source>
+            <translation>Fine voce</translation>
+        </message>
+        <message>
+            <source>Drop / Chorus</source>
+            <translation>Drop / Ritornello</translation>
+        </message>
+        <message>
+            <source>Outro</source>
+            <translation>Outro</translation>
+        </message>
+        <message>
+            <source>Generate Mix Points on pads 13–16</source>
+            <translation>Crea i punti di mix sui pad 13–16</translation>
+        </message>
+        <message>
+            <source>Scan outdated tracks for v8. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.</source>
+            <translation>Per v8 analizza i brani con dati obsoleti. Se poi cambi strategia, basta aggiornare i pad di mix. La voce è stimata. Se mancano battute il pad resta libero. I cue manuali si conservano.</translation>
+        </message>
+        <message>
+            <source>Update mix pads only · collection</source>
+            <translation>Aggiorna solo i pad di mix · libreria</translation>
+        </message>
+        <message>
+            <source>Remove automatic mix pads · collection</source>
+            <translation>Rimuovi i pad di mix automatici · libreria</translation>
+        </message>
+        <message>
+            <source>Waveform display</source>
+            <translation>Visualizzazione waveform</translation>
+        </message>
+        <message>
+            <source>Waveform flags and transition diamonds</source>
+            <translation>Bandierine e rombi di scambio</translation>
+        </message>
+        <message>
+            <source>Overview zones</source>
+            <translation>Zone nella waveform completa</translation>
+        </message>
+        <message>
+            <source>Mix IN / OUT countdown to diamond</source>
+            <translation>Conto alla rovescia IN / OUT fino al rombo</translation>
+        </message>
+        <message>
+            <source>Show alternate markers</source>
+            <translation>Mostra anche i riferimenti alternativi</translation>
+        </message>
+        <message>
+            <source>Re-analyze beatgrids for adaptive tempo detection on live tracks. After it finishes, scan Hot Cues again to update sections and mix points.</source>
+            <translation>Rianalizza le beatgrid per rilevare i cambi di tempo nei brani live. Al termine ripeti la scansione in Hot Cues per aggiornare sezioni e punti di mix.</translation>
+        </message>
+        <message>
             <source>Stopping…</source>
             <translation>Arresto in corso…</translation>
         </message>
@@ -6712,6 +6780,14 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
     </context>
     <context>
         <name>MusicAssistant</name>
+        <message>
+            <source>Possible vocal overlap</source>
+            <translation>Possibile sovrapposizione vocale</translation>
+        </message>
+        <message>
+            <source>Low vocal risk</source>
+            <translation>Basso rischio di sovrapposizione vocale</translation>
+        </message>
         <message>
             <source>Target energy  ·  %1 / 6</source>
             <translation>Energia desiderata  ·  %1 / 6</translation>

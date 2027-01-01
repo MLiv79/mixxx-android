@@ -105,8 +105,8 @@ Rectangle {
         Text {
             readonly property int leftBars: root.player?.mixCountdown ?? -1
             visible: root.hasStructure && Mixxx.Config.trackSenseMixCountdown && leftBars >= 0
-            color: leftBars <= 4 ? "#ff974d" : "#ffca62"
-            text: leftBars === 0 ? "MIX NOW" : "OUT −" + leftBars
+            color: root.player?.mixIncoming ? "#43ffac" : "#ffae52"
+            text: leftBars === 0 ? "MIX" : (root.player?.mixIncoming ? "IN −" : "OUT −") + leftBars
             font.pixelSize: root.slim ? 10 : 11
             font.bold: true
         }

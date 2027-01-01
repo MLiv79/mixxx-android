@@ -10,6 +10,7 @@
 
 #include "analyzer/analyzertracksense.h"
 #include "analyzer/musiccompatibility.h"
+#include "analyzer/tempodrift.h"
 #include "analyzer/tracksensecoordinator.h"
 #include "analyzer/tracksensedsp.h"
 #include "analyzer/tracksensestore.h"
@@ -192,6 +193,13 @@ TEST(TrackSenseTest, DetectsCompleteEdmTrackStructureAccurately) {
 
     // Verify Magic Cue Points generation covers key structural markers cleanly
     const auto cues = TrackSenseDsp::generateMagicCues(result);
+    // Smart IN/OUT lengths must land on one shared event per side.
+    for (int side : {0, 1}) {
+        ASSERT_GE(result.mixFrames[side], 0);
+        ASSERT_GE(result.mixFrames[side + 2], 0);
+        EXPECT_NEAR(result.mixFrames[side] - result.mixFrames[side + 2],
+                32 * 60 * kSampleRate / kBpm, 1);
+    }
     ASSERT_GE(cues.size(), 5u);
     EXPECT_EQ(cues.front().label, QStringLiteral("Intro"));
     EXPECT_EQ(cues.back().label, QStringLiteral("Outro"));
@@ -337,6 +345,57 @@ TEST(TrackSenseTest, PersistsAndReloadsViaTrackSenseStore) {
     TrackSenseStore::remove(location);
     EXPECT_EQ(TrackSenseStore::cachedEnergy(location), 0);
     EXPECT_FALSE(TrackSenseStore::hasAnalysis(location));
+}
+
+TEST(TrackSenseTest, DriftNeedsSustainedChangesAndRejectsTempoJumps) {
+    std::vector<mixxx::audio::FramePos> beats;
+    double frame = 0;
+    for (int i = 0; i <= 192; ++i) {
+        beats.emplace_back(frame);
+        frame += 22050 + (i % 2 ? 40 : -40);
+    }
+    EXPECT_FALSE(mixxx::android::hasTempoDrift(beats));
+    for (int i = 97; i <= 192; ++i) {
+        beats[i] = mixxx::audio::FramePos(beats[i].value() + 500 * (i - 96));
+    }
+    EXPECT_TRUE(mixxx::android::hasTempoDrift(beats));
+    beats.back() = mixxx::audio::FramePos(frame * 2);
+    EXPECT_FALSE(mixxx::android::hasTempoDrift(beats));
+}
+
+TEST(TrackSenseTest, MixStrategiesSurviveCacheWithoutInventingMissingWindows) {
+    TrackSenseResult result;
+    result.sampleRate = 16000;
+    result.totalFrames = 3200000;
+    result.downbeatFrame = 1234;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, result.totalFrames, 0.6}};
+    result.vocalOutro[0] = 100;
+    result.vocalOutro[1] = 2200000;
+    result.peakEnd[2] = 300000;
+    result.peakEnd[0] = 556000;
+    const auto stored = TrackSenseStore::fromJson(TrackSenseStore::toJson(result));
+    ASSERT_TRUE(stored);
+    EXPECT_DOUBLE_EQ(stored->downbeatFrame, 1234);
+    const auto vocal = TrackSenseDsp::generateMagicCues(*stored, true, 16, 1, 1);
+    ASSERT_EQ(3u, vocal.size());
+    EXPECT_EQ(13, vocal[1].hotCueIndex);
+    EXPECT_EQ(15, vocal[2].hotCueIndex);
+    const auto peak = TrackSenseDsp::generateMagicCues(*stored, true, 16, 2, 2);
+    ASSERT_EQ(3u, peak.size());
+    EXPECT_DOUBLE_EQ(peak[1].startFrame + 64 * 8000, peak[2].startFrame + 32 * 8000);
+}
+
+TEST(TrackSenseTest, SectionPickupDoesNotResetTheMeter) {
+    TrackSenseResult result;
+    result.sampleRate = 16000;
+    result.totalFrames = 1600000;
+    result.downbeatFrame = 0;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, 84000, 0.3},
+            {TrackSenseSectionType::Verse, {}, 0, 84000, result.totalFrames, 0.6}};
+    const auto state = computePhraseState(result, nullptr, 0.06, result.totalFrames, 120);
+    EXPECT_EQ(1, state.currentSectionIndex);
+    EXPECT_EQ(4, state.barInPhrase);
+    EXPECT_EQ(1, state.beatInBar);
 }
 
 TEST(TrackSenseTest, MixOnlyKeepsManualPadsAndUsesStoredWindows) {
@@ -486,7 +545,27 @@ TEST(TrackSenseTest, BeatGridStylesReserveExactGeometryAndLeaveTheMiddleClear) {
     }
 }
 
-TEST(TrackSenseTest, WaveformBarsFollowSectionBeatsAndKeepCounting) {
+TEST(TrackSenseTest, TransitionDiamondIsHollowAndStaysAtTheEdge) {
+    namespace grid = mixxx::waveform::beatgrid;
+    for (float height : {24.f, 48.f, 100.f, 200.f}) {
+        int count = 0;
+        const float center = std::min(8.f, height * 0.20f) + 1.f;
+        auto vertex = [&](float x, float y) {
+            EXPECT_GE(y, 0.f);
+            EXPECT_LT(y, height * 0.5f);
+            EXPECT_GT(std::abs(x - 30.f) + std::abs(y - center), 1.f);
+            ++count;
+        };
+        grid::diamond(30.f, height, [&](float a, float b, float c, float d, float e, float f, bool) {
+            vertex(a, b);
+            vertex(c, d);
+            vertex(e, f);
+        });
+        EXPECT_EQ(grid::kDiamondVertices, count);
+    }
+}
+
+TEST(TrackSenseTest, WaveformBarsCountContinuouslyFromDownbeat) {
     namespace grid = mixxx::waveform::beatgrid;
     const grid::Anchor start{5, 1};
     EXPECT_EQ(0, start.barAt(4));
@@ -495,13 +574,11 @@ TEST(TrackSenseTest, WaveformBarsFollowSectionBeatsAndKeepCounting) {
     EXPECT_EQ(grid::Level::Bar, grid::level(start.barAt(9)));
     EXPECT_EQ(grid::Level::Eight, grid::level(start.barAt(37)));
     EXPECT_EQ(grid::Level::Sixteen, grid::level(start.barAt(69)));
-    const auto next = start.next(101);
-    EXPECT_EQ(33, next.barAt(133));
-    EXPECT_EQ(grid::Level::ThirtyTwo, grid::level(next.barAt(133)));
-    EXPECT_EQ(65, next.barAt(261));
-    const auto partial = start.next(12);
-    EXPECT_EQ(3, partial.barAt(12));
-    EXPECT_EQ(0, partial.barAt(13));
+    EXPECT_EQ(33, start.barAt(133));
+    EXPECT_EQ(grid::Level::ThirtyTwo, grid::level(start.barAt(133)));
+    EXPECT_EQ(65, start.barAt(261));
+    EXPECT_EQ(0, start.barAt(12));
+    EXPECT_EQ(3, start.barAt(13));
 }
 
 TEST(TrackSenseTest, ComputesExactPhrasePositionAndBarAlignedSyncDelta) {

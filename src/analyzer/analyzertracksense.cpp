@@ -104,18 +104,20 @@ void AnalyzerTrackSense::storeResults(TrackPointer pTrack) {
     const bool enableMagicCues =
             m_pConfig && m_pConfig->getValue(kTrackSenseMagicCuesKey, true);
     applyStructureToTrack(pTrack, result, enableMagicCues, false,
-            &result.generatedCues, mixBars(m_pConfig));
+            &result.generatedCues, mixSettings(m_pConfig));
     analyzer::TrackSenseStore::save(pTrack->getLocation(), result);
 }
 
 // static
-int AnalyzerTrackSense::mixBars(const UserSettingsPointer& config) {
+AnalyzerTrackSense::MixSettings AnalyzerTrackSense::mixSettings(const UserSettingsPointer& config) {
     if (!config || !config->getValue(
                 ConfigKey(QStringLiteral("[TrackSense]"), QStringLiteral("MixEnabled")), true)) {
         return 0;
     }
-    return config->getValue(
-            ConfigKey(QStringLiteral("[TrackSense]"), QStringLiteral("MixBars")), 32) == 16 ? 16 : 32;
+    const auto group = QStringLiteral("[TrackSense]");
+    return {config->getValue(ConfigKey(group, QStringLiteral("MixBars")), 32) == 16 ? 16 : 32,
+            config->getValue(ConfigKey(group, QStringLiteral("MixInMode")), 0),
+            config->getValue(ConfigKey(group, QStringLiteral("MixOutMode")), 0)};
 }
 
 void AnalyzerTrackSense::clearAiMagicCues(const TrackPointer& pTrack) {
@@ -141,7 +143,7 @@ void AnalyzerTrackSense::applyStructureToTrack(
         const analyzer::TrackSenseResult& result,
         bool enableMagicCues,
         bool replaceAiCues,
-        std::vector<analyzer::TrackSenseMagicCue>* pGenerated, int bars) {
+        std::vector<analyzer::TrackSenseMagicCue>* pGenerated, MixSettings settings) {
     if (!pTrack || !result.isValid()) {
         return;
     }
@@ -213,13 +215,13 @@ void AnalyzerTrackSense::applyStructureToTrack(
     if (replaceAiCues) {
         clearAiMagicCues(pTrack);
     }
-    addMagicCues(pTrack, result, replaceAiCues, pGenerated, bars);
+    addMagicCues(pTrack, result, replaceAiCues, pGenerated, settings);
 }
 
 void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         const analyzer::TrackSenseResult& result,
         bool fillFreeSlots,
-        std::vector<analyzer::TrackSenseMagicCue>* pGenerated, int bars, bool mixOnly) {
+        std::vector<analyzer::TrackSenseMagicCue>* pGenerated, MixSettings settings, bool mixOnly) {
     const auto pBeats = pTrack->getBeats();
     // Collect occupied hotcue slots so manual user cues are NEVER overwritten
     const QList<CuePointer> existingCues = pTrack->getCuePoints();
@@ -238,7 +240,8 @@ void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         return;
     }
 
-    const auto magicCues = analyzer::TrackSenseDsp::generateMagicCues(result, true, bars);
+    const auto magicCues = analyzer::TrackSenseDsp::generateMagicCues(
+            result, true, settings.bars, settings.incoming, settings.outgoing);
     for (const auto& mc : magicCues) {
         int slot = mc.hotCueIndex;
         if (slot < 0 || slot >= 16 || (mixOnly && slot < 12)) {
@@ -339,7 +342,7 @@ std::optional<analyzer::TrackSenseResult> AnalyzerTrackSense::scanFile(
 void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
         analyzer::TrackSenseResult* pResult,
         const std::vector<analyzer::TrackSenseMagicCue>& previous,
-        bool replaceAll, int bars, bool mixOnly) {
+        bool replaceAll, MixSettings settings, bool mixOnly) {
     if (!pTrack || !pResult || !pResult->isValid()) {
         return;
     }
@@ -363,7 +366,7 @@ void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
         applyStructureToTrack(pTrack, *pResult, false);
         pResult->generatedCues.clear();
     }
-    addMagicCues(pTrack, *pResult, true, &pResult->generatedCues, bars, mixOnly);
+    addMagicCues(pTrack, *pResult, true, &pResult->generatedCues, settings, mixOnly);
 }
 
 void AnalyzerTrackSense::cleanup() {

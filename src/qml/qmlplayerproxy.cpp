@@ -175,6 +175,11 @@ void QmlPlayerProxy::slotTrackLoaded(TrackPointer pTrack) {
                 &QmlPlayerProxy::reloadTrackSense,
                 Qt::UniqueConnection);
         connect(m_pCurrentTrack.get(),
+                &Track::beatsUpdated,
+                this,
+                &QmlPlayerProxy::refreshHotcueLabels,
+                Qt::UniqueConnection);
+        connect(m_pCurrentTrack.get(),
                 &Track::cuesUpdated,
                 this,
                 &QmlPlayerProxy::refreshHotcueLabels,
@@ -195,7 +200,7 @@ void QmlPlayerProxy::slotTrackLoaded(TrackPointer pTrack) {
                 *m_trackSenseResult,
                 magicCuesOnLoadEnabled(),
                 false,
-                &generated, AnalyzerTrackSense::mixBars(QmlConfigProxy::get()));
+                &generated, AnalyzerTrackSense::mixSettings(QmlConfigProxy::get()));
         if (!generated.empty()) {
             m_trackSenseResult->generatedCues = std::move(generated);
             analyzer::TrackSenseStore::save(m_pCurrentTrack->getLocation(), *m_trackSenseResult);
@@ -353,6 +358,10 @@ void QmlPlayerProxy::rebuildSectionsVariant() {
         map[QStringLiteral("startFraction")] = std::clamp(s.startFrame / totalFrames, 0.0, 1.0);
         map[QStringLiteral("endFraction")] = std::clamp(s.endFrame / totalFrames, 0.0, 1.0);
         map[QStringLiteral("startFrame")] = s.startFrame;
+        if (i == 0) {
+            map[QStringLiteral("downbeat")] = res.downbeatFrame >= 0
+                    ? res.downbeatFrame : s.startFrame;
+        }
         map[QStringLiteral("startSeconds")] = s.startFrame / sr;
         map[QStringLiteral("endSeconds")] = s.endFrame / sr;
         map[QStringLiteral("energy")] = s.energy;
@@ -373,14 +382,29 @@ void QmlPlayerProxy::updatePhraseState() {
     int countdown = -1;
     const double position = playPos * analysis.totalFrames;
     const double bar = analysis.sampleRate * 240.0 / std::max(1.0, analysis.bpm);
-    for (double frame : m_mixOut) {
-        const double left = (frame - position) / bar;
-        if (frame >= 0 && left > -1 && left <= 32) {
-            countdown = static_cast<int>(std::ceil(left));
-            break;
+    bool incoming = false;
+    const auto beats = m_pCurrentTrack->getBeats();
+    for (const auto& window : m_mixWindows) {
+        if (window.start < 0 || position < window.start ||
+                position >= window.target + bar / 4) {
+            continue;
         }
+        incoming = window.incoming;
+        if (position >= window.target) {
+            countdown = 0;
+        } else if (beats) {
+            const auto previous = beats->findPrevBeat(audio::FramePos(position));
+            const int remaining = previous.isValid()
+                    ? static_cast<int>(beats->iteratorFrom(audio::FramePos(window.target)) -
+                              beats->iteratorFrom(previous)) : 0;
+            countdown = std::max(1, (remaining + 3) / 4);
+        } else {
+            countdown = static_cast<int>(std::ceil((window.target - position) / bar));
+        }
+        break;
     }
-    if (countdown != m_mixCountdown) {
+    if (countdown != m_mixCountdown || incoming != m_mixIncoming) {
+        m_mixIncoming = incoming;
         m_mixCountdown = countdown;
         emit mixCountdownChanged();
     }
@@ -574,7 +598,9 @@ void QmlPlayerProxy::firePreTrigger(const QString& action) {
 void QmlPlayerProxy::refreshHotcueLabels() {
     QStringList next(16, QString());
     QVariantList points;
-    m_mixOut[0] = m_mixOut[1] = -1;
+    for (auto& window : m_mixWindows) {
+        window = {};
+    }
     const auto* analysis = m_trackSenseResult ? &*m_trackSenseResult : nullptr;
     if (!analysis && m_mixCountdown != -1) {
         m_mixCountdown = -1;
@@ -594,17 +620,54 @@ void QmlPlayerProxy::refreshHotcueLabels() {
                         analyzer::isMixPoint(hc, next[hc])) {
                     const double frame = pCue->getPosition().value();
                     const int bars = next[hc].section(QLatin1Char(' '), 1).toInt();
-                    const double seconds = bars * 240.0 / analysis->bpm;
-                    if (hc >= 14) {
-                        m_mixOut[hc - 14] = frame;
+                    double target = frame + bars * 240.0 * analysis->sampleRate / analysis->bpm;
+                    const auto beats = m_pCurrentTrack->getBeats();
+                    auto start = audio::FramePos(frame);
+                    if (beats) {
+                        start = beats->findClosestBeat(start);
+                        if (!start.isValid()) {
+                            continue;
+                        }
+                        // findNthBeat counts the beat at the starting position as one.
+                        const auto destination = beats->findNthBeat(start, bars * 4 + 1);
+                        if (!destination.isValid()) {
+                            continue;
+                        }
+                        target = destination.value();
                     }
+                    if (target <= frame || target > analysis->totalFrames) {
+                        continue;
+                    }
+                    const double seconds = (target - frame) / analysis->sampleRate;
+                    // One bit per bar, sampled at its midpoint on the actual
+                    // grid. The assistant compares masks without decoding audio.
+                    quint32 vocalBars = 0;
+                    auto section = analysis->sections.cbegin();
+                    for (int i = 0; i < bars; ++i) {
+                        const double middle = beats
+                                ? beats->findNthBeat(start, 4 * i + 3).value()
+                                : frame + (i + 0.5) * (target - frame) / bars;
+                        while (section != analysis->sections.cend() && section->endFrame <= middle) {
+                            ++section;
+                        }
+                        if (section != analysis->sections.cend() && section->startFrame <= middle &&
+                                (section->type == analyzer::TrackSenseSectionType::Chorus ||
+                                        (section->type == analyzer::TrackSenseSectionType::Verse &&
+                                                section->label != QStringLiteral("Groove")))) {
+                            vocalBars |= quint32{1} << i;
+                        }
+                    }
+                    m_mixWindows[hc - 12] = {frame, target, hc < 14};
                     points.append(QVariantMap{
                             {QStringLiteral("label"), next[hc]},
+                            {QStringLiteral("bars"), bars},
+                            {QStringLiteral("vocalBars"), vocalBars},
                             {QStringLiteral("shortMix"), bool(hc % 2)},
                             {QStringLiteral("incoming"), hc < 14},
                             {QStringLiteral("color"), RgbColor::toQColor(pCue->getColor())},
                             {QStringLiteral("seconds"), frame / analysis->sampleRate},
                             {QStringLiteral("duration"), seconds},
+                            {QStringLiteral("targetFrame"), target},
                             {QStringLiteral("start"), frame / analysis->totalFrames},
                             {QStringLiteral("span"), seconds * analysis->sampleRate / analysis->totalFrames}});
                 }
@@ -676,7 +739,7 @@ void QmlPlayerProxy::scanTrackSense(bool replaceAiCues) {
                             *outcome,
                             replaceAiCues || magicCuesOnLoadEnabled(),
                             replaceAiCues,
-                            &outcome->generatedCues, AnalyzerTrackSense::mixBars(QmlConfigProxy::get()));
+                            &outcome->generatedCues, AnalyzerTrackSense::mixSettings(QmlConfigProxy::get()));
                     analyzer::TrackSenseStore::save(location, *outcome);
                 }
 

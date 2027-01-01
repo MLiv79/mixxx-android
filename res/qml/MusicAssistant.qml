@@ -13,6 +13,34 @@ Item {
     property url editing
     property bool saveFailed: false
 
+    // getPlayer creates a proxy. Hold one per deck while open instead of
+    // constructing new proxies on every change of the active deck or cues.
+    readonly property var adviceA: panel.visible ? Mixxx.PlayerManager.getPlayer("[Channel1]") : null
+    readonly property var adviceB: panel.visible ? Mixxx.PlayerManager.getPlayer("[Channel2]") : null
+    // Compare the loaded decks only while the panel is open. The labels
+    // are a proxy for vocal activity, not a vocal stem detector.
+    function mixAdvice() {
+        if (!panel.visible)
+            return "";
+        const reverse = playingB.value && (!playingA.value || leaderB.value);
+        const a = reverse ? adviceB : adviceA;
+        const b = reverse ? adviceA : adviceB;
+        if (!a?.hasTrackSense || !b?.hasTrackSense)
+            return "";
+        const suggestions = [];
+        for (const out of a.mixPoints) {
+            if (out.incoming)
+                continue;
+            const entry = b.mixPoints.find(p => p.incoming && p.bars === out.bars);
+            if (!entry)
+                continue;
+            const clash = (out.vocalBars & entry.vocalBars) !== 0;
+            suggestions.push(out.bars + " · " + (clash ? qsTr("Possible vocal overlap") : qsTr("Low vocal risk")));
+        }
+        return suggestions.length ? (reverse ? "2 → 1    " : "1 → 2    ") + suggestions.join("     ") : "";
+    }
+    Mixxx.ControlProxy { id: leaderB; group: "[Channel2]"; key: "sync_leader" }
+
     function syncPanel() {
         if (show.value && !panel.visible) {
             previousScroll = scroll.value;
@@ -199,6 +227,14 @@ Item {
                 }
             }
             LevelRow { Layout.fillWidth: true; activeLevel: targetLevel.value }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.mixAdvice()
+                color: "#8ee5da"
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
             Label {
                 Layout.fillWidth: true; elide: Text.ElideRight; color: "#a7bdce"; font.pixelSize: 12
                 text: root.library.ranking ? qsTr("Finding compatible tracks…")

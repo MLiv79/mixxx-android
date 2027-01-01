@@ -796,6 +796,8 @@ void QmlConfigProxy::set_waveformPalette(int value) {
             &QmlConfigProxy::waveformPaletteChanged);
 }
 PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixBars"), int, trackSenseMixBars, 32);
+PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixInMode"), int, trackSenseMixInMode, 0);
+PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixOutMode"), int, trackSenseMixOutMode, 0);
 PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixEnabled"), bool, trackSenseMixEnabled, true);
 PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixOverview"), bool, trackSenseMixOverview, true);
 PROPERTY_IMPL(kTrackSenseGroup, QStringLiteral("MixFlags"), bool, trackSenseMixFlags, true);

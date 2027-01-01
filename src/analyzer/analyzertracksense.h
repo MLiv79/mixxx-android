@@ -28,24 +28,31 @@ class AnalyzerTrackSense : public Analyzer {
 
     static std::optional<analyzer::TrackSenseResult> scanFile(
             const TrackPointer& pTrack, const std::atomic_bool* cancel = nullptr);
-    static int mixBars(const UserSettingsPointer& config);
+    struct MixSettings {
+        MixSettings(int length = 0, int in = 0, int out = 0)
+                : bars(length), incoming(in), outgoing(out) {}
+        int bars;
+        int incoming;
+        int outgoing;
+    };
+    static MixSettings mixSettings(const UserSettingsPointer& config);
     static void applyBatchCues(const TrackPointer& pTrack,
             analyzer::TrackSenseResult* pResult,
             const std::vector<analyzer::TrackSenseMagicCue>& previous,
-            bool replaceAll, int bars = 0, bool mixOnly = false);
+            bool replaceAll, MixSettings settings = {}, bool mixOnly = false);
     static void applyStructureToTrack(
             const TrackPointer& pTrack,
             const analyzer::TrackSenseResult& result,
             bool enableMagicCues,
             bool replaceAiCues = false,
-            std::vector<analyzer::TrackSenseMagicCue>* pGenerated = nullptr, int bars = 0);
+            std::vector<analyzer::TrackSenseMagicCue>* pGenerated = nullptr, MixSettings settings = {});
     static void clearAiMagicCues(const TrackPointer& pTrack);
 
   private:
     static void addMagicCues(const TrackPointer& pTrack,
             const analyzer::TrackSenseResult& result,
             bool fillFreeSlots,
-            std::vector<analyzer::TrackSenseMagicCue>* pGenerated, int bars, bool mixOnly = false);
+            std::vector<analyzer::TrackSenseMagicCue>* pGenerated, MixSettings settings, bool mixOnly = false);
     UserSettingsPointer m_pConfig;
     analyzer::TrackSenseDsp m_dsp;
     bool m_active{false};

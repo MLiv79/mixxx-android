@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "analyzer/analyzertrack.h"
+#include "analyzer/analyzertracksense.h"
 #include "qml/qmltrackproxy.h"
 #include "track/trackid.h"
 
@@ -333,7 +334,7 @@ class QmlMobileLibraryProxy : public QObject {
         QList<TrackId> ids;
         std::shared_ptr<std::atomic_bool> cancel;
         TrackSenseScope scope{Missing};
-        int mixBars{0};
+        AnalyzerTrackSense::MixSettings mixSettings;
         bool replaceAll{false};
         int total{0};
         int saved{0};

@@ -51,5 +51,6 @@ class AnalyzerBeats : public Analyzer {
 #ifdef Q_OS_ANDROID
     // Estimate constant-grid phase from recurring kick attacks.
     mixxx::android::KickGrid m_kickGrid;
+    bool m_adaptiveTempo{false};
 #endif
 };

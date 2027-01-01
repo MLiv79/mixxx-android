@@ -7,6 +7,7 @@
 #include "rendergraph/geometry.h"
 #ifdef Q_OS_ANDROID
 #include <algorithm>
+#include <cmath>
 #include "rendergraph/material/rgbamaterial.h"
 #include "rendergraph/vertexupdaters/rgbavertexupdater.h"
 #else
@@ -85,7 +86,11 @@ bool WaveformRenderBeat::preprocessInner() {
     m_color.setAlphaF(alphaPercent / 100.0f);
 #endif
 
-    if (!m_color.alpha()) {
+    if (!m_color.alpha()
+#ifdef Q_OS_ANDROID
+            && (m_mixTargets.isEmpty() || m_isSlipRenderer)
+#endif
+    ) {
         // Don't render the beatgrid lines is there are fully transparent
         return false;
     }
@@ -140,30 +145,15 @@ bool WaveformRenderBeat::preprocessInner() {
     auto it = trackBeats->iteratorFrom(startPosition);
 #ifdef Q_OS_ANDROID
     namespace grid = mixxx::waveform::beatgrid;
-    if (m_anchorsDirty || trackBeats != m_indexedBeats) {
+    if (m_anchorDirty || trackBeats != m_indexedBeats) {
         m_windowBeat.reset();
         m_indexedBeats = trackBeats;
         const auto origin = trackBeats->iteratorFrom(mixxx::audio::kStartFramePos);
         m_windowBeat = origin;
         m_windowIndex = 0;
-        m_anchors.clear();
-        for (double frame : m_sectionFrames) {
-            // Use the same next-beat convention as computePhraseState.
-            const auto anchor = trackBeats->iteratorFrom(mixxx::audio::FramePos(frame));
-            if (anchor == trackBeats->cend()) {
-                continue;
-            }
-            const int index = anchor - origin;
-            if (m_anchors.empty()) {
-                m_anchors.push_back({index, 1});
-            } else if (index > m_anchors.back().beat) {
-                m_anchors.push_back(m_anchors.back().next(index));
-            }
-        }
-        if (m_anchors.empty()) {
-            m_anchors.push_back({0, 1});
-        }
-        m_anchorsDirty = false;
+        const auto barOne = trackBeats->iteratorFrom(mixxx::audio::FramePos(m_downbeatFrame));
+        m_anchor = {barOne == trackBeats->cend() ? 0 : static_cast<int>(barOne - origin), 1};
+        m_anchorDirty = false;
     }
     // Subtracting beat iterators walks the intervening tempo markers.
     // Count only the change in the window, including backwards seeks.
@@ -172,17 +162,12 @@ bool WaveformRenderBeat::preprocessInner() {
         m_windowBeat = it;
     }
     int index = m_windowIndex;
-    auto anchor = std::upper_bound(m_anchors.begin(), m_anchors.end(), index,
-            [](int beat, const Anchor& entry) { return beat < entry.beat; });
     const bool showNumbers = !m_isSlipRenderer && rendererBreadth >= 36.f;
     int labelBoxes = 0;
 #endif
     for (; it != trackBeats->cend() && *it <= endPosition; ++it) {
 #ifdef Q_OS_ANDROID
-        if (anchor != m_anchors.end() && anchor->beat == index) {
-            ++anchor;
-        }
-        const int bar = anchor == m_anchors.begin() ? 0 : (anchor - 1)->barAt(index);
+        const int bar = m_anchor.barAt(index);
         m_visibleBeats.push_back({it->toEngineSamplePos(), bar});
         if (showNumbers && grid::level(bar) == grid::Level::ThirtyTwo) {
             grid::label(bar, [&](int, int, int, int, bool) { ++labelBoxes; });
@@ -198,7 +183,14 @@ bool WaveformRenderBeat::preprocessInner() {
             : 1;
     const int boxes = static_cast<int>(m_visibleBeats.size()) * numBoxesPerBeat;
 #ifdef Q_OS_ANDROID
-    const int reserved = boxes * grid::verticesPerBeat(m_gridStyle) + labelBoxes * 6;
+    const auto visibleTarget = [&](double frame) {
+        return !m_isSlipRenderer && rendererBreadth >= 24.f &&
+                std::abs(frame) >= startPosition.value() && std::abs(frame) <= endPosition.value();
+    };
+    const int diamonds = static_cast<int>(
+            std::count_if(m_mixTargets.begin(), m_mixTargets.end(), visibleTarget));
+    const int reserved = boxes * grid::verticesPerBeat(m_gridStyle) + labelBoxes * 6 +
+            diamonds * grid::kDiamondVertices;
 #else
     const int reserved = boxes * 6;
 #endif
@@ -296,6 +288,23 @@ bool WaveformRenderBeat::preprocessInner() {
             line(0.f, m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth);
         }
     }
+#ifdef Q_OS_ANDROID
+    // Hollow diamond with a contrasting outer stroke. No extra scene nodes.
+    for (double frame : m_mixTargets) {
+        if (!visibleTarget(frame)) {
+            continue;
+        }
+        const float x = static_cast<float>(m_waveformRenderer->transformSamplePositionInRendererWorld(
+                mixxx::audio::FramePos(std::abs(frame)).toEngineSamplePos(), positionType));
+        const QVector4D ink = frame > 0 ? QVector4D{0.12f, 1.f, 0.66f, 1.f}
+                                        : QVector4D{1.f, 0.55f, 0.12f, 1.f};
+        const QVector4D border{0.01f, 0.03f, 0.06f, 0.95f};
+        grid::diamond(x, rendererBreadth,
+                [&](float ax, float ay, float bx, float by, float cx, float cy, bool accent) {
+                    vertexUpdater.addTriangle({ax, ay}, {bx, by}, {cx, cy}, accent ? ink : border);
+                });
+    }
+#endif
     markDirtyGeometry();
 
     DEBUG_ASSERT(reserved == vertexUpdater.index());

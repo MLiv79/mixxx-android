@@ -566,7 +566,7 @@ void QmlMobileLibraryProxy::startTrackSenseBatch(int scope, bool replaceAll) {
     m_batch.total = static_cast<int>(m_batch.ids.size());
     m_batch.scope = static_cast<TrackSenseScope>(scope);
     m_batch.replaceAll = replaceAll;
-    m_batch.mixBars = AnalyzerTrackSense::mixBars(QmlConfigProxy::get());
+    m_batch.mixSettings = AnalyzerTrackSense::mixSettings(QmlConfigProxy::get());
     m_batch.cancel = std::make_shared<std::atomic_bool>(false);
     emit trackSenseBatchChanged();
     QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
@@ -638,7 +638,7 @@ void QmlMobileLibraryProxy::scanNextTrack() {
                         &*outcome.result,
                         outcome.previous ? outcome.previous->generatedCues : empty,
                         m_batch.replaceAll,
-                        m_batch.mixBars,
+                        m_batch.mixSettings,
                         m_batch.scope == MixOnly);
                 // Do not commit replacement cues if the analysis cannot be written.
                 if (!analyzer::TrackSenseStore::save(location, *outcome.result)) {
@@ -662,11 +662,13 @@ void QmlMobileLibraryProxy::scanNextTrack() {
         }
         QTimer::singleShot(0, this, &QmlMobileLibraryProxy::scanNextTrack);
     });
-    watcher->setFuture(QtConcurrent::run([pTrack, location, scope, cancel] {
+    watcher->setFuture(QtConcurrent::run([pTrack, location, scope, cancel, generateMix = m_batch.mixSettings.bars > 0] {
         Outcome outcome;
         auto previous = analyzer::TrackSenseStore::load(location);
         if (scope == MixOnly) {
-            outcome.skip = !previous || previous->algorithmVersion < 6;
+            // Older maps do not contain shared destinations. Allow cleanup
+            // of their existing pads, but never regenerate obsolete windows.
+            outcome.skip = !previous || previous->algorithmVersion < (generateMix ? 8 : 6);
             if (!outcome.skip) {
                 outcome.result = previous;
                 outcome.previous = std::move(previous);

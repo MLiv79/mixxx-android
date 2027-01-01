@@ -199,6 +199,16 @@ Mixxx.WaveformOverview {
                     y: zone.modelData.shortMix ? parent.height - height : 0
                     color: zone.modelData.color
                 }
+                Rectangle {
+                    width: 6
+                    height: 6
+                    x: parent.width - 3
+                    y: (parent.height - height) / 2
+                    rotation: 45
+                    color: "transparent"
+                    border.width: 2
+                    border.color: zone.modelData.incoming ? "#27ffac" : "#ff922b"
+                }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: zone.modelData.incoming ? (zone.modelData.shortMix ? "▷" : "▶")

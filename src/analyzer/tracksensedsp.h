@@ -60,7 +60,7 @@ struct TrackSenseResult {
     static constexpr int kCurrentVersion = 2;
 
     // Independent of the JSON format. Missing in legacy analyses.
-    static constexpr int kAlgorithmVersion = 7;
+    static constexpr int kAlgorithmVersion = 8;
     int algorithmVersion{kAlgorithmVersion};
     int version{kCurrentVersion};
     std::vector<TrackSenseMagicCue> generatedCues;
@@ -70,6 +70,10 @@ struct TrackSenseResult {
     int barsPerPhrase{8};
     // Alternating IN/OUT positions for 8, 16 and 32 bars. Negative means unavailable.
     double mixFrames[6]{-1, -1, -1, -1, -1, -1};
+    // Alternative target windows in the same order as mixFrames.
+    std::array<double, 6> vocalOutro{-1, -1, -1, -1, -1, -1};
+    std::array<double, 6> peakEnd{-1, -1, -1, -1, -1, -1};
+    double downbeatFrame{-1};
     double firstBeatFrame{0.0};
     std::vector<TrackSenseSection> sections;
     // Zero denotes a legacy map. Its section-based estimate needs no new scan.
@@ -129,7 +133,8 @@ class TrackSenseDsp {
     /// Rank eight primary sections, optionally four secondary sections and
     /// four fixed mix slots. Missing windows leave the corresponding pads free.
     static std::vector<TrackSenseMagicCue> generateMagicCues(
-            const TrackSenseResult& result, bool extended = false, int mixBars = 0);
+            const TrackSenseResult& result, bool extended = false, int mixBars = 0,
+            int incoming = 0, int outgoing = 0);
 
     /// Builds evenly spaced phrase start frame anchors along `pBeats` (or uniform
     /// bars if beatgrid is absent).

@@ -233,7 +233,20 @@ Item {
         }
         Mixxx.WaveformRendererBeat {
             gridStyle: Mixxx.Config.waveformBeatGridStyle
-            sectionFrames: root.deckPlayer?.trackSections?.map(section => section.startFrame) ?? []
+            downbeatFrame: root.deckPlayer?.trackSections?.[0]?.downbeat ?? 0
+            mixTargets: {
+                const targets = [];
+                if (Mixxx.Config.trackSenseMixFlags && root.deckPlayer) {
+                    for (const point of root.deckPlayer.mixPoints) {
+                        if (point.shortMix && !Mixxx.Config.trackSenseMixAlternatives)
+                            continue;
+                        const frame = point.incoming ? point.targetFrame : -point.targetFrame;
+                        if (!targets.some(other => Math.abs(other - frame) < 1))
+                            targets.push(frame);
+                    }
+                }
+                return targets;
+            }
             color: Qt.rgba(161 / 255, 161 / 255, 161 / 255, Mixxx.Config.waveformBeatGridAlpha / 100)
         }
         Mixxx.WaveformRendererMark {

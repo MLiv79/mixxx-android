@@ -69,7 +69,8 @@ inline TrackSensePhraseState computePhraseState(
         state.nextSectionLabel = structure.sections[activeIdx + 1].label;
     }
 
-    double beatsSinceSectionStart = 0.0;
+    const double origin = structure.downbeatFrame >= 0 ? structure.downbeatFrame : active.startFrame;
+    double beatsSinceOrigin = 0.0;
     double beatsToSectionEnd = 0.0;
     double beatFraction = 0.0;
 
@@ -84,15 +85,10 @@ inline TrackSensePhraseState computePhraseState(
                     0.0,
                     0.9999);
             const audio::FramePos anchorBeat =
-                    pBeats->findNextBeat(audio::FramePos(active.startFrame));
+                    pBeats->findNextBeat(audio::FramePos(origin));
             if (anchorBeat.isValid()) {
-                if (prevBeat >= anchorBeat) {
-                    beatsSinceSectionStart =
-                            std::max(0, pBeats->numBeatsInRange(anchorBeat, prevBeat));
-                } else {
-                    beatsSinceSectionStart = -std::max(
-                            0, pBeats->numBeatsInRange(prevBeat, anchorBeat));
-                }
+                beatsSinceOrigin = pBeats->iteratorFrom(prevBeat) -
+                        pBeats->iteratorFrom(anchorBeat);
             }
         }
         const audio::FramePos endPos(active.endFrame);
@@ -103,14 +99,14 @@ inline TrackSensePhraseState computePhraseState(
         const double bpm = trackBpm > 20.0 ? trackBpm : structure.bpm;
         const double framesPerBeat = (60.0 / bpm) * structure.sampleRate;
         if (framesPerBeat > 0.0) {
-            const double exactBeats = std::max(0.0, currentFrame - active.startFrame) / framesPerBeat;
-            beatsSinceSectionStart = std::floor(exactBeats);
-            beatFraction = exactBeats - beatsSinceSectionStart;
+            const double exactBeats = std::max(0.0, currentFrame - origin) / framesPerBeat;
+            beatsSinceOrigin = std::floor(exactBeats);
+            beatFraction = exactBeats - beatsSinceOrigin;
             beatsToSectionEnd = std::max(0.0, active.endFrame - currentFrame) / framesPerBeat;
         }
     }
 
-    const int beatInt = static_cast<int>(std::llround(beatsSinceSectionStart));
+    const int beatInt = static_cast<int>(std::llround(beatsSinceOrigin));
     const int wrappedBeat = ((beatInt % state.beatsPerPhrase) + state.beatsPerPhrase) % state.beatsPerPhrase;
     state.beatIndexInPhrase = wrappedBeat;
     state.beatInBar = (wrappedBeat % TrackSenseDsp::kBeatsPerBar) + 1;

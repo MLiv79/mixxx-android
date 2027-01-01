@@ -7,6 +7,7 @@
 
 #include "analyzer/analyzertrack.h"
 #include "analyzer/constants.h"
+#include "analyzer/tempodrift.h"
 #include "analyzer/plugins/analyzerqueenmarybeats.h"
 #include "analyzer/plugins/analyzersoundtouchbeats.h"
 #include "library/rekordbox/rekordboxconstants.h"
@@ -66,6 +67,15 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
     m_bPreferencesReanalyzeOldBpm = m_bpmSettings.getReanalyzeWhenSettingsChange();
     m_bPreferencesReanalyzeImported = m_bpmSettings.getReanalyzeImported();
     m_bPreferencesFastAnalysis = m_bpmSettings.getFastAnalysis();
+#ifdef Q_OS_ANDROID
+    // A user-requested grid rebuild needs the full performance. Keep the
+    // fast path for ordinary loads and respect explicit track overrides.
+    if (track.getOptions().redoBeats.value_or(false)) {
+        m_bPreferencesFastAnalysis = false;
+    }
+    m_adaptiveTempo = !track.getOptions().useFixedTempo.has_value() &&
+            m_bPreferencesFixedTempo && !m_bPreferencesFastAnalysis;
+#endif
 
     const auto plugins = availablePlugins();
     if (!plugins.isEmpty()) {
@@ -193,6 +203,13 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
     QString newSubVersion = BeatFactory::getPreferredSubVersion(
             extraVersionInfo);
 
+#ifdef Q_OS_ANDROID
+    if (version == BeatFactory::getPreferredVersion(false) &&
+            subVersion.contains(QStringLiteral("adaptive=1")) &&
+            subVersion.contains(QStringLiteral("vamp_plugin_id=") + pluginID)) {
+        return false;
+    }
+#endif
     if (version == newVersion && subVersion == newSubVersion) {
         // If the version and settings have not changed then if the world is
         // sane, re-analyzing will do nothing.
@@ -292,8 +309,13 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         QVector<mixxx::audio::FramePos> beats = m_pPlugin->getBeats();
         QHash<QString, QString> extraVersionInfo = getExtraVersionInfo(
                 m_pluginId, m_bPreferencesFastAnalysis);
+        bool fixedTempo = m_bPreferencesFixedTempo;
         BeatFactory::GridEstimator estimateGrid;
 #ifdef Q_OS_ANDROID
+        if (m_adaptiveTempo && mixxx::android::hasTempoDrift(beats)) {
+            fixedTempo = false;
+            extraVersionInfo[QStringLiteral("adaptive")] = QStringLiteral("1");
+        }
         estimateGrid = [this](auto* firstBeat, auto* bpm) {
             m_kickGrid.estimateGrid(firstBeat, bpm);
         };
@@ -301,7 +323,7 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         pBeats = BeatFactory::makePreferredBeats(
                 beats,
                 extraVersionInfo,
-                m_bPreferencesFixedTempo,
+                fixedTempo,
                 m_sampleRate,
                 estimateGrid);
         qDebug() << "AnalyzerBeats plugin detected" << beats.size()

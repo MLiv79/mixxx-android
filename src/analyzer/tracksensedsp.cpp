@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <numeric>
+#include <utility>
 
 namespace mixxx {
 namespace analyzer {
@@ -429,6 +430,254 @@ bool sameOpening(const std::vector<BeatStat>& beats, int a, int b) {
 int beatAt(const std::vector<BeatStat>& beats, double frame) {
     return static_cast<int>(std::lower_bound(beats.begin(), beats.end(), frame - 0.5,
             [](const BeatStat& beat, double pos) { return beat.startFrame < pos; }) - beats.begin());
+}
+
+namespace {
+void normalizeL2(double* values, int n);
+}
+
+// A collapsed classification is common when a mastered track stays loud
+// through the builds. Require repeated, near-identical kick returns after
+// a stop. A single extra bar between cycles must not shift later drops.
+bool mapStopReturns(const std::vector<BeatStat>& beats, int first, int end,
+        TrackSenseResult* result) {
+    std::vector<int> stops;
+    for (int i = first + 48; i + 24 <= end; ++i) {
+        const double attack = meanBand(beats, i, i + 16, &BeatStat::lowAttack);
+        if (beats[i].lowAttack >= 0.85 * attack &&
+                meanBand(beats, i - 3, i, &BeatStat::lowAttack) < 0.25 * attack &&
+                meanBand(beats, i, i + 16, &BeatStat::lowRms) >
+                        1.3 * meanBand(beats, i - 16, i, &BeatStat::lowRms)) {
+            stops.push_back(i);
+        }
+    }
+    if (stops.size() > 128) {
+        return false;
+    }
+    std::vector<int> drops;
+    for (int at : stops) {
+        if (std::any_of(stops.begin(), stops.end(), [&](int other) {
+                return std::abs(at - other) >= 64 && (at - other) % 4 == 0 &&
+                        sameOpening(beats, at, other);
+            }) && (drops.empty() || at - drops.back() >= 64)) {
+            drops.push_back(at);
+        }
+    }
+    if (drops.size() < 2) {
+        return false;
+    }
+    auto& sections = result->sections;
+    sections.clear();
+    auto add = [&](int pos, SectionType type, QString label = {}) {
+        sections.push_back({type, label == QString{} ? TrackSenseDsp::defaultLabelForType(type) : label,
+                0, beats[pos].startFrame, result->totalFrames, 0});
+    };
+    add(first, SectionType::Intro);
+    int previous = first;
+    for (int drop : drops) {
+        // Trace the low-frequency reduction back in four-bar steps.
+        int build = drop - 16;
+        const double bass = meanBand(beats, drop, drop + 16, &BeatStat::lowRms);
+        while (build - 16 >= previous + 16 && build > drop - 48 &&
+                meanBand(beats, build - 16, build, &BeatStat::lowRms) < bass * 0.83) {
+            build -= 16;
+        }
+        if (build - previous >= 80) {
+            add(build - 64, SectionType::Verse);
+            add(build - 32, SectionType::Verse, QStringLiteral("Pre-Chorus"));
+        } else if (build - previous >= 48) {
+            add(build - 32, SectionType::Verse);
+        }
+        add(build, SectionType::Buildup);
+        add(drop, SectionType::Drop);
+        previous = drop;
+    }
+    if (end - previous >= 56) {
+        add(previous + ((end - previous + 4) / 32 - 1) * 32, SectionType::Outro);
+    }
+    return true;
+}
+
+// Look for short repeated refrains in otherwise continuous material.
+// Compare eight bars of harmony, with a tolerant threshold for live takes.
+// Only consider sustained rises, not every recurrence of the backing chords.
+bool recoverRefrains(const std::vector<BeatStat>& beats,
+        const std::vector<TrackSenseFrameFeature>& frames, int first, int end,
+        int phase, TrackSenseResult* result) {
+    if (frames.empty() || end - first < 160) {
+        return false;
+    }
+    using Chroma = std::array<double, 12>;
+    std::vector<Chroma> notes(end);
+    std::size_t cursor = 0;
+    for (int i = 0; i < end; ++i) {
+        auto& row = notes[i];
+        while (cursor < frames.size() && frames[cursor].startFrame < beats[i].endFrame) {
+            for (int k = 0; k < 12; ++k) {
+                row[k] += frames[cursor].chroma[k];
+            }
+            ++cursor;
+        }
+        const double mean = std::accumulate(row.begin(), row.end(), 0.0) / 12;
+        for (auto& value : row) {
+            value -= mean;
+        }
+        normalizeL2(row.data(), 12);
+    }
+    auto match = [&](int a, int b) {
+        double score = 0;
+        for (int i = 0; i < 32; ++i) {
+            score += std::inner_product(notes[a + i].begin(), notes[a + i].end(),
+                    notes[b + i].begin(), 0.0);
+        }
+        return score / 32;
+    };
+    auto brightness = [&](int i, int stop) {
+        return meanBand(beats, i, stop, &BeatStat::highRms) +
+                0.5 * meanBand(beats, i, stop, &BeatStat::midRms);
+    };
+    std::vector<int> rises;
+    for (int i = phase; i + 32 <= end; i += 4) {
+        if (i < first + 48) {
+            continue;
+        }
+        const double before = brightness(i - 24, i - 4);
+        if (brightness(i, i + 24) > 1.14 * before &&
+                brightness(i, i + 8) > 1.22 * before) {
+            if (rises.empty() || i - rises.back() >= 48) {
+                rises.push_back(i);
+            } else if (i - rises.back() <= 12 &&
+                    brightness(i, i + 8) > 1.06 * brightness(rises.back(), rises.back() + 8)) {
+                rises.back() = i;
+            }
+        }
+    }
+    // Cap the pair search on long sets rather than treating a whole mix as a song.
+    if (rises.size() < 2 || rises.size() > 24) {
+        return false;
+    }
+    // Compare the rises at beat resolution: singers can lead the downbeat
+    // and a live transition may add two beats to the next cycle.
+    const double reference = std::max(1e-8, brightness(first, end));
+    std::vector<int> refrain;
+    double best = 0.75;
+    auto align = [&](int a, int b, int radius) {
+        double top = -1;
+        int offset = b;
+        for (int j = b - radius; j <= b + radius && j + 32 <= end; ++j) {
+            if (j < first + 32) {
+                continue;
+            }
+            const double score = match(a, j);
+            if (score > top) {
+                top = score;
+                offset = j;
+            }
+        }
+        return std::pair{offset, top};
+    };
+    for (int a : rises) {
+        for (int b : rises) {
+            if (b < a + 64 || a < first + 64) {
+                continue;
+            }
+            for (int i = a - 8; i <= a + 8 && i + 32 <= end; ++i) {
+                const auto [j, similarity] = align(i, b, 10);
+                const double emphasis = std::min(brightness(i, i + 8), brightness(j, j + 8)) /
+                        reference;
+                const double score = similarity + 0.20 * std::min(1.6, emphasis);
+                if (similarity > 0.58 && score > best) {
+                    best = score;
+                    refrain = {i, j};
+                }
+            }
+        }
+    }
+    if (refrain.empty()) {
+        return false;
+    }
+    for (int i : rises) {
+        if (i > refrain[1] + 56) {
+            const auto [j, similarity] = align(refrain.front(), i, 10);
+            if (similarity > 0.63 && j - refrain.back() >= 56) {
+                refrain.push_back(j);
+            }
+        }
+    }
+    auto& sections = result->sections;
+    sections.clear();
+    auto add = [&](int pos, SectionType type) {
+        sections.push_back({type, TrackSenseDsp::defaultLabelForType(type), 0,
+                beats[pos].startFrame, result->totalFrames, 0});
+    };
+    add(first, SectionType::Intro);
+    int verse = refrain.front();
+    while (verse - 32 >= first + 16) {
+        verse -= 32;
+    }
+    if (verse < refrain.front()) {
+        // A pickup can displace the strongest harmonic match by a few beats.
+        // Look for the first sustained entrance around the inferred intro.
+        int attack = verse;
+        double bestRise = 1.25;
+        for (int j = verse - 4; j <= verse + 4; ++j) {
+            const double rise = meanBand(beats, j, j + 4, &BeatStat::totalRms) /
+                    std::max(1e-8, meanBand(beats, j - 8, j, &BeatStat::totalRms));
+            if (rise > bestRise) {
+                bestRise = rise;
+                attack = j;
+            }
+        }
+        add(attack, SectionType::Verse);
+        // Keep another verse only when the harmony really repeats.
+        for (int j = attack + 32; j + 28 <= refrain.front(); j += 32) {
+            if (match(attack, j) > 0.62) {
+                add(j, SectionType::Verse);
+            }
+        }
+    }
+    for (std::size_t i = 0; i < refrain.size(); ++i) {
+        const int at = refrain[i];
+        add(at, SectionType::Chorus);
+        const int next = i + 1 < refrain.size() ? refrain[i + 1] : end;
+        if (next - at < 56) {
+            continue;
+        }
+        const int after = at + 32;
+        const double sustain = brightness(after, after + 16) / brightness(at, at + 24);
+        // A quiet return to the backing groove can follow a two-bar tag.
+        // A sustained instrumental break can occupy the next eight bars.
+        const bool another = i + 1 < refrain.size();
+        if (another && next - at >= 88 && (sustain > 0.85 || next - at >= 128)) {
+            add(after, SectionType::Bridge);
+            const int restart = after + 32;
+            const auto [pos, similarity] = align(verse, restart, 6);
+            add(similarity > 0.55 ? pos : restart, SectionType::Verse);
+        } else if (another || next - at >= 96) {
+            int restart = after;
+            if (another && (next - at) % 32 == 8) {
+                restart += 8;
+            }
+            add(restart, SectionType::Verse);
+        } else {
+            add(after, SectionType::Bridge);
+        }
+    }
+    int fade = end;
+    const double level = meanBand(beats, end - 48, end - 24, &BeatStat::totalRms);
+    while (fade > end - 32 && beats[fade - 1].totalRms < 0.75 * level) {
+        --fade;
+    }
+    if (fade < end && end - fade >= 8) {
+        // Favor the beginning of the fade over its last audible beat.
+        while (fade > end - 48 && beats[fade - 1].totalRms < 0.95 * level) {
+            --fade;
+        }
+    }
+    if (fade < end && beats[fade].startFrame > sections.back().startFrame) {
+        add(fade, SectionType::Outro);
+    }
+    return true;
 }
 
 // A sustained synth can mask a missing kick. Only rebuild a collapsed map
@@ -1229,11 +1478,13 @@ int TrackSenseResult::estimateEnergy(double rhythm) const {
     // Relative section RMS describes continuity, not absolute loudness.
     // Do not reward gain alone. Saturate tempo and peak-section influence.
     const double tempo = bpm > 0 ? std::clamp((bpm - 75) / 80, 0.0, 1.0) : 0.5;
-    const double structure = 0.45 * tempo +
-            0.35 * std::clamp((sustained / duration - 0.35) / 0.60, 0.0, 1.0) +
+    const double continuity = std::clamp((sustained / duration - 0.35) / 0.60, 0.0, 1.0);
+    const double structure = 0.45 * tempo + 0.35 * continuity +
             0.20 * std::min(1.0, 2 * peaks / duration);
-    const double score = rhythm < 0 ? structure :
-            0.55 * structure + 0.45 * std::clamp(rhythm, 0.0, 1.0);
+    // Keep the historical estimate for maps without attack measurements.
+    const double score = rhythm < 0 ? structure
+                                    : 0.30 * structure + 0.10 * continuity +
+                    0.60 * std::clamp(rhythm, 0.0, 1.0);
     return std::clamp(1 + static_cast<int>(score * 6), 1, 6);
 }
 
@@ -1903,7 +2154,14 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
                 sections.push_back({SectionType::Outro, {}, 0, exitFrame, result.totalFrames, 0.0});
             }
         }
-        if (!recoverDanceMap(beatStats, first, end, &result)) {
+        const bool collapsed = end - first >= 160 && result.sections.size() <= 5 &&
+                (result.sections.size() <= 3 ||
+                std::any_of(result.sections.begin(), result.sections.end(), [&](const auto& s) {
+                    return s.endFrame - s.startFrame > result.totalFrames * 0.60;
+                }));
+        if (!recoverDanceMap(beatStats, first, end, &result) &&
+                !(collapsed && (mapStopReturns(beatStats, first, end, &result) ||
+                        recoverRefrains(beatStats, m_frames, first, end, downbeatOffset, &result)))) {
             splitRepeatedGrooves(beatStats, end, &result);
         }
         result.sections.front().startFrame = start;
@@ -1927,88 +2185,97 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
             }
         }
     }
+    const int firstBar = first + (downbeatOffset - first % 4 + 4) % 4;
+    if (firstBar < end) {
+        result.downbeatFrame = beatStats[firstBar].startFrame;
+    }
     refineCueAttacks(beatStats, m_hops, &result);
-    // Prefer the shared phase of repeated drops over a trimmed file edge.
-    int mixPhase = -1;
-    int consistent = 0;
+    // Each side has one destination. Count back on the actual beat map,
+    // including the pickup at zero if the grid starts one beat late.
+    const bool pickup = first == 0 && result.sections.front().startFrame == 0 &&
+            beatStats.front().startFrame > 0.9 * m_sampleRate * 60 / bpm;
+    const int origin = pickup ? -1 : first;
+    int vocal = -1, peak = -1, outro = -1, vocalEnd = -1, lastPeakEnd = -1;
     for (const auto& section : result.sections) {
-        if (section.type == SectionType::Drop) {
-            const int phase = beatAt(beatStats, section.startFrame) % 32;
-            if (mixPhase >= 0 && phase != mixPhase) {
-                consistent = 0;
+        const int at = beatAt(beatStats, section.startFrame);
+        const int stop = beatAt(beatStats, section.endFrame);
+        const auto type = section.type;
+        if ((type == SectionType::Verse && section.label != QStringLiteral("Groove")) ||
+                type == SectionType::Chorus) {
+            if (vocal < 0) {
+                vocal = at;
+            }
+            vocalEnd = stop;
+        }
+        if (type == SectionType::Drop || type == SectionType::Chorus) {
+            if (peak < 0 && at >= origin + 32) {
+                peak = at;
+            }
+            lastPeakEnd = stop;
+        }
+        if (type == SectionType::Outro) {
+            outro = at;
+        }
+    }
+    // A vocal tag in a drop is hard to distinguish from a synth. Use the
+    // last sustained midrange fall near the exit, never an isolated pause.
+    if (vocalEnd < first + (end - first) / 2) {
+        vocalEnd = -1;
+    }
+    double strongest = 1.4;
+    for (int i = std::max(first + 16, end - 128); i + 16 <= end; ++i) {
+        if ((i - downbeatOffset) % 4 != 0 ||
+                meanBand(beatStats, i, i + 16, &BeatStat::totalRms) < refPeakTotal * 0.25) {
+            continue;
+        }
+        const double ratio = meanBand(beatStats, i - 16, i, &BeatStat::midRms) /
+                std::max(1e-8, meanBand(beatStats, i, i + 16, &BeatStat::midRms));
+        if (ratio > strongest) {
+            strongest = ratio;
+            vocalEnd = i;
+        }
+    }
+    auto windows = [&](int target, int side, double* frames) {
+        if (target <= origin || target >= end) {
+            return -1.0;
+        }
+        double quality = 0;
+        for (int level = 0; level < 3; ++level) {
+            const int length = 32 << level;
+            const int pos = target - length;
+            if (pos < origin || (side && pos < first + (end - first) / 3)) {
                 break;
             }
-            mixPhase = phase;
-            ++consistent;
+            int active = 0;
+            double rhythm = 0;
+            for (int i = std::max(0, pos); i < target; ++i) {
+                const auto& beat = beatStats[i];
+                active += beat.totalRms >= refPeakTotal * 0.12;
+                rhythm += std::min(1.0, beat.lowRms / std::max(1e-9, refPeakLow)) -
+                        0.4 * beat.midRms / std::max(1e-9, refPeakTotal);
+            }
+            if (active < length * 0.8) {
+                break;
+            }
+            frames[2 * level + side] = pos < 0 ? 0.0 : beatStats[pos].startFrame;
+            quality += 0.5 + rhythm / length;
         }
+        return quality;
+    };
+    const double verseScore = windows(vocal, 0, result.vocalOutro.data());
+    const double peakScore = windows(peak, 0, result.peakEnd.data());
+    const double outroScore = windows(outro, 1, result.vocalOutro.data());
+    const double vocalScore = windows(vocalEnd, 1, result.peakEnd.data());
+    const int entry = peakScore > 0 && (vocal > peak || peakScore >= verseScore) ? peak : vocal;
+    // Favor the outro when both windows are musically usable. A stronger
+    // later vocal release can win if the outro contains pauses or speech.
+    const int exit = outroScore > 0 && (vocalEnd <= outro || outroScore >= 0.85 * vocalScore)
+            ? outro
+            : (vocalScore > 0 ? vocalEnd : lastPeakEnd);
+    if (entry < exit || exit < 0 || exit >= end) {
+        windows(entry, 0, result.mixFrames);
     }
-    // Evaluate whole phrases once, using real beat positions and trimmed audio.
-    // Prefer sustained bass and less midrange energy as a proxy for vocal risk.
-    // A kick at file start may precede the grid's first positive beat by
-    // almost exactly one beat. Include it without shifting the beat map.
-    const bool openingBeat = first == 0 && consistent >= 2 && mixPhase == 31 &&
-            !result.sections.empty() && result.sections.front().startFrame == 0 &&
-            beatStats.front().startFrame > 0.9 * m_sampleRate * 60 / bpm;
-    for (int side = 0; side < 2; ++side) {
-        int previous = -1;
-        for (int level = 2; level >= 0; --level) {
-            const int length = 32 << level;
-            const int edge = side ? end - length : first;
-            if (length * 2 > end - first) {
-                continue;
-            }
-            // Leave room for a shorter entrance one phrase after the long one.
-            const int searchLimit = !side && previous >= 0
-                    ? std::max(128, previous - edge + 32) : 128;
-            double best = -1e9;
-            int chosen = -1;
-            for (const auto& section : result.sections) {
-                const int anchor = beatAt(beatStats, section.startFrame);
-                const bool atOrigin = openingBeat && !side && anchor == 0 && previous < 0;
-                if ((!atOrigin && consistent >= 2 && (anchor - mixPhase) % 16 != 0) ||
-                        std::abs(anchor - edge) > searchLimit + length) {
-                    continue;
-                }
-                const int phase = ((anchor - edge) % 32 + 32) % 32;
-                for (int offset = side ? (32 - phase) % 32 : phase;
-                        offset <= (atOrigin ? 0 : searchLimit); offset += 32) {
-                    const int pos = edge + (side ? -offset : offset);
-                    if (pos < first || pos + length > end ||
-                            (side ? pos < (end + first) / 2 : pos + length > (end + first) / 2) ||
-                            (previous >= 0 && pos < previous + (openingBeat && previous == 0 ? 31 : 32))) {
-                        continue;
-                    }
-                    double score = -0.003 * offset;
-                    int active = 0;
-                    for (int i = pos; i < pos + length; ++i) {
-                        const auto& beat = beatStats[i];
-                        active += beat.totalRms >= refPeakTotal * 0.12;
-                        score += (std::min(1.0, beat.lowRms / std::max(1e-9, refPeakLow)) -
-                                0.4 * beat.midRms / std::max(1e-9, refPeakTotal)) / length;
-                    }
-                    if (active < length * 0.8) {
-                        continue;
-                    }
-                    if (pos == anchor || pos + length == anchor) {
-                        score += 0.15;
-                    }
-                    if (score > best) {
-                        best = score;
-                        chosen = pos;
-                    }
-                }
-            }
-            if (chosen >= 0) {
-                result.mixFrames[2 * level + side] = openingBeat && chosen == 0
-                        ? 0 : beatStats[chosen].startFrame;
-                previous = chosen;
-            }
-        }
-    }
-    // [AI-GENERATED DISCLAIMER END: Autonomously generated by an AI agent]
-
-    // Reuse existing beat aggregates. Weight active beats by RMS so silence
-    // and quiet tails cannot distort the normalized attack density.
+    windows(exit, 1, result.mixFrames);
     double weight = 0, bass = 0, attacks = 0;
     for (const auto& beat : beatStats) {
         weight += beat.totalRms;
@@ -2025,7 +2292,7 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
 
 // static
 std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
-        const TrackSenseResult& result, bool extended, int mixBars) {
+        const TrackSenseResult& result, bool extended, int mixBars, int incoming, int outgoing) {
     // [AI-GENERATED DISCLAIMER START: Autonomously generated by an AI agent]
     std::vector<TrackSenseMagicCue> cues;
     if (!result.isValid()) {
@@ -2039,6 +2306,7 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
         int priority;
     };
     std::vector<Candidate> candidates;
+    int preChoruses = 0;
     std::array<int, 8> seen{};
     std::array<int, 8> totals{};
     for (const auto& section : result.sections) {
@@ -2046,7 +2314,8 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
     }
     for (std::size_t i = 0; i < result.sections.size(); ++i) {
         const TrackSenseSectionType type = result.sections[i].type;
-        const int occurrence = seen[static_cast<std::size_t>(type)]++;
+        const int occurrence = result.sections[i].label == QStringLiteral("Pre-Chorus")
+                ? preChoruses++ : seen[static_cast<std::size_t>(type)]++;
         // Rank transitions independently of the complete waveform map.
         // Keep the first return to a verse after a chorus. A short build
         // and a repeated chorus with no intervening section are secondary.
@@ -2124,12 +2393,13 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
     for (const auto& candidate : candidates) {
         const auto& section = result.sections[candidate.section];
         const bool namedVerse = section.type == TrackSenseSectionType::Verse &&
-                (section.label == QStringLiteral("Groove") || section.label == QStringLiteral("Vocal"));
+                (section.label == QStringLiteral("Groove") || section.label == QStringLiteral("Vocal") ||
+                        section.label == QStringLiteral("Pre-Chorus"));
         QString label = namedVerse ? section.label : defaultLabelForType(section.type);
         if (section.type == TrackSenseSectionType::Buildup) {
             label = QStringLiteral("Build");
         }
-        if (!namedVerse && totals[static_cast<std::size_t>(section.type)] > 1 &&
+        if ((!namedVerse || label == QStringLiteral("Pre-Chorus")) && totals[static_cast<std::size_t>(section.type)] > 1 &&
                 section.type != TrackSenseSectionType::Intro &&
                 section.type != TrackSenseSectionType::Outro) {
             label += QChar(' ') + QString::number(candidate.occurrence + 1);
@@ -2147,9 +2417,14 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
         for (int i = 0; i < 4; ++i) {
             const int level = (mixBars == 32 ? 2 : 1) - i % 2;
             const int index = 2 * level + i / 2;
-            const double start = result.mixFrames[index];
+            const int mode = i < 2 ? incoming : outgoing;
+            const double* frames = result.mixFrames;
+            if (result.algorithmVersion >= 8 && (mode == 1 || mode == 2)) {
+                frames = mode == 1 ? result.vocalOutro.data() : result.peakEnd.data();
+            }
+            const double start = frames[index];
             if (start < 0 || start >= result.totalFrames ||
-                    (i % 2 && start == result.mixFrames[index + 2])) {
+                    (i % 2 && start == frames[index + 2])) {
                 continue;
             }
             QString label = i < 2 ? QStringLiteral("IN ") : QStringLiteral("OUT ");

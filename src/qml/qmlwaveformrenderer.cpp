@@ -300,9 +300,12 @@ QmlWaveformRendererFactory::Renderer QmlWaveformRendererBeat::create(
     pRenderer->setGridStyle(m_gridStyle);
     connect(this, &QmlWaveformRendererBeat::gridStyleChanged,
             pRenderer.get(), &allshader::WaveformRenderBeat::setGridStyle);
-    pRenderer->setSectionFrames(m_sectionFrames);
-    connect(this, &QmlWaveformRendererBeat::sectionFramesChanged,
-            pRenderer.get(), &allshader::WaveformRenderBeat::setSectionFrames);
+    pRenderer->setMixTargets(m_mixTargets);
+    connect(this, &QmlWaveformRendererBeat::mixTargetsChanged,
+            pRenderer.get(), &allshader::WaveformRenderBeat::setMixTargets);
+    pRenderer->setDownbeatFrame(m_downbeatFrame);
+    connect(this, &QmlWaveformRendererBeat::downbeatFrameChanged,
+            pRenderer.get(), &allshader::WaveformRenderBeat::setDownbeatFrame);
 #endif
     waveformWidget->setDisplayBeatGridAlpha(m_color.alphaF() * 100);
     pRenderer->setColor(m_color);

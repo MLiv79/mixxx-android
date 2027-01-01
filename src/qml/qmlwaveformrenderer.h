@@ -387,7 +387,8 @@ class QmlWaveformRendererBeat
     Q_OBJECT
     Q_PROPERTY(QColor color MEMBER m_color NOTIFY colorChanged REQUIRED)
     Q_PROPERTY(int gridStyle MEMBER m_gridStyle NOTIFY gridStyleChanged)
-    Q_PROPERTY(QList<double> sectionFrames MEMBER m_sectionFrames NOTIFY sectionFramesChanged)
+    Q_PROPERTY(QList<double> mixTargets MEMBER m_mixTargets NOTIFY mixTargetsChanged)
+    Q_PROPERTY(double downbeatFrame MEMBER m_downbeatFrame NOTIFY downbeatFrameChanged)
     QML_NAMED_ELEMENT(WaveformRendererBeat)
 
   public:
@@ -397,12 +398,14 @@ class QmlWaveformRendererBeat
   signals:
     void colorChanged(const QColor&);
     void gridStyleChanged(int style);
-    void sectionFramesChanged(const QList<double>& frames);
+    void mixTargetsChanged(const QList<double>& frames);
+    void downbeatFrameChanged(double frame);
 
   private:
     QColor m_color;
     int m_gridStyle{0};
-    QList<double> m_sectionFrames;
+    QList<double> m_mixTargets;
+    double m_downbeatFrame{0};
     ::WaveformRendererAbstract::PositionSource m_position{::WaveformRendererAbstract::Play};
 };
 

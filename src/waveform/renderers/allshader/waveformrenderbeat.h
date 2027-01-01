@@ -49,9 +49,14 @@ class allshader::WaveformRenderBeat final
         m_cacheValid = false;
     }
 
-    void setSectionFrames(const QList<double>& frames) {
-        m_sectionFrames = frames;
-        m_anchorsDirty = true;
+    void setMixTargets(const QList<double>& frames) {
+        m_mixTargets = frames;
+        m_cacheValid = false;
+    }
+
+    void setDownbeatFrame(double frame) {
+        m_downbeatFrame = frame;
+        m_anchorDirty = true;
         m_cacheValid = false;
     }
 #endif
@@ -67,9 +72,10 @@ class allshader::WaveformRenderBeat final
     };
     using Anchor = mixxx::waveform::beatgrid::Anchor;
     mixxx::waveform::beatgrid::Style m_gridStyle{mixxx::waveform::beatgrid::Style::Full};
-    QList<double> m_sectionFrames;
-    std::vector<Anchor> m_anchors;
-    bool m_anchorsDirty{true};
+    QList<double> m_mixTargets; // signed frame, positive IN and negative OUT
+    double m_downbeatFrame{0};
+    Anchor m_anchor{0, 1};
+    bool m_anchorDirty{true};
     // Keep the map alive while the iterator refers to its tempo markers.
     mixxx::BeatsPointer m_indexedBeats;
     std::optional<mixxx::Beats::ConstIterator> m_windowBeat;

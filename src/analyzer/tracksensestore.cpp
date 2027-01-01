@@ -86,6 +86,13 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
         mix.append(frame);
     }
     root[QStringLiteral("mix")] = mix;
+    QJsonArray alternatives;
+    for (int i = 0; i < 6; ++i) {
+        alternatives.append(result.vocalOutro[i]);
+        alternatives.append(result.peakEnd[i]);
+    }
+    root[QStringLiteral("alternatives")] = alternatives;
+    root[QStringLiteral("downbeat")] = result.downbeatFrame;
     root[QStringLiteral("sr")] = result.sampleRate;
     root[QStringLiteral("tf")] = result.totalFrames;
     root[QStringLiteral("bpm")] = result.bpm;
@@ -124,6 +131,14 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
                 cue.at(3).toInt(-1) >= 0 && cue.at(3).toInt() <= 0xffffff) {
             result.generatedCues.push_back({cue.at(0).toInt(), cue.at(1).toDouble(),
                     cue.at(2).toString(), static_cast<uint32_t>(cue.at(3).toInt())});
+        }
+    }
+    result.downbeatFrame = root.value(QStringLiteral("downbeat")).toDouble(-1);
+    const auto alternatives = root.value(QStringLiteral("alternatives")).toArray();
+    if (alternatives.size() == 12) {
+        for (int i = 0; i < 6; ++i) {
+            result.vocalOutro[i] = alternatives.at(2 * i).toDouble(-1);
+            result.peakEnd[i] = alternatives.at(2 * i + 1).toDouble(-1);
         }
     }
     const auto mix = root.value(QStringLiteral("mix")).toArray();

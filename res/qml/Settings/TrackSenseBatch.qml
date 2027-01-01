@@ -84,13 +84,42 @@ Category {
                         }
                     }
                 }
+                Repeater {
+                    model: 2
+                    delegate: RowLayout {
+                        id: strategy
+                        required property int index
+                        readonly property bool incoming: index === 0
+                        Layout.fillWidth: true
+                        Note { text: strategy.incoming ? "IN" : "OUT" }
+                        Repeater {
+                            model: strategy.incoming ? [qsTr("Smart"), qsTr("Vocal"), qsTr("Drop / Chorus")]
+                                                     : [qsTr("Smart"), qsTr("Outro"), qsTr("Vocal end")]
+                            delegate: ActionButton {
+                                required property int index
+                                required property string modelData
+                                Layout.preferredWidth: 1
+                                readonly property bool chosen: index === (strategy.incoming
+                                        ? Mixxx.Config.trackSenseMixInMode : Mixxx.Config.trackSenseMixOutMode)
+                                text: (chosen ? "✓  " : "") + modelData
+                                tint: chosen ? "#00765f" : "#303e50"
+                                onClicked: {
+                                    if (strategy.incoming)
+                                        Mixxx.Config.trackSenseMixInMode = index;
+                                    else
+                                        Mixxx.Config.trackSenseMixOutMode = index;
+                                }
+                            }
+                        }
+                    }
+                }
                 Toggle {
                     text: qsTr("Generate Mix Points on pads 13–16")
                     checked: Mixxx.Config.trackSenseMixEnabled
                     onToggled: Mixxx.Config.trackSenseMixEnabled = checked
                 }
                 Note {
-                    text: qsTr("Changes are saved immediately. For existing v6 or newer analyses, update only the mix pads below. Manual cues are kept.")
+                    text: qsTr("Scan outdated tracks for v8. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.")
                 }
                 ActionButton {
                     text: Mixxx.Config.trackSenseMixEnabled
@@ -106,7 +135,7 @@ Category {
                     text: qsTr("Waveform display")
                 }
                 Toggle {
-                    text: qsTr("Waveform flags")
+                    text: qsTr("Waveform flags and transition diamonds")
                     checked: Mixxx.Config.trackSenseMixFlags
                     onToggled: Mixxx.Config.trackSenseMixFlags = checked
                 }
@@ -116,7 +145,7 @@ Category {
                     onToggled: Mixxx.Config.trackSenseMixOverview = checked
                 }
                 Toggle {
-                    text: qsTr("Mix Out countdown")
+                    text: qsTr("Mix IN / OUT countdown to diamond")
                     checked: Mixxx.Config.trackSenseMixCountdown
                     onToggled: Mixxx.Config.trackSenseMixCountdown = checked
                 }
@@ -167,7 +196,7 @@ Category {
                     text: qsTr("Collection pre-analysis")
                 }
                 Note {
-                    text: qsTr("Calculate BPM, beatgrids and musical keys in the background. Use the Hot Cues tab to update TrackSense sections.")
+                    text: qsTr("Re-analyze beatgrids for adaptive tempo detection on live tracks. After it finishes, scan Hot Cues again to update sections and mix points.")
                 }
                 ActionButton {
                     tint: "#006658"
