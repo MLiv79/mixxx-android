@@ -11,6 +11,8 @@ Item {
     required property string group
     required property string key
     property string color: "white"
+    readonly property real lineCenter: markerLine.x + markerLine.width / 2
+    readonly property bool inTrack: control.value >= 0 && control.value <= 1
     // Minimum time in milliseconds between two moves of the marker, see
     // Mixxx.ControlProxy.updateInterval (0: every change of the control)
     property int updateInterval: 0

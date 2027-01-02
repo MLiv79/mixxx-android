@@ -460,11 +460,11 @@ Rectangle {
             color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
             border.color: (stageStyle.onyx ? stageStyle.edge : "#1a2232")
             border.width: 1
-            clip: true
 
             id: overviewFrame
             MixxxControls.WaveformOverview {
                 id: overview
+                playheadRise: root.ultraCompact ? 4 : 5
                 sectionsAtBottom: stageStyle.onyx
                 player: root.player
                 track: root.track

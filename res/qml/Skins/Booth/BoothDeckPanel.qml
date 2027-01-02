@@ -459,6 +459,7 @@ Rectangle {
 
     // ---- Overview of the whole track, with its cue points ----
     Skin.WaveformOverview {
+        playheadRise: trackSenseBar.visible ? 2 : 4
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 3
         anchors.left: parent.left

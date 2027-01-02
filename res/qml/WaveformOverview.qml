@@ -8,6 +8,7 @@ Item {
     id: root
 
     required property string group
+    property int playheadRise: 0
 
     states: [
         State {
@@ -118,6 +119,7 @@ Item {
         color: Theme.deckBackgroundColor
 
         MixxxControls.WaveformOverview {
+            playheadRise: root.playheadRise
             anchors.fill: parent
             channels: Mixxx.WaveformOverview.Channels.BothChannels
             minuteMarkers: Mixxx.Config.waveformOverviewMinuteMarkers

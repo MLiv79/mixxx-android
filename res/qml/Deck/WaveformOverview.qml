@@ -28,6 +28,7 @@ Rectangle {
             group: overview.group
         }
         Skin.WaveformOverview {
+            playheadRise: 2
             Layout.fillHeight: true
             Layout.fillWidth: true
             group: overview.group

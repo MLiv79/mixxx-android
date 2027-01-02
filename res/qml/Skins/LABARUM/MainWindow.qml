@@ -1269,9 +1269,8 @@ Item {
                                         color: (stageStyle.onyx ? stageStyle.panel : "#06090f")
                                         border.color: stageStyle.headerBorder
                                         border.width: 1
-                                        clip: true
-
                                         MixxxControls.WaveformOverview {
+                                            playheadRise: 4
                                             anchors.fill: parent
                                             anchors.margins: 1
                                             group: waveDeckStrip.modelData.group

@@ -486,9 +486,8 @@ Item {
                 color: "#05070a"
                 border.color: "#1e293b"
                 border.width: 1
-                clip: true
-
                 Skin.WaveformOverview {
+                    playheadRise: 4
                     anchors.fill: parent
                     anchors.margins: 1
                     group: card.group

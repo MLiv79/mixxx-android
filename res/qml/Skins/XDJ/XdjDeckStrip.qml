@@ -449,9 +449,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: "#000000"
-                clip: true
-
                 MixxxControls.WaveformOverview {
+                    playheadRise: 3
                     anchors.fill: parent
                     group: root.group
                     cueMarkerColor: "#eb870f"
