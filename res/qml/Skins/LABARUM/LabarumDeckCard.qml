@@ -256,12 +256,17 @@ Rectangle {
     function focusFx() {
         fxFocus.value = fxFocus.value === herculesFxUnit ? -herculesFxUnit : herculesFxUnit;
     }
+    Mixxx.ControlProxy { id: hardwareShift; group: root.group; key: "hercules_shift" }
+    function jumpSteps(dedicated, shifted) {
+        if (!dedicated) return [-16, -8, -4, -1, 1, 4, 8, 16];
+        return shifted ? [-16, 16, -32, 32, -64, 64, -128, 128] : [-1, 1, -2, 2, -4, 4, -8, 8];
+    }
     function syncPads() {
         const mode = Math.abs(hardwareMode.value);
         if (!herculesFxUnit || !mode)
             return;
-        // Slicer and pitch have no matching page in this skin.
-        const page = [-1, 0, 1, -1, 4, -1, 1, 5, 2][mode];
+        // Slicer has no matching page in this skin.
+        const page = [-1, 0, 1, -1, 4, 3, 1, 5, 2][mode];
         if (page >= 0)
             padMode = page;
         else if (padMode === 5)
@@ -318,10 +323,15 @@ Rectangle {
     Mixxx.ControlProxy { id: stem3Mute; group: `${root.group.substr(0, root.group.length - 1)}_Stem3]`; key: "mute" }
     Mixxx.ControlProxy { id: stem4Mute; group: `${root.group.substr(0, root.group.length - 1)}_Stem4]`; key: "mute" }
 
+    readonly property var stemMutes: [stem1Mute, stem2Mute, stem3Mute, stem4Mute].slice(0, stemCountControl.value)
+    function isSoloStem(targetIdx) {
+        return !!stemMutes[targetIdx] && !stemMutes[targetIdx].value
+            && stemMutes.every((c, idx) => idx === targetIdx || c.value > 0);
+    }
     function soloStemIndex(targetIdx) {
-        const ctrls = [stem1Mute, stem2Mute, stem3Mute, stem4Mute];
-        const alreadySolo = !ctrls[targetIdx].value
-            && ctrls.every((c, idx) => idx === targetIdx || c.value > 0);
+        const ctrls = stemMutes;
+        if (!ctrls[targetIdx]) return;
+        const alreadySolo = isSoloStem(targetIdx);
         for (let i = 0; i < ctrls.length; ++i) {
             ctrls[i].value = alreadySolo ? 0 : (i === targetIdx ? 0 : 1);
         }
@@ -1170,16 +1180,7 @@ Rectangle {
                 uniformCellWidths: true
 
                 Repeater {
-                    model: [
-                        { size: "16", dir: "backward", label: "< 16" },
-                        { size: "8", dir: "backward", label: "< 8" },
-                        { size: "4", dir: "backward", label: "< 4" },
-                        { size: "1", dir: "backward", label: "< 1" },
-                        { size: "1", dir: "forward", label: "1 >" },
-                        { size: "4", dir: "forward", label: "4 >" },
-                        { size: "8", dir: "forward", label: "8 >" },
-                        { size: "16", dir: "forward", label: "16 >" }
-                    ]
+                    model: root.jumpSteps(root.herculesFxUnit > 0, hardwareShift.value > 0)
 
                     LabarumButton {
                         id: jumpPad
@@ -1190,13 +1191,13 @@ Rectangle {
                         Layout.minimumWidth: 0
                         Layout.minimumHeight: 0
                         activeColor: stageStyle.loop
-                        text: modelData.label
+                        text: modelData < 0 ? "< " + Math.abs(modelData) : modelData + " >"
                         fontSize: root.phoneShort ? 9 : 10
 
                         Mixxx.ControlProxy {
                             id: jumpCtrl
                             group: root.group
-                            key: `beatjump_${jumpPad.modelData.size}_${jumpPad.modelData.dir}`
+                            key: `beatjump_${Math.abs(jumpPad.modelData)}_${jumpPad.modelData < 0 ? "backward" : "forward"}`
                         }
 
                         onClicked: {
@@ -1215,7 +1216,7 @@ Rectangle {
                 GridLayout {
                     visible: stemCountControl.value > 0
                     anchors.fill: parent
-                    columns: 2
+                    columns: root.herculesFxUnit ? 4 : 2
                     columnSpacing: 4
                     rowSpacing: 4
 
@@ -1231,6 +1232,9 @@ Rectangle {
                             readonly property string stemGroup: `${root.group.substr(0, root.group.length - 1)}_Stem${index + 1}]`
                             readonly property bool muted: stemMuteCtrl.value > 0
 
+                            Layout.column: root.herculesFxUnit ? (stemCountControl.value === 4 ? (index + 1) % 4 : index) : -1
+                            Layout.row: root.herculesFxUnit ? 0 : -1
+                            Layout.preferredWidth: 1
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
@@ -1248,7 +1252,39 @@ Rectangle {
                             Accessible.focused: activeFocus
                             Accessible.onPressAction: stemMuteCtrl.value = stemTile.muted ? 0 : 1
 
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 4
+                                visible: root.herculesFxUnit > 0
+                                LabarumButton {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.minimumWidth: 0
+                                    Layout.minimumHeight: 0
+                                    compact: true
+                                    active: !stemTile.muted
+                                    activeColor: stemTile.color
+                                    text: stemTile.label.toUpperCase()
+                                    fontSize: root.phoneShort ? 8 : 9
+                                    onClicked: stemMuteCtrl.value = stemTile.muted ? 0 : 1
+                                    onPressAndHold: root.soloStemIndex(stemTile.index)
+                                }
+                                LabarumButton {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.minimumWidth: 0
+                                    Layout.minimumHeight: 0
+                                    compact: true
+                                    active: root.isSoloStem(stemTile.index)
+                                    activeColor: stemTile.color
+                                    text: "SOLO"
+                                    fontSize: root.phoneShort ? 8 : 9
+                                    onClicked: root.soloStemIndex(stemTile.index)
+                                }
+                            }
+
                             Rectangle {
+                                visible: !root.herculesFxUnit
                                 anchors.fill: parent
                                 radius: 4
                                 color: stemTap.pressed ? "#2d3648" : (stemTile.muted ? "#10141c" : Qt.darker(stemTile.color, 2.2))

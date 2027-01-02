@@ -20,10 +20,66 @@ function body(source, marker) {
 const deck = fs.readFileSync("res/qml/Skins/LABARUM/LabarumDeckCard.qml", "utf8");
 const beat = fs.readFileSync("res/qml/Skins/LABARUM/LabarumBeatFx.qml", "utf8");
 const syncPads = body(deck, "function syncPads()");
-for (const mode of [7, -7, 1, 8]) {
+for (const mode of [7, -7, 1, 8, 5, -5]) {
     const page = {herculesFxUnit: 3, hardwareMode: {value: mode}, padMode: 4};
     vm.runInNewContext("(function() {" + syncPads + "})()", page);
-    assert.equal(page.padMode, mode === 1 ? 0 : mode === 8 ? 2 : 5);
+    assert.equal(page.padMode, mode === 1 ? 0 : mode === 8 ? 2 : Math.abs(mode) === 5 ? 3 : 5);
+}
+// Compare the skin's actual jump order with each XML-dispatched MIDI pad.
+const createController = require("./inpulse500_test_helpers.cjs");
+const jumpSteps = vm.runInNewContext("(function(dedicated, shifted) {" + body(deck, "function jumpSteps(") + "})");
+assert.deepEqual(Array.from(jumpSteps(false, false)), [-16, -8, -4, -1, 1, 4, 8, 16]);
+for (const count of [2, 4]) {
+    const {engine, button, send, leds, writes, dj} = createController(count);
+    for (let n = 1; n <= count; ++n) {
+        const side = n % 2 ? 1 : 2;
+        const group = `[Channel${n}]`;
+        const status = 0x95 + side;
+        const shift = down => send((down ? 0x90 : 0x93) + side, 4, down ? 127 : 0);
+        button(0x90, 0x13 + n);
+        shift(true);
+        button(0x90 + side, 0x13);
+        shift(false);
+        assert.equal(Math.abs(engine.getValue(group, "hercules_pad_mode")), 5);
+        assert.equal(leds.get(status * 256 + 0x40), 0);
+        const before = writes.length;
+        button(status, 0x40);
+        assert.equal(writes.length, before, "No action on an unseparated track");
+        engine.setValue(group, "stem_count", 4);
+        const stems = [4, 1, 2, 3].map(i => `[Channel${n}_Stem${i}]`);
+        const mutes = () => stems.map(g => engine.getValue(g, "mute"));
+        for (let i = 0; i < 4; ++i) {
+            button(status, 0x40 + i);
+            assert.deepEqual(mutes(), stems.map((_, j) => Number(j === i)));
+            engine.setValue(stems[i], "mute", 0);
+            assert.equal(leds.get(status * 256 + 0x40 + i), 127);
+            button(status, 0x44 + i);
+            assert.deepEqual(mutes(), stems.map((_, j) => Number(j !== i)));
+            assert.equal(leds.get(status * 256 + 0x44 + i), 0x5C);
+            button(status, 0x44 + i);
+            assert.deepEqual(mutes(), [0, 0, 0, 0]);
+        }
+        shift(true);
+        button(status, 0x49);
+        assert.equal(engine.getValue(group, "pitch_down"), 1);
+        assert.deepEqual(mutes(), [0, 0, 0, 0]);
+        button(0x90 + side, 0x16);
+        assert.equal(Math.abs(engine.getValue(group, "hercules_pad_mode")), 8);
+        for (const shifted of [true, false]) {
+            if (!shifted) shift(false);
+            const held = engine.getValue(group, "hercules_shift");
+            assert.equal(held, Number(shifted));
+            const steps = jumpSteps(true, held);
+            for (let i = 0; i < 8; ++i) {
+                const step = steps[i];
+                assert.equal(step, (i % 2 ? 1 : -1) * (shifted ? 16 : 1) * 2 ** Math.floor(i / 2));
+                button(status, (shifted ? 0x78 : 0x70) + i);
+                const key = `beatjump_${Math.abs(step)}_${step < 0 ? "backward" : "forward"}`;
+                assert.equal(engine.getValue(group, key), true, group + key);
+            }
+        }
+    }
+    dj.shutdown();
 }
 const knob = fs.readFileSync("res/qml/Skins/LABARUM/LabarumKnob.qml", "utf8");
 const positionBody = body(knob, "function setPosition(");
@@ -111,4 +167,4 @@ assert.equal(existing.slot2EnableCtrl.value, 1);
 // Check every slot binding follows the chosen deck, including effect parameters.
 assert.ok(!/group:\s*["`]\[EffectRack1_EffectUnit1/.test(beat));
 assert.ok(deck.includes("getEffectSlot(root.padFxUnit, modelData)"));
-console.log("Inpulse 500: actual PADFX/BEAT FX action bodies and deck-specific bindings passed (no Qt render).");
+console.log("Inpulse 500: STEM, JUMP, actual PADFX/BEAT FX action bodies and deck-specific bindings passed (no Qt render).");

@@ -104,6 +104,8 @@ BaseTrackPlayerImpl::BaseTrackPlayerImpl(
             ConfigKey(getGroup(), "hercules_fx_unit"));
     m_pHerculesPadMode = std::make_unique<ControlObject>(
             ConfigKey(getGroup(), "hercules_pad_mode"));
+    m_pHerculesShift = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_shift"));
     m_pHerculesFxSide = std::make_unique<ControlObject>(
             ConfigKey(getGroup(), "hercules_fx_side"));
     m_pHerculesFxFocus = std::make_unique<ControlObject>(

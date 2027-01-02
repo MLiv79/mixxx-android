@@ -1250,8 +1250,8 @@
             <!--Pad MODE 5 - 0x40 to 0x47-->
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchDownTone.input</key>
-                <description>Pitch down - tone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x40</midino>
                 <options>
@@ -1260,8 +1260,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchDownSemiTone.input</key>
-                <description>Pitch down - semitone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x41</midino>
                 <options>
@@ -1270,8 +1270,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchUpSemiTone.input</key>
-                <description>Pitch up - semitone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x42</midino>
                 <options>
@@ -1280,8 +1280,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchUpTone.input</key>
-                <description>Pitch up - tone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x43</midino>
                 <options>
@@ -1290,8 +1290,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchSliderIncrease.input</key>
-                <description>Pitch slider increase resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x46</midino>
                 <options>
@@ -1300,8 +1300,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchSliderDecrease.input</key>
-                <description>Pitch slider Decrease resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x45</midino>
                 <options>
@@ -1310,8 +1310,8 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.deckA.pitchSliderReset.input</key>
-                <description>Pitch slider Reset resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x96</status>
                 <midino>0x44</midino>
                 <options>
@@ -2389,8 +2389,8 @@
             <!-- Personalized Pad -->
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchUpSemiTone.input</key>
-                <description>Pitch up - semitone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x42</midino>
                 <options>
@@ -2399,8 +2399,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchDownSemiTone.input</key>
-                <description>Pitch down - semitone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x41</midino>
                 <options>
@@ -2409,8 +2409,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchUpTone.input</key>
-                <description>Pitch up - tone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x43</midino>
                 <options>
@@ -2419,8 +2419,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchDownTone.input</key>
-                <description>Pitch down - tone</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x40</midino>
                 <options>
@@ -2429,8 +2429,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchSliderIncrease.input</key>
-                <description>Pitch slider increase resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x46</midino>
                 <options>
@@ -2439,8 +2439,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchSliderDecrease.input</key>
-                <description>Pitch slider Decrease resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x45</midino>
                 <options>
@@ -2449,8 +2449,8 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.deckB.pitchSliderReset.input</key>
-                <description>Pitch slider Reset resolution</description>
+                <key>DJCi500.stemPad</key>
+                <description>Stem mute / solo</description>
                 <status>0x97</status>
                 <midino>0x44</midino>
                 <options>
@@ -3097,7 +3097,7 @@
             </control>
             <control>
                 <group>[Channel1]</group>
-                <key>DJCi500.resetPitch</key>
+                <key>DJCi500.stemPad</key>
                 <status>0x96</status>
                 <midino>0x47</midino>
                 <options><script-binding/></options>
@@ -3272,7 +3272,7 @@
             </control>
             <control>
                 <group>[Channel2]</group>
-                <key>DJCi500.resetPitch</key>
+                <key>DJCi500.stemPad</key>
                 <status>0x97</status>
                 <midino>0x47</midino>
                 <options><script-binding/></options>

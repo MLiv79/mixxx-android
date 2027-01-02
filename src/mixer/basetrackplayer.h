@@ -210,6 +210,7 @@ class BaseTrackPlayerImpl : public BaseTrackPlayer {
     std::unique_ptr<ControlObject> m_pHerculesControlled;
     std::unique_ptr<ControlObject> m_pHerculesFxUnit;
     std::unique_ptr<ControlObject> m_pHerculesPadMode;
+    std::unique_ptr<ControlObject> m_pHerculesShift;
     std::unique_ptr<ControlObject> m_pHerculesFxSide;
     std::unique_ptr<ControlObject> m_pHerculesFxFocus;
 

@@ -220,7 +220,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             } else {
                 deckData.unshift();
             }
-
+            engine.setValue(deckData.currentDeck, "hercules_shift", deckData.isShifted ? 1 : 0);
         },
     });
 
@@ -635,9 +635,9 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
         });
     };
 
-    // Pitch buttons (PAD Mode 5)
+    // Pitch buttons (SHIFT + pads in Mode 5)
     this.pitchDownTone = new components.Button({
-        midi: [0x95 + midiChannel, 0x40],
+        midi: [0x95 + midiChannel, 0x48],
         on: pairColorsOn[0],
         off: pairColorsOff[0],
         input: function(channel, control, value, status, _group) {
@@ -652,7 +652,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchDownSemiTone = new components.Button({
-        midi: [0x95 + midiChannel, 0x41],
+        midi: [0x95 + midiChannel, 0x49],
         on: pairColorsOn[1],
         off: pairColorsOff[1],
         input: function(channel, control, value, status, _group) {
@@ -666,7 +666,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchUpSemiTone = new components.Button({
-        midi: [0x95 + midiChannel, 0x42],
+        midi: [0x95 + midiChannel, 0x4A],
         on: pairColorsOn[6],
         off: pairColorsOff[6],
         input: function(channel, control, value, status, _group) {
@@ -680,7 +680,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchUpTone = new components.Button({
-        midi: [0x95 + midiChannel, 0x43],
+        midi: [0x95 + midiChannel, 0x4B],
         on: pairColorsOn[6],
         off: pairColorsOff[6],
         input: function(channel, control, value, status, _group) {
@@ -695,7 +695,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchSliderIncrease = new components.Button({
-        midi: [0x95 + midiChannel, 0x46],
+        midi: [0x95 + midiChannel, 0x4E],
         on: 0x63,
         off: 0x42,
         input: function(channel, control, value, status, _group) {
@@ -713,7 +713,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchSliderDecrease = new components.Button({
-        midi: [0x95 + midiChannel, 0x45],
+        midi: [0x95 + midiChannel, 0x4D],
         on: pairColorsOn[3],
         off: pairColorsOff[3],
         input: function(channel, control, value, status, _group) {
@@ -731,7 +731,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     });
 
     this.pitchSliderReset = new components.Button({
-        midi: [0x95 + midiChannel, 0x44],
+        midi: [0x95 + midiChannel, 0x4C],
         on: pairColorsOn[6],
         off: pairColorsOff[6],
         input: function(channel, control, value, status, _group) {
@@ -1028,14 +1028,16 @@ DJCi500.init = function() {
 
     // Turn on lights:
     for (let i = 0; i < 2; i++) {
-        // PAD 5 Key and tempo range controls
-        midi.sendShortMsg(0x96+i, 0x40, 0x12);
-        midi.sendShortMsg(0x96+i, 0x41, 0x12);
-        midi.sendShortMsg(0x96+i, 0x42, 0x40);
-        midi.sendShortMsg(0x96+i, 0x43, 0x40);
-        midi.sendShortMsg(0x96+i, 0x44, 0x40);
-        midi.sendShortMsg(0x96+i, 0x45, 0x02);
-        midi.sendShortMsg(0x96+i, 0x46, 0x42);
+        // SHIFT + Mode 5: key and tempo range controls
+        midi.sendShortMsg(0x96+i, 0x48, 0x12);
+        midi.sendShortMsg(0x96+i, 0x49, 0x12);
+        midi.sendShortMsg(0x96+i, 0x4A, 0x40);
+        midi.sendShortMsg(0x96+i, 0x4B, 0x40);
+        midi.sendShortMsg(0x96+i, 0x4C, 0x40);
+        midi.sendShortMsg(0x96+i, 0x4D, 0x02);
+        midi.sendShortMsg(0x96+i, 0x4E, 0x42);
+
+        midi.sendShortMsg(0x96+i, 0x4F, 0x12);
 
         // PAD 8 Beatjump leds
         midi.sendShortMsg(0x96+i, 0x70, pairColorsOff[0]);
@@ -1220,6 +1222,43 @@ DJCi500.holdMode = function(channel, control, value) {
         if (control === 0x40) {
             engine.setValue(deck.currentDeck, "tracksense_bank", 1);
         }
+    }
+};
+
+// Mixxx separation writes Drums, Bass, Other, Vocals. Put vocals first
+// for four stems, and keep the native order for shorter tracks.
+DJCi500.stemGroups = function(group) {
+    const count = Math.min(4, engine.getValue(group, "stem_count"));
+    const order = count === 4 ? [4, 1, 2, 3] : [1, 2, 3].slice(0, count);
+    return order.map(i => group.slice(0, -1) + "_Stem" + i + "]");
+};
+
+DJCi500.stemPad = function(channel, control, value) {
+    if (!value) {
+        return;
+    }
+    const deck = channel === 6 ? DJCi500.deckA : DJCi500.deckB;
+    const groups = DJCi500.stemGroups(deck.currentDeck);
+    const target = groups[control % 4];
+    if (!target) {
+        return;
+    }
+    if (control < 0x44) {
+        script.toggleControl(target, "mute");
+    } else {
+        const solo = groups.every(group => !!engine.getValue(group, "mute") === (group !== target));
+        groups.forEach(group => engine.setValue(group, "mute", solo || group === target ? 0 : 1));
+    }
+};
+
+DJCi500.refreshStems = function(deck) {
+    const groups = DJCi500.stemGroups(deck.currentDeck);
+    const playing = groups.map(group => !engine.getValue(group, "mute"));
+    const solo = playing.filter(Boolean).length === 1;
+    for (let i = 0; i < 4; ++i) {
+        const status = 0x95 + deck.side;
+        midi.sendShortMsg(status, 0x40 + i, playing[i] ? 0x7F : groups[i] ? 0x12 : 0);
+        midi.sendShortMsg(status, 0x44 + i, playing[i] && solo ? 0x5C : groups[i] ? 0x30 : 0);
     }
 };
 
@@ -1525,6 +1564,7 @@ DJCi500.Deck.prototype.setCurrentDeck = function(group) {
             }
         });
         engine.setValue(previous, "hercules_controlled", 0);
+        engine.setValue(previous, "hercules_shift", 0);
     }
     if (this.bankConnection) {
         this.bankConnection.disconnect();
@@ -1540,6 +1580,21 @@ DJCi500.Deck.prototype.setCurrentDeck = function(group) {
     this.bankConnection = engine.makeConnection(group, "tracksense_bank",
         value => this.setHotcueBank(value));
     this.bankConnection.trigger();
+    engine.setValue(group, "hercules_shift", this.isShifted ? 1 : 0);
+    (this.stemConnections || []).forEach(connection => connection.disconnect());
+    const refresh = () => DJCi500.refreshStems(this);
+    const stemCount = engine.makeConnection(group, "stem_count", refresh);
+    this.stemConnections = [];
+    if (stemCount) {
+        this.stemConnections.push(stemCount);
+        for (let i = 1; i <= 4; ++i) {
+            const mute = engine.makeConnection(group.slice(0, -1) + "_Stem" + i + "]", "mute", refresh);
+            if (mute) {
+                this.stemConnections.push(mute);
+            }
+        }
+        refresh();
+    }
     if (DJCi500.slicers[group]) {
         DJCi500.selectSlicer(group, this.padMode === 3);
     }
@@ -1852,6 +1907,9 @@ DJCi500.shutdown = function() {
     DJCi500.fxConfigured.clear();
     DJCi500.fxRouteConnections.clear();
     for (const deck of [DJCi500.deckA, DJCi500.deckB]) {
+        if (deck && deck.stemConnections) {
+            deck.stemConnections.forEach(connection => connection.disconnect());
+        }
         if (deck && deck.bankConnection) {
             deck.bankConnection.disconnect();
         }
@@ -1860,6 +1918,7 @@ DJCi500.shutdown = function() {
         engine.setValue(`[Channel${number}]`, "hercules_controlled", 0);
         engine.setValue(`[Channel${number}]`, "hercules_fx_unit", 0);
         engine.setValue(`[Channel${number}]`, "hercules_pad_mode", 0);
+        engine.setValue(`[Channel${number}]`, "hercules_shift", 0);
         engine.setValue(`[Channel${number}]`, "hercules_fx_focus", 0);
     }
     for (const state of Object.values(DJCi500.slicers)) {
