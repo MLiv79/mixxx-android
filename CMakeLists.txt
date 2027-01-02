@@ -2548,6 +2548,11 @@ if(QT6)
     # desktop QWidget skins (Android only loads QML skins), desktop keyboard
     # presets, TypeScript IDE definitions, and desktop packaging assets.
     set(ANDROID_ASSETS_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-build/assets")
+    # androiddeployqt replaces this tree if the package template supplies
+    # its own assets directory. All application assets belong under res/.
+    if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/packaging/android/assets")
+      message(FATAL_ERROR "Move packaging/android/assets contents to res/ before building Android")
+    endif()
     file(
       GLOB ANDROID_UNUSED_ASSETS
       RELATIVE "${CMAKE_SOURCE_DIR}/res"

@@ -7,6 +7,12 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ## Modifiche integrate
 
+### Pacchetto Android
+
+- La licenza di Demucs.cpp viene inclusa da `res/licenses` per preservare le
+  risorse di avvio. GitHub Actions verifica la presenza del QML principale,
+  dello schema e delle altre risorse essenziali prima di pubblicare l'APK.
+
 ### Separazione degli stem
 
 - **Demucs.cpp** — Separazione nativa in quattro stem con pesi FP16 scaricabili

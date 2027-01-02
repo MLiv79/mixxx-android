@@ -973,6 +973,7 @@ jobs:
             fi
           done
           test -s "$apk"
+          python3 tools/check_android_assets.py "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep "^package: name='org\.mixxx\.db' " "$RUNNER_TEMP/badging"
           grep -F "versionName='$MIXXX_DB_VERSION'" "$RUNNER_TEMP/badging"
