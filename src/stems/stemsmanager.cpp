@@ -1,5 +1,6 @@
 #include "stems/stemsmanager.h"
 
+#include <algorithm>
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -198,7 +199,16 @@ void StemsManager::cancel(const QString& location) {
     }
     saveQueue();
     emit jobsChanged();
+    resetPauseIfEmpty();
     updateService();
+}
+
+void StemsManager::resetPauseIfEmpty() {
+    if (m_userPaused && std::none_of(m_jobs.cbegin(), m_jobs.cend(), [](const Job& job) {
+            return job.state == JobState::Running || job.state == JobState::Queued;
+        })) {
+        setPaused(false);
+    }
 }
 
 void StemsManager::cancelAll() {
@@ -212,6 +222,7 @@ void StemsManager::cancelAll() {
     }
     saveQueue();
     emit jobsChanged();
+    resetPauseIfEmpty();
     updateService();
 }
 
@@ -256,13 +267,19 @@ void StemsManager::startNextJob() {
         m_jobTimer.start();
         const int bitrate = bitrateKbps(m_pConfig->getValue(kFileSizeKey, QStringLiteral("normal")));
         kLogger.info() << "Separating" << job.location << "with" << modelName(job.model);
-        QMetaObject::invokeMethod(m_pWorker,
-                "run",
-                Qt::QueuedConnection,
-                Q_ARG(QString, job.location),
-                Q_ARG(int, static_cast<int>(job.model)),
-                Q_ARG(int, bitrate),
-                Q_ARG(int, threadsForJob()));
+        const bool dispatched = QMetaObject::invokeMethod(m_pWorker,
+                [worker = m_pWorker, location = job.location, model = job.model,
+                        bitrate, threads = threadsForJob()] {
+                    worker->run(location, static_cast<int>(model), bitrate, threads);
+                }, Qt::QueuedConnection);
+        if (!dispatched) {
+            kLogger.warning() << "Could not dispatch stem separation";
+            job.state = JobState::Failed;
+            job.error = QStringLiteral("runtime");
+            m_runningLocation.clear();
+            saveQueue();
+            continue;
+        }
         break;
     }
     emit jobsChanged();
@@ -274,6 +291,9 @@ void StemsManager::slotProgress(
         const QString& location, StemsWorker::Stage stage, double fraction) {
     if (location != m_runningLocation) {
         return;
+    }
+    if (m_stage != stage) {
+        kLogger.info() << "Stem separation stage" << static_cast<int>(stage);
     }
     m_stage = stage;
     // Decoding takes about a tenth of the time
@@ -339,6 +359,7 @@ void StemsManager::updateHold() {
         m_holdTimer.stop();
     }
     if (hold != m_hold) {
+        kLogger.info() << "Stem queue hold" << static_cast<int>(hold);
         m_hold = hold;
         emit holdChanged();
         updateService();

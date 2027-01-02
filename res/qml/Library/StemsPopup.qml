@@ -24,6 +24,9 @@ Popup {
     // Free memory of the device when the popup opened, in MB
     property int freeMemoryMb: -1
 
+    readonly property var trackJob: !allTracks && visible ? StemsText.jobFor(Mixxx.Stems, trackUrl) : null
+    readonly property bool pending: !!trackJob && (trackJob.state === "queued" || trackJob.state === "running")
+    readonly property bool canResume: pending && Mixxx.Stems.hold === "paused"
     readonly property bool trackHasStems: !allTracks && Mixxx.Stems.jobs && Mixxx.Stems.hasStems(trackUrl)
     readonly property int stemTracks: allTracks ? stats.withStems : (trackHasStems ? 1 : 0)
     readonly property int tracksToSeparate: {
@@ -70,7 +73,7 @@ Popup {
                 ? Mixxx.Stems.separateList(trackList, model, replace)
                 : Mixxx.Stems.separateTrack(trackUrl, model, replace);
         if (added === 0) {
-            message = qsTr("Nothing to separate: the tracks are already in the queue or can't be read.");
+            message = allTracks ? qsTr("Nothing to separate: the tracks are already in the queue or can't be read.") : StemsText.errorText("decode");
             return;
         }
         message = qsTr("%n track(s) added to the queue. Follow the progress in the top bar (🎚) or in Settings → Stems.", "", added);
@@ -200,7 +203,8 @@ Popup {
                     name: "demucscpp"
                     installed: Mixxx.Stems.demucsCppInstalled
                     summary: "HTDemucs v4"
-                    ranges: "FP16 · CPU"
+                    ranges: root.freeMemoryMb < 0 ? "FP16 · CPU"
+                            : qsTr("Available RAM: %1 MiB").arg(root.freeMemoryMb)
                 }
                 ModelChoice {
                     name: "htdemucs"
@@ -282,11 +286,11 @@ Popup {
 
             Text {
                 Layout.fillWidth: true
-                visible: root.message !== ""
+                visible: root.pending || root.message !== "" || (root.trackJob !== null && root.trackJob.state === "failed")
                 wrapMode: Text.WordWrap
-                color: "#81c784"
+                color: root.pending ? "#ffca62" : root.trackJob && root.trackJob.state === "failed" ? "#ef9a9a" : "#81c784"
                 font.pixelSize: 12
-                text: root.message
+                text: root.pending || !root.message ? StemsText.jobStatus(Mixxx.Stems, root.trackJob) : root.message
             }
 
             RowLayout {
@@ -329,13 +333,13 @@ Popup {
                 Skin.Button {
                     implicitWidth: 170
                     implicitHeight: 38
-                    enabled: root.modelInstalled && root.tracksToSeparate > 0 && !closeTimer.running
+                    enabled: root.canResume || (!root.pending && root.modelInstalled && root.tracksToSeparate > 0 && !closeTimer.running)
                     activeColor: "#ffffff"
                     backgroundColor: enabled ? "#1e5f3a" : "#262930"
                     normalColor: enabled ? "#ffffff" : "#78909c"
                     font.bold: true
-                    text: root.allTracks ? qsTr("🎚 SEPARATE %1").arg(root.tracksToSeparate) : qsTr("🎚 SEPARATE")
-                    onClicked: root.separate()
+                    text: root.canResume ? qsTranslate("StemsQueue", "▶ RESUME") : root.pending ? qsTranslate("StemsQueue", "Queued") : root.allTracks ? qsTr("🎚 SEPARATE %1").arg(root.tracksToSeparate) : qsTr("🎚 SEPARATE")
+                    onClicked: root.canResume ? Mixxx.Stems.resume() : root.separate()
                 }
             }
         }

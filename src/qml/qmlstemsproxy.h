@@ -90,6 +90,7 @@ class QmlStemsProxy : public QObject {
     Q_INVOKABLE void cancelDownload();
     Q_INVOKABLE void removeModel(const QString& model);
 
+    Q_INVOKABLE QString jobLocation(const QVariant& track) const;
     Q_INVOKABLE bool hasStems(const QVariant& track) const;
     /// Number of tracks of a list and how many have stems:
     /// {total, withStems}

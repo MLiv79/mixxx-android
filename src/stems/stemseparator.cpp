@@ -4,7 +4,9 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
+#include <QCoreApplication>
 #include <QFile>
+#include <QJniObject>
 #include <thread>
 #include <vector>
 
@@ -48,7 +50,9 @@ int readMemInfoMb(const QByteArray& key) {
         if (line.startsWith(key)) {
             const QList<QByteArray> parts = line.simplified().split(' ');
             if (parts.size() >= 2) {
-                return static_cast<int>(parts[1].toLongLong() / 1024);
+                bool valid = false;
+                const auto kib = parts[1].toLongLong(&valid);
+                return valid && kib >= 0 ? static_cast<int>(kib / 1024) : -1;
             }
         }
     }
@@ -127,12 +131,27 @@ Ort::SessionOptions StemSeparator::sessionOptions(const Options& options) {
     return sessionOptions;
 }
 
+static int systemMemoryMb(bool total) {
+    const int value = readMemInfoMb(total ? QByteArrayLiteral("MemTotal:")
+                                          : QByteArrayLiteral("MemAvailable:"));
+    if (value >= 0) {
+        return value;
+    }
+    const auto context = QNativeInterface::QAndroidApplication::context();
+    if (!context.isValid()) {
+        return -1;
+    }
+    return QJniObject::callStaticMethod<jint>("org/mixxx/StemsService",
+            "memoryMiB", "(Landroid/content/Context;Z)I",
+            context.object<jobject>(), static_cast<jboolean>(total));
+}
+
 int availableMemoryMb() {
-    return readMemInfoMb(QByteArrayLiteral("MemAvailable:"));
+    return systemMemoryMb(false);
 }
 
 int totalMemoryMb() {
-    return readMemInfoMb(QByteArrayLiteral("MemTotal:"));
+    return systemMemoryMb(true);
 }
 
 } // namespace stems

@@ -21,7 +21,11 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
   lascia invariata la coda.
 - **Memoria** — Demucs.cpp elabora le convoluzioni trasposte a blocchi.
   Demucs.cpp e HTDemucs ONNX controllano la RAM disponibile prima di caricare
-  il modello, anche durante la misurazione delle prestazioni.
+  il modello, anche durante la misurazione delle prestazioni. Se la lettura
+  diretta fallisce, Mixxx interroga Android. Gli avvisi distinguono la RAM
+  insufficiente da una misura non disponibile e dagli errori di elaborazione.
+- **Coda** — Stage e libreria mostrano lo stato del singolo brano e consentono
+  di riprendere la coda in pausa. Annullando l'ultimo lavoro si azzera la pausa.
 
 ### Skin Android
 

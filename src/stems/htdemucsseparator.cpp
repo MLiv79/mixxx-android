@@ -28,13 +28,22 @@ const QString kOptimizedModelFile = QStringLiteral("htdemucs.optimized.onnx");
 const char* const kInputName = "mix";
 const char* const kOutputName = "stems";
 
+bool checkMemory(int minimum, QString* error) {
+    const int available = availableMemoryMb();
+    if (available >= minimum) {
+        return true;
+    }
+    *error = available < 0 ? QStringLiteral("ram-unknown")
+                           : QStringLiteral("ram:%1:%2").arg(available).arg(minimum);
+    kLogger.warning() << "Stem memory check failed" << *error;
+    return false;
+}
+
 } // namespace
 
 bool HTDemucsSeparator::load(const QString& modelDir, const Options& options) {
     const QDir dir(modelDir);
-    const int available = availableMemoryMb();
-    if (available < (m_native ? 1500 : 2800)) {
-        m_error = QStringLiteral("Low memory");
+    if (!checkMemory(m_native ? 1500 : 2800, &m_error)) {
         return false;
     }
     if (m_native) {
@@ -112,8 +121,7 @@ bool HTDemucsSeparator::separate(const float* pStereo,
     std::array<std::vector<float>, kStemCount> emitBuffers;
 
     for (SINT segment = 0; segment < segments; ++segment) {
-        if (availableMemoryMb() >= 0 && availableMemoryMb() < kMinAvailableMemoryMb) {
-            m_error = QStringLiteral("Low memory");
+        if (!checkMemory(kMinAvailableMemoryMb, &m_error)) {
             return false;
         }
         const SINT offset = segment * kStride;
@@ -129,8 +137,7 @@ bool HTDemucsSeparator::separate(const float* pStereo,
         }
         if (m_native) {
             const bool ok = m_native->run(input.data(), output.data(), [&](double fraction) {
-                if (availableMemoryMb() < kMinAvailableMemoryMb) {
-                    m_error = QStringLiteral("Low memory");
+                if (!checkMemory(kMinAvailableMemoryMb, &m_error)) {
                     return false;
                 }
                 return !progress || progress((segment + fraction) / segments);

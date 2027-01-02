@@ -9,6 +9,7 @@
 #include <QThread>
 #include <cmath>
 #include <exception>
+#include <new>
 #include <random>
 
 #include "moc_stemsworker.cpp"
@@ -33,6 +34,13 @@ namespace stems {
 namespace {
 
 const Logger kLogger("StemsWorker");
+
+QString separatorError(const QString& detail) {
+    if (detail.startsWith(QStringLiteral("ram:")) || detail == QStringLiteral("ram-unknown")) {
+        return detail;
+    }
+    return detail == QStringLiteral("Low memory") ? QStringLiteral("memory") : QStringLiteral("model");
+}
 
 // Separating takes the memory of the whole decoded track
 constexpr double kMaxTrackMinutes = 20.0;
@@ -101,6 +109,7 @@ bool StemsWorker::waitWhileHeld() {
 
 void StemsWorker::run(const QString& location, int model, int bitrateKbps, int threads) {
     lowerThreadPriority();
+    kLogger.info() << "Stem worker started" << model;
     m_canceled = false;
     Job job;
     job.location = location;
@@ -111,9 +120,12 @@ void StemsWorker::run(const QString& location, int model, int bitrateKbps, int t
     QString error;
     try {
         error = separate(job, &stemFile);
+    } catch (const std::bad_alloc& e) {
+        kLogger.warning() << "Stem allocation failed" << e.what();
+        error = QStringLiteral("memory");
     } catch (const std::exception& e) {
         kLogger.warning() << "Separation failed" << e.what();
-        error = QStringLiteral("memory");
+        error = QStringLiteral("processing");
     }
     if (!error.isEmpty()) {
         stemFile.clear();
@@ -222,11 +234,8 @@ QString StemsWorker::separate(const Job& job, QString* pStemFile) {
     StemSeparator::Options options;
     options.threads = job.threads;
     if (!pSeparator->load(StemModels::modelDir(job.model), options)) {
-        if (pSeparator->error() == QStringLiteral("Low memory")) {
-            return QStringLiteral("memory");
-        }
         kLogger.warning() << "Unable to load the model" << pSeparator->error();
-        return QStringLiteral("model");
+        return separatorError(pSeparator->error());
     }
 
     // Next to the track if its folder can be written, otherwise in the
@@ -317,8 +326,7 @@ QString StemsWorker::separate(const Job& job, QString* pStemFile) {
             return QStringLiteral("write");
         }
         kLogger.warning() << "Unable to separate" << job.location << pSeparator->error();
-        return pSeparator->error() == QStringLiteral("Low memory") ? QStringLiteral("memory")
-                                                                   : QStringLiteral("model");
+        return separatorError(pSeparator->error());
     }
     pSeparator.reset();
     const qint64 separateMs = stageTimer.restart();
@@ -385,8 +393,7 @@ void StemsWorker::benchmark(int model, int threads) {
         StemSeparator::Options options;
         options.threads = threads;
         if (!pSeparator->load(StemModels::modelDir(static_cast<Model>(model)), options)) {
-            emit benchmarkFinished(model, 0.0, pSeparator->error() == QStringLiteral("Low memory")
-                    ? QStringLiteral("memory") : QStringLiteral("model"));
+            emit benchmarkFinished(model, 0.0, separatorError(pSeparator->error()));
             return;
         }
         // Noise with a beat: the speed doesn't depend on the music
@@ -411,16 +418,17 @@ void StemsWorker::benchmark(int model, int threads) {
         if (!done) {
             emit benchmarkFinished(model,
                     0.0,
-                    m_canceled ? QStringLiteral("canceled") :
-                            pSeparator->error() == QStringLiteral("Low memory")
-                            ? QStringLiteral("memory") : QStringLiteral("model"));
+                    m_canceled ? QStringLiteral("canceled") : separatorError(pSeparator->error()));
             return;
         }
         const double seconds = std::max(0.001, timer.elapsed() / 1000.0);
         emit benchmarkFinished(model, static_cast<double>(kFrames) / kModelSampleRate / seconds, QString());
+    } catch (const std::bad_alloc& e) {
+        kLogger.warning() << "Benchmark allocation failed" << e.what();
+        emit benchmarkFinished(model, 0.0, QStringLiteral("memory"));
     } catch (const std::exception& e) {
         kLogger.warning() << "Benchmark failed" << e.what();
-        emit benchmarkFinished(model, 0.0, QStringLiteral("memory"));
+        emit benchmarkFinished(model, 0.0, QStringLiteral("processing"));
     }
 }
 

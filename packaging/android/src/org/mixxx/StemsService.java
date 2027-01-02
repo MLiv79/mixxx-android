@@ -2,6 +2,7 @@ package org.mixxx;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -32,6 +33,22 @@ public class StemsService extends Service {
     private static final long WAKE_LOCK_TIMEOUT_MILLIS = 2 * 60 * 60 * 1000L;
 
     private PowerManager.WakeLock mWakeLock;
+
+    // Fallback on devices that restrict reading /proc/meminfo.
+    public static int memoryMiB(Context context, boolean total) {
+        try {
+            ActivityManager manager = context.getSystemService(ActivityManager.class);
+            if (manager == null) {
+                return -1;
+            }
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            return (int) ((total ? info.totalMem : info.availMem) / (1024 * 1024));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot read system memory", e);
+            return -1;
+        }
+    }
 
     /// Starts the service, or updates its notification
     public static void start(Context context, String title, String text) {

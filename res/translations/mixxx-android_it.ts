@@ -4328,6 +4328,7 @@ Operazione annullata per evitare incoerenze nella libreria</translation>
     </context>
     <context>
         <name>StemsPopup</name>
+        <message><source>Available RAM: %1 MiB</source><translation>RAM disponibile %1 MiB</translation></message>
         <message>
             <source>Nothing to separate: the tracks are already in the queue or can't be read.</source>
             <translation>Nulla da separare: le tracce sono già in coda o non possono essere lette.</translation>
@@ -4455,6 +4456,7 @@ Operazione annullata per evitare incoerenze nella libreria</translation>
     </context>
     <context>
         <name>StemsQueue</name>
+        <message><source>Queued</source><translation>In coda</translation></message>
         <message>
             <source>Reading the audio</source>
             <translation>Lettura dell'audio</translation>
@@ -6005,6 +6007,9 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
     </context>
     <context>
         <name>stems</name>
+        <message><source>Available RAM: %1 MiB. Required: %2 MiB.</source><translation>RAM disponibile %1 MiB. Richiesti %2 MiB.</translation></message>
+        <message><source>Cannot measure available RAM. Separation stopped.</source><translation>RAM disponibile non rilevabile. Separazione interrotta.</translation></message>
+        <message><source>Separation failed. See mixxx.log for details.</source><translation>Separazione non riuscita. Dettagli in mixxx.log.</translation></message>
         <message>
             <source>Canceled</source>
             <translation>Annullata</translation>

@@ -14,19 +14,6 @@ ColumnLayout {
     readonly property var jobs: Mixxx.Stems.jobs
     readonly property bool hasFinished: jobs.some(job => job.state === "done" || job.state === "failed")
 
-    function stageText() {
-        switch (Mixxx.Stems.stage) {
-        case "decoding":
-            return qsTr("Reading the audio");
-        case "loading":
-            return qsTr("Loading the model");
-        case "saving":
-            return qsTr("Saving");
-        default:
-            return qsTr("Separating");
-        }
-    }
-
     function holdText() {
         switch (Mixxx.Stems.hold) {
         case "paused":
@@ -165,23 +152,10 @@ ColumnLayout {
                         font.pixelSize: 10
                         elide: Text.ElideRight
                         text: {
-                            const model = StemsText.modelLabel(row.modelData.model);
-                            switch (row.modelData.state) {
-                            case "running": {
-                                if (Mixxx.Stems.hold !== "")
-                                    return `${model} · ${root.holdText()}`;
-                                let text = `${model} · ${root.stageText()} ${Math.round(Mixxx.Stems.progress * 100)}%`;
-                                if (Mixxx.Stems.secondsLeft >= 0)
-                                    text += " · " + qsTr("%1 left").arg(StemsText.duration(Mixxx.Stems.secondsLeft));
-                                return text;
-                            }
-                            case "done":
-                                return `${model} · ${qsTr("Ready: reload the track to use its stems")}`;
-                            case "failed":
-                                return StemsText.errorText(row.modelData.error);
-                            default:
-                                return model;
-                            }
+                            let status = StemsText.jobStatus(Mixxx.Stems, row.modelData);
+                            if (row.running && !Mixxx.Stems.hold && Mixxx.Stems.secondsLeft >= 0)
+                                status += " · " + qsTr("%1 left").arg(StemsText.duration(Mixxx.Stems.secondsLeft));
+                            return status;
                         }
                     }
                 }

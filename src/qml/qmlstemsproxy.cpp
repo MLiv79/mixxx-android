@@ -282,6 +282,10 @@ void QmlStemsProxy::removeModel(const QString& model) {
     emit modelsChanged();
 }
 
+QString QmlStemsProxy::jobLocation(const QVariant& track) const {
+    return locationOf(track);
+}
+
 bool QmlStemsProxy::hasStems(const QVariant& track) const {
     return !stems::findStemFile(locationOf(track)).isEmpty();
 }

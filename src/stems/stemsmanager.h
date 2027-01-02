@@ -110,6 +110,7 @@ class StemsManager : public QObject {
     explicit StemsManager(UserSettingsPointer pConfig, QObject* pParent);
     ~StemsManager() override;
 
+    void resetPauseIfEmpty();
     void startNextJob();
     void slotProgress(const QString& location, StemsWorker::Stage stage, double fraction);
     void slotFinished(const QString& location, const QString& stemFile, const QString& error);
