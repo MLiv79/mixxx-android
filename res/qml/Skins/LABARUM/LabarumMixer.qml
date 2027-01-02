@@ -111,7 +111,7 @@ Rectangle {
         readonly property bool herculesFxActive: herculesUnit.value > 0 &&
             (herculesSlot1.value > 0 || herculesSlot2.value > 0 || herculesSlot3.value > 0)
         readonly property string deckFxGroup: `[DeckFX_${group}]`
-        readonly property bool deckFxActive: deckFxSelection.value > 0
+        readonly property bool deckFxActive: !herculesUnit.value && deckFxSelection.value > 0
         readonly property string fxLabel: ["", "ECHO", "REVERB", "FLANGER", "PHASER"][deckFxSelection.value] || ""
         Mixxx.ControlProxy {
             id: deckFxSelection
@@ -311,12 +311,13 @@ Rectangle {
                     knobSize: root.tightHeight ? 22 : (root.twoColKnobs ? 25 : 31)
                     group: ch.herculesFxActive ? ch.herculesGroup : (ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup)
                     key: !ch.herculesFxActive && ch.deckFxActive ? "knob_position" : "super1"
+                    bipolarDeck: ch.herculesFxActive ? ch.group : ""
                     halfSweep: 135
                     killKey: "enabled"
                     killInverted: true
                     label: ch.herculesFxActive ? "FX PARAM" : ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "COLOR FX" : "CFX OFF")
                     accentColor: stageStyle.filter
-                    defaultValue: ch.herculesFxActive ? 0.0 : 0.5
+                    defaultValue: 0.5
                 }
             }
 
@@ -364,10 +365,11 @@ Rectangle {
                         compact: true; knobSize: 16
                         group: ch.herculesFxActive ? ch.herculesGroup : (ch.deckFxActive ? ch.deckFxGroup : ch.qfxGroup)
                         key: !ch.herculesFxActive && ch.deckFxActive ? "knob_position" : "super1"
+                        bipolarDeck: ch.herculesFxActive ? ch.group : ""
                         halfSweep: 135
                         killKey: "enabled"; killInverted: true
                         label: ch.herculesFxActive ? "FX PARAM" : ch.deckFxActive ? ch.fxLabel : (qfxEnableCtrl.value > 0 ? "CFX" : "CFX OFF")
-                        accentColor: stageStyle.filter; defaultValue: ch.herculesFxActive ? 0.0 : 0.5
+                        accentColor: stageStyle.filter; defaultValue: 0.5
                     }
                 }
             }

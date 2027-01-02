@@ -19,6 +19,14 @@ Rectangle {
     Mixxx.ControlProxy { id: deckCount; group: "[App]"; key: "num_decks" }
     readonly property bool dedicatedFx: herculesMode.value > 0
     property int selectedDeck: 1
+    Mixxx.ControlProxy {
+        group: "[Channel1]"
+        key: "hercules_fx_focus"
+        onValueChanged: {
+            if (value) root.selectedDeck = Math.abs(value);
+        }
+    }
+    onUnitNumberChanged: pendingSelector = null
     readonly property int unitNumber: dedicatedFx ? Math.min(selectedDeck, Math.max(1, deckCount.value)) : 1
     readonly property string unitGroup: `[EffectRack1_EffectUnit${unitNumber}]`
     Mixxx.ControlProxy { id: ownRoute; group: root.unitGroup; key: `group_[Channel${root.unitNumber}]_enable` }
@@ -96,12 +104,13 @@ Rectangle {
     Mixxx.ControlProxy { id: nextEffectCtrl; group: `[EffectRack1_EffectUnit${root.unitNumber}_Effect${root.focusedIndex}]`; key: "next_effect" }
 
     function toggleFxPower() {
+        if (root.dedicatedFx) {
+            slotEnableCtrl.value = slotEnableCtrl.value ? 0 : 1;
+            return;
+        }
         const nextState = root.isFxActive ? 0 : 1;
         if (unitEnableCtrl.value <= 0) {
             unitEnableCtrl.value = 1;
-        }
-        if (root.dedicatedFx && nextState) {
-            ownRoute.value = 1;
         }
         slotEnableCtrl.value = nextState;
     }
@@ -560,7 +569,9 @@ Rectangle {
             Layout.preferredHeight: root.tightHeight ? 28 : (root.compact ? 38 : 46)
             active: root.isFxActive
             activeColor: stageStyle.fx
-            text: root.isFxActive ? "FX ON" : "FX OFF"
+            text: root.dedicatedFx && slotEnableCtrl.value && !root.isFxActive
+                ? (unitEnableCtrl.value ? "SEND OFF" : "BYPASS")
+                : root.isFxActive ? "FX ON" : "FX OFF"
             subtext: root.tightHeight ? "" : (root.isFxActive ? "LIVE" : "TAP")
             fontSize: root.tightHeight ? 10 : 11
             onClicked: root.toggleFxPower()

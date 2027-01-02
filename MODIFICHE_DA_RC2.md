@@ -59,15 +59,15 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **Mappatura Android** — Mixxx usa la mappatura integrata Manu DeckFX anche
   per la porta abbreviata #2. Il Master regola il Main di Mixxx. Aggiunti
   volume cuffie, Cue/Master, Master PFL e comandi SHIFT per EQ, loop e pad.
-- **Effetti** — FX1–FX3 senza SHIFT mantengono gli effetti DeckFX sui deck
-  in riproduzione. SHIFT + FX1–FX3 attiva gli stessi slot e invii audio del
-  PADFX di Onyx e LABARUM sul deck scelto, con LED sincronizzati mentre
-  SHIFT è premuto. Il rack PADFX è condiviso, come i pulsanti software.
-  FX4 controlla CFX sui deck in riproduzione, SHIFT + FX4 sul singolo deck;
-  il LED riflette lo stato CFX anche all’avvio. CFX sostituisce Phaser su FX4.
-- **FILTER/FX** — Onyx e LABARUM mostrano la posizione fisica con corsa
-  di ±120° e intensità zero al centro. Dopo una modifica sul touchscreen,
-  la manopola fisica riprende il controllo quando raggiunge il valore a schermo.
+- **Deck ed effetti** — FX1–FX4 selezionano i deck 1/3 a sinistra e 2/4
+  a destra. Ogni deck ha una propria unità FX. SHIFT + SLICER (Mode 7)
+  apre PADFX in Onyx e LABARUM. BEAT FX segue il deck e lo slot selezionati
+  senza modificare SEND o BYPASS. Un indicatore sovrapposto mostra il lato
+  della Hercules, gli effetti e la percentuale di mix anche fuori da PADFX.
+- **FILTER/FX** — La manopola a schermo segue la corsa fisica di ±135°.
+  Dopo un cambio deck o una modifica touch, il controllo si aggancia sul
+  lato corretto. La manopola regola il parametro FX oppure il CFX quando
+  nessuno slot è attivo.
 - **Sampler** (`ff9647d93b`) — I due banchi di pad controllano 16 campionatori.
   Aggiornati caricamento, riproduzione, arresto, espulsione e colori dei LED.
 - **Slicer** (`ff9647d93b`) — Salti e temporizzazione dei pad seguono la griglia

@@ -102,6 +102,12 @@ BaseTrackPlayerImpl::BaseTrackPlayerImpl(
             ConfigKey(getGroup(), "hercules_controlled"));
     m_pHerculesFxUnit = std::make_unique<ControlObject>(
             ConfigKey(getGroup(), "hercules_fx_unit"));
+    m_pHerculesPadMode = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_pad_mode"));
+    m_pHerculesFxSide = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_fx_side"));
+    m_pHerculesFxFocus = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "hercules_fx_focus"));
 
     // Track color of the current track
     m_pTrackColor = std::make_unique<ControlObject>(

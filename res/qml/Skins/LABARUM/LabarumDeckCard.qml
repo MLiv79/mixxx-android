@@ -54,12 +54,40 @@ Rectangle {
     Mixxx.ControlProxy { id: herculesPower; group: root.padFxGroup; key: "enabled" }
     Mixxx.ControlProxy { id: herculesMix; group: root.padFxGroup; key: "mix" }
     Mixxx.ControlProxy { id: herculesMacro; group: root.padFxGroup; key: "super1" }
+    readonly property string fxState: !herculesPower.value ? "BYPASS" : !herculesSend.value ? "SEND OFF" : ""
+    readonly property string fxDepth: Math.round(herculesMix.value * 100) + "%"
+    Mixxx.ControlProxy {
+        id: hardwareMode
+        group: root.group
+        key: "hercules_pad_mode"
+        onValueChanged: Qt.callLater(root.syncPads)
+    }
+    Mixxx.ControlProxy { id: fxFocus; group: "[Channel1]"; key: "hercules_fx_focus" }
+    Mixxx.ControlProxy { id: fxSlotFocus; group: root.padFxGroup; key: "focused_effect" }
+    function focusFx() {
+        fxFocus.value = fxFocus.value === herculesFxUnit ? -herculesFxUnit : herculesFxUnit;
+    }
+    function syncPads() {
+        const mode = Math.abs(hardwareMode.value);
+        if (!herculesFxUnit || !mode)
+            return;
+        // Slicer and pitch have no matching page in this skin.
+        const page = [-1, 0, 1, -1, 4, -1, 1, 5, 2][mode];
+        if (page >= 0)
+            padMode = page;
+        else if (padMode === 5)
+            padMode = 0;
+        rollMode = mode === 6;
+    }
+    onGroupChanged: Qt.callLater(root.syncPads)
+    onHerculesFxUnitChanged: Qt.callLater(root.syncPads)
+    Component.onCompleted: Qt.callLater(root.syncPads)
     property double lastCueTap: 0
     Mixxx.ControlProxy {
         id: bank
         group: root.group
         key: "tracksense_bank"
-        onValueChanged: root.padMode = 0
+        onValueChanged: { if (!root.herculesFxUnit || Math.abs(hardwareMode.value) === 1) root.padMode = 0; }
     }
     readonly property bool cueEditMode: cueTools.deleting
     property bool rollMode: false
@@ -153,102 +181,6 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.phoneShort ? 3 : (root.ultraCompact ? 4 : (root.compact ? 5 : 7))
         spacing: root.phoneShort ? 2 : (root.ultraCompact ? 3 : 5)
-
-        // A per-deck readout, in the layout rather than over the track title.
-        Rectangle {
-            visible: root.herculesFxUnit > 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: root.phoneShort ? 43 : 51
-            color: stageStyle.key
-            border.color: herculesSide.value > 0 ? root.deckAccent : stageStyle.panelBorder
-            radius: 4
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 3
-                spacing: 1
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        color: herculesSide.value > 0 ? root.deckAccent : stageStyle.text
-                        font.pixelSize: root.phoneShort ? 8 : 9
-                        font.bold: true
-                        text: (herculesSide.value === 1 ? "HERC L" : herculesSide.value === 2 ? "HERC R" : "DECK")
-                            + " " + root.herculesFxUnit + " · DEPTH " + Math.round(herculesMix.value * 100)
-                            + "% · PARAM " + Math.round(herculesMacro.value * 100) + "%"
-                    }
-                    LabarumButton {
-                        compact: true
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 16
-                        text: "SEND"
-                        fontSize: 8
-                        active: herculesSend.value > 0
-                        activeColor: root.deckAccent
-                        onClicked: herculesSend.value = herculesSend.value > 0 ? 0 : 1
-                    }
-                    LabarumButton {
-                        compact: true
-                        Layout.preferredWidth: 42
-                        Layout.preferredHeight: 16
-                        text: herculesPower.value > 0 ? "FX ON" : "BYPASS"
-                        fontSize: 8
-                        active: herculesPower.value > 0
-                        activeColor: root.deckAccent
-                        onClicked: herculesPower.value = herculesPower.value > 0 ? 0 : 1
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: root.phoneShort ? 20 : 24
-                    spacing: 3
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            id: fxReadout
-                            required property int index
-                            readonly property var effect: Mixxx.EffectsManager.getEffectSlot(root.padFxUnit, index + 1)
-                            readonly property bool audible: slotPower.value > 0 && herculesSend.value > 0 && herculesPower.value > 0
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            Layout.fillHeight: true
-                            color: audible ? Qt.darker(root.deckAccent, 2.5) : stageStyle.panel
-                            radius: 2
-                            Mixxx.ControlProxy {
-                                id: slotPower
-                                group: `[EffectRack1_EffectUnit${root.padFxUnit}_Effect${fxReadout.index + 1}]`
-                                key: "enabled"
-                            }
-                            Mixxx.ControlProxy {
-                                id: slotParameter
-                                group: `[EffectRack1_EffectUnit${root.padFxUnit}_Effect${fxReadout.index + 1}]`
-                                key: "meta"
-                            }
-                            Column {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                Text {
-                                    width: parent.width
-                                    font.pixelSize: root.phoneShort ? 8 : 9
-                                    color: fxReadout.audible ? root.deckAccent : stageStyle.text
-                                    elide: Text.ElideRight
-                                    text: fxReadout.effect && fxReadout.effect.loaded ? fxReadout.effect.effectName : "---"
-                                }
-                                Text {
-                                    width: parent.width
-                                    font.pixelSize: root.phoneShort ? 8 : 9
-                                    color: fxReadout.audible ? root.deckAccent : stageStyle.text
-                                    text: (slotPower.value > 0 ? (fxReadout.audible ? "ON" : "BYP") : "OFF")
-                                        + " · P " + Math.round(slotParameter.value * 100) + "%"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
 
         // ---- 1. Header: Cover Art + Title/Artist + AI CUE Button + Key + Clock ----
         RowLayout {
@@ -530,6 +462,7 @@ Rectangle {
             border.width: 1
             clip: true
 
+            id: overviewFrame
             MixxxControls.WaveformOverview {
                 id: overview
                 sectionsAtBottom: stageStyle.onyx
@@ -610,6 +543,7 @@ Rectangle {
 
             // Pioneer CDJ-3000 Jog Platter (center jewel!)
             LabarumJog {
+                id: platter
                 trackLoaded: root.trackLoaded
                 elapsedSeconds: stageStyle.digital ? root.elapsedSec : 0
                 Layout.fillWidth: true
@@ -817,6 +751,8 @@ Rectangle {
                     fontSize: root.phoneShort ? 8 : (root.ultraCompact ? 9 : 10)
                     onClicked: {
                         root.padMode = modelData.id;
+                        if (root.padMode === 5 && root.herculesFxUnit)
+                            root.focusFx();
                         const now = Date.now();
                         const second = modelData.id === 0 && now - root.lastCueTap < 350;
                         root.lastCueTap = modelData.id === 0 && !second ? now : 0;
@@ -1286,7 +1222,7 @@ Rectangle {
                 }
             }
 
-            // MODE 5: PAD FX (Unit 1FX slots + Deck Key Shift semitones!)
+            // MODE 5: PAD FX (Hercules Mode 7 or standard touch controls)
             GridLayout {
                 visible: root.padMode === 5
                 anchors.fill: parent
@@ -1301,6 +1237,7 @@ Rectangle {
 
                     Item {
                         id: padFxItem
+                        Mixxx.ControlProxy { id: slotMeta; group: padFxItem.sGroup; key: "meta" }
 
                         required property int modelData
                         readonly property var fxProxy: Mixxx.EffectsManager.getEffectSlot(root.padFxUnit, modelData)
@@ -1317,15 +1254,18 @@ Rectangle {
                         LabarumButton {
                             anchors.fill: parent
                             compact: root.ultraCompact || root.phoneShort
-                            active: unitDeckEn.value > 0 && slotEn.value > 0 && (root.herculesFxUnit === 0 || herculesPower.value > 0)
+                            active: slotEn.value > 0 && (root.herculesFxUnit > 0 || unitDeckEn.value > 0)
                             activeColor: "#b86bff"
                             text: (padFxItem.fxProxy && padFxItem.fxProxy.loaded)
                                 ? padFxItem.fxProxy.effectName.substring(0, 7).toUpperCase()
                                 : `FX ${padFxItem.modelData}`
-                            subtext: root.phoneShort ? "" : "HOLD/TAP"
+                            subtext: root.herculesFxUnit ? (slotEn.value ? "ON " : "OFF ") + Math.round(slotMeta.value * 100) + "%"
+                                : root.phoneShort ? "" : "HOLD/TAP"
                             fontSize: root.phoneShort ? 8 : 9
                             onClicked: {
                                 if (root.herculesFxUnit > 0) {
+                                    fxSlotFocus.value = padFxItem.modelData;
+                                    root.focusFx();
                                     // Slots share only this deck's unit. Disabling one
                                     // must not disconnect the other enabled slots.
                                     slotEn.value = slotEn.value > 0 ? 0 : 1;
@@ -1339,8 +1279,35 @@ Rectangle {
                     }
                 }
 
+                Repeater {
+                    model: root.herculesFxUnit ? 5 : 0
+                    LabarumButton {
+                        required property int index
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumWidth: 0
+                        Layout.minimumHeight: 0
+                        compact: true
+                        fontSize: root.phoneShort ? 8 : 9
+                        activeColor: index === 3 ? stageStyle.filter : root.deckAccent
+                        active: index === 0 ? herculesSend.value > 0 : index === 3 ? cfxPadEn.value > 0
+                            : index === 4 && herculesPower.value > 0
+                        text: ["SEND", "< CFX", "CFX >", "CFX", herculesPower.value ? "FX ON" : "BYPASS"][index]
+                        subtext: index === 0 ? "DEPTH " + root.fxDepth : index === 4
+                            ? "PARAM " + Math.round(herculesMacro.value * 100) + "%" : ""
+                        onClicked: {
+                            root.focusFx();
+                            if (index === 0) herculesSend.value = active ? 0 : 1;
+                            else if (index === 3) cfxPadEn.value = active ? 0 : 1;
+                            else if (index === 4) herculesPower.value = active ? 0 : 1;
+                            else cfxPreset.value = index === 1 ? -1 : 1;
+                        }
+                    }
+                }
+                Mixxx.ControlProxy { id: cfxPreset; group: `[QuickEffectRack1_${root.group}]`; key: "chain_preset_selector" }
                 // Quick Color FX enable toggle pad
                 Item {
+                    visible: !root.herculesFxUnit
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
@@ -1360,6 +1327,7 @@ Rectangle {
 
                 // Bottom 4 pads: Pioneer Semitone Key Shift (-1 | RESET | +1 | KEY SYNC)
                 LabarumButton {
+                    visible: !root.herculesFxUnit
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: pitchCtrl.value <= -0.5
@@ -1370,6 +1338,7 @@ Rectangle {
                     onClicked: pitchCtrl.value = Math.max(-6, pitchCtrl.value - 1)
                 }
                 LabarumButton {
+                    visible: !root.herculesFxUnit
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: Math.abs(pitchCtrl.value) < 0.1
@@ -1380,6 +1349,7 @@ Rectangle {
                     onClicked: { resetKeyCtrl.value = 1; resetKeyCtrl.value = 0; }
                 }
                 LabarumButton {
+                    visible: !root.herculesFxUnit
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     active: pitchCtrl.value >= 0.5
@@ -1390,6 +1360,7 @@ Rectangle {
                     onClicked: pitchCtrl.value = Math.min(6, pitchCtrl.value + 1)
                 }
                 LabarumButton {
+                    visible: !root.herculesFxUnit
                     compact: root.ultraCompact || root.phoneShort
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; Layout.minimumHeight: 0
                     activeColor: stageStyle.play
@@ -1455,6 +1426,44 @@ Rectangle {
                 onClicked: syncControl.value = syncControl.value > 0 ? 0 : 1
                 onPressAndHold: syncLeaderCtrl.value = syncLeaderCtrl.value > 0 ? 0 : 1
             }
+        }
+    }
+
+    // Outside the layout so showing FX never moves the transport row.
+    Rectangle {
+        id: liveFx
+        Mixxx.ControlProxy { id: fxOne; group: root.padFxGroup.slice(0, -1) + "_Effect1]"; key: "enabled" }
+        Mixxx.ControlProxy { id: fxTwo; group: root.padFxGroup.slice(0, -1) + "_Effect2]"; key: "enabled" }
+        Mixxx.ControlProxy { id: fxThree; group: root.padFxGroup.slice(0, -1) + "_Effect3]"; key: "enabled" }
+        readonly property string names: [fxOne.value, fxTwo.value, fxThree.value].map((enabled, i) => {
+            const slot = Mixxx.EffectsManager.getEffectSlot(root.padFxUnit, i + 1);
+            return enabled && slot && slot.loaded ? slot.effectName : "";
+        }).filter(name => name.length).join(" + ")
+        Mixxx.ControlProxy { id: quickParam; group: `[QuickEffectRack1_${root.group}]`; key: "super1" }
+        readonly property string quickStatus: cfxPadEn.value && Math.abs(quickParam.value - 0.5) > 0.008
+            ? "CFX " + Math.round((quickParam.value - 0.5) * 200) + "%" : ""
+        visible: root.herculesFxUnit > 0 && (herculesSide.value > 0 || names !== "" || quickStatus !== "")
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: overviewFrame.visible ? overviewFrame.y + 1 : platter.visible ? platter.parent.y + 1 : 1
+        z: 10
+        height: 15
+        width: Math.min(parent.width - 6, statusText.implicitWidth + 10)
+        radius: 3
+        color: "#ed10151d"
+        border.color: root.deckAccent
+        Text {
+            id: statusText
+            anchors.centerIn: parent
+            width: parent.width - 6
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: 10
+            minimumPixelSize: 7
+            fontSizeMode: Text.Fit
+            elide: Text.ElideRight
+            color: root.fxState && liveFx.names ? "#ffbd68" : root.deckAccent
+            text: [herculesSide.value ? (herculesSide.value === 1 ? "HERC L" : "HERC R") + root.herculesFxUnit : "",
+                liveFx.names ? (root.fxState || "ON") : "", liveFx.names ? root.fxDepth : "", liveFx.names, liveFx.quickStatus]
+                .filter(part => part.length).join(" / ")
         }
     }
 

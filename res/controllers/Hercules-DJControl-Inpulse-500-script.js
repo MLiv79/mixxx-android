@@ -523,6 +523,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             input: function(_channel, control, value) {
                 if (value) {
                     deckData.padMode = control - 0x0F + 1;
+                    DJCi500.publishMode(deckData);
                     DJCi500.selectSlicer(deckData.currentDeck, control === 0x11);
                     const now = Date.now();
                     const second = control === 0x0F && now - deckData.lastCueTap < 350;
@@ -782,6 +783,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
                 // Normal effect button operation, toggling the effect assigned to it
                 this.input = function(channel, control, value, _status, _group) {
                     if (value === 0x7F) {
+                        DJCi500.focusEffect(deckData.currentDeck, i);
                         script.toggleControl(this.group, "enabled");
                     }
                 };
@@ -790,6 +792,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
                 // Shift button will change the effect to the next in the list
                 this.input = function(channel, control, value, _status, _group) {
                     if (value === 0x7F) {
+                        DJCi500.focusEffect(deckData.currentDeck, i);
                         engine.setValue(this.group, "effect_selector", +1);
                     }
                 };
@@ -890,8 +893,33 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
             const rack = DJCi500.updateEffectStatus(deckData.currentDeck);
             const target = rack ? DJCi500.unitForDeck(deckData.currentDeck) : this.group;
             const position = value <= 64 ? value / 128 : 0.5 + (value - 64) / 126;
-            const parameter = rack ? Math.abs(position * 2 - 1) : position;
-            DJCi500.pickupWrite(this, target, "super1", parameter, 1 / 64);
+            const group = deckData.currentDeck;
+            const direction = rack ? engine.getValue(group, "hercules_fx_side") : 0;
+            const macro = engine.getParameter(target, "super1");
+            // Match the displayed clockwise half until a side has been chosen.
+            const sign = direction < 0 ? -1 : 1;
+            const goal = rack ? (1 + sign * macro) / 2 : macro;
+            const last = this.lastPosition;
+            this.lastPosition = position;
+            if (this.destination !== target || Math.abs(this.expected - goal) > 0.00001) {
+                this.engaged = false;
+            }
+            this.destination = target;
+            this.expected = goal;
+            if (!this.engaged && Math.abs(position - goal) > 1 / 126) {
+                if (last === undefined || (last - goal) * (position - goal) > 0) {
+                    return;
+                }
+                // A coarse crossing picks up here, without jumping to the far side.
+                this.engaged = true;
+                return;
+            }
+            this.engaged = true;
+            if (rack && position !== 0.5) {
+                engine.setValue(group, "hercules_fx_side", position < 0.5 ? -1 : 1);
+            }
+            engine.setParameter(target, "super1", rack ? Math.abs(position * 2 - 1) : position);
+            this.expected = position;
         },
     });
 
@@ -943,7 +971,7 @@ DJCi500.Deck = function(deckNumbers, midiChannel) {
     [this.volume, this.gainKnob, this.pitchFader, ...this.eqKnob.slice(1)].forEach(pot => {
         DJCi500.installPickup(pot);
     });
-    this.filterKnob.disconnect = function() { this.pickup = null; };
+    this.filterKnob.disconnect = function() { this.destination = null; };
 };
 
 // Give the custom Deck all the methods of the generic deck
@@ -1519,6 +1547,25 @@ DJCi500.Deck.prototype.setCurrentDeck = function(group) {
     DJCi500.updateDeckStatus(this);
 };
 
+DJCi500.publishMode = function(deck) {
+    // Alternate the sign so reselecting a hardware mode after a touch edit
+    // also generates a change, without a transient switch to another mode.
+    const group = deck.currentDeck;
+    const mode = deck.padMode;
+    engine.setValue(group, "hercules_pad_mode",
+        engine.getValue(group, "hercules_pad_mode") === mode ? -mode : mode);
+    DJCi500.focusEffect(group);
+};
+
+DJCi500.focusEffect = function(group, slot) {
+    if (slot) {
+        engine.setValue(DJCi500.unitForDeck(group), "focused_effect", slot);
+    }
+    const number = script.deckFromGroup(group);
+    engine.setValue("[Channel1]", "hercules_fx_focus",
+        engine.getValue("[Channel1]", "hercules_fx_focus") === number ? -number : number);
+};
+
 DJCi500.deckSelector = function(_channel, control, value) {
     if (value !== 127) {
         return;
@@ -1533,6 +1580,7 @@ DJCi500.deckSelector = function(_channel, control, value) {
     if (deck.currentDeck !== group) {
         deck.setCurrentDeck(group);
     }
+    DJCi500.publishMode(deck);
     DJCi500.refreshDeckLeds();
 };
 
@@ -1811,6 +1859,8 @@ DJCi500.shutdown = function() {
     for (let number = 1; number <= Math.min(4, engine.getValue("[App]", "num_decks")); ++number) {
         engine.setValue(`[Channel${number}]`, "hercules_controlled", 0);
         engine.setValue(`[Channel${number}]`, "hercules_fx_unit", 0);
+        engine.setValue(`[Channel${number}]`, "hercules_pad_mode", 0);
+        engine.setValue(`[Channel${number}]`, "hercules_fx_focus", 0);
     }
     for (const state of Object.values(DJCi500.slicers)) {
         DJCi500.finishSlice(state, true);

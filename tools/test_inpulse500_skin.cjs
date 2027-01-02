@@ -19,15 +19,31 @@ function body(source, marker) {
 }
 const deck = fs.readFileSync("res/qml/Skins/LABARUM/LabarumDeckCard.qml", "utf8");
 const beat = fs.readFileSync("res/qml/Skins/LABARUM/LabarumBeatFx.qml", "utf8");
+const syncPads = body(deck, "function syncPads()");
+for (const mode of [7, -7, 1, 8]) {
+    const page = {herculesFxUnit: 3, hardwareMode: {value: mode}, padMode: 4};
+    vm.runInNewContext("(function() {" + syncPads + "})()", page);
+    assert.equal(page.padMode, mode === 1 ? 0 : mode === 8 ? 2 : 5);
+}
+const knob = fs.readFileSync("res/qml/Skins/LABARUM/LabarumKnob.qml", "utf8");
+const positionBody = body(knob, "function setPosition(");
+for (const position of [0, 0.25, 0.5, 0.75, 1]) {
+    const ctx = {position, bipolarDeck: "[Channel3]", direction: {value: 1}, paramControl: {}};
+    vm.runInNewContext("(function() {" + positionBody + "})()", ctx);
+    assert.equal(ctx.paramControl.parameter, Math.abs(2 * position - 1));
+    assert.equal(ctx.direction.value, position < 0.5 ? -1 : 1);
+}
 const padClick = body(deck.slice(deck.indexOf("id: padFxItem")), "onClicked:");
 for (const unit of [1, 2, 3, 4]) {
     const state = {
-        root: {herculesFxUnit: unit},
+        root: {herculesFxUnit: unit, focusFx() {}},
+        fxSlotFocus: {value: 0}, padFxItem: {modelData: 3},
         unitDeckEn: {value: 1},
         slotEn: {value: 0},
     };
     vm.runInNewContext(padClick, state);
     assert.equal(state.slotEn.value, 1);
+    assert.equal(state.fxSlotFocus.value, 3);
     assert.equal(state.unitDeckEn.value, 1);
     vm.runInNewContext(padClick, state);
     assert.equal(state.slotEn.value, 0);
@@ -48,13 +64,13 @@ const state = {
     unitEnableCtrl: {value: 0}, slotEnableCtrl: {value: 0}, ownRoute: {value: 0},
 };
 vm.runInNewContext("(function() {" + toggle + "})()", state);
-assert.equal(state.unitEnableCtrl.value, 1);
+assert.equal(state.unitEnableCtrl.value, 0);
 assert.equal(state.slotEnableCtrl.value, 1);
-assert.equal(state.ownRoute.value, 1);
+assert.equal(state.ownRoute.value, 0);
 state.root.isFxActive = true;
 vm.runInNewContext("(function() {" + toggle + "})()", state);
 assert.equal(state.slotEnableCtrl.value, 0);
-assert.equal(state.ownRoute.value, 1);
+assert.equal(state.ownRoute.value, 0);
 
 // Recreating the wing in portrait/landscape must not reset dedicated FX.
 const initialize = body(beat, "Component.onCompleted:");

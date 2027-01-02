@@ -209,6 +209,9 @@ class BaseTrackPlayerImpl : public BaseTrackPlayer {
     // Inpulse 500 mapping/skin feedback; zero when the mapping is disconnected.
     std::unique_ptr<ControlObject> m_pHerculesControlled;
     std::unique_ptr<ControlObject> m_pHerculesFxUnit;
+    std::unique_ptr<ControlObject> m_pHerculesPadMode;
+    std::unique_ptr<ControlObject> m_pHerculesFxSide;
+    std::unique_ptr<ControlObject> m_pHerculesFxFocus;
 
     // TODO() these COs are reconnected during runtime
     // This may lock the engine

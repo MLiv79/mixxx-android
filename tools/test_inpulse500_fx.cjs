@@ -32,9 +32,15 @@ for (const count of [2, 4]) {
         assert.equal(read(deck(n), "hercules_controlled"), side);
         assert.equal(read(deck(n), "hercules_fx_unit"), n);
         assert.equal(leds.get(0x9000 + 0x13 + n), 127);
+        shift(side, true);
+        button(0x90 + side, 0x15);
+        shift(side, false);
+        assert.equal(Math.abs(read(deck(n), "hercules_pad_mode")), 7);
+        assert.equal(Math.abs(read(deck(1), "hercules_fx_focus")), n);
         // Both normal and shifted pads use this deck's own unit.
         for (const i of [1, 2, 3]) {
             pad(side, i);
+            assert.equal(read(unit(n), "focused_effect"), i);
             assert.equal(read(slot(n, i), "enabled"), 1);
             for (const offset of [0, 8]) {
                 assert.equal(leds.get((0x95 + side) * 256 + 0x5F + i + offset), 127);

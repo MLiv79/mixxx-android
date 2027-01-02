@@ -51,6 +51,7 @@ const slot = n => `[EffectRack1_EffectUnit${n}_Effect1]`;
 for (let n = 1; n <= 4; ++n) {
     set(slot(n), "enabled", 1);
     set(unit(n), "super1", 0.5);
+    set(`[Channel${n}]`, "hercules_fx_side", -1);
     set(unit(n), "mix", 0.7);
 }
 for (const n of [1, 3, 2, 4]) {
@@ -71,6 +72,14 @@ for (const n of [1, 3, 2, 4]) {
     for (let i = 1; i <= 4; ++i) {
         if (i !== n) { assert.equal(get(unit(i), "super1"), other[i - 1]); }
     }
+    set(`[Channel${n}]`, "hercules_fx_side", -1);
+    set(unit(n), "super1", 0.5);
+    send(0xB0 + side, 1, 96);
+    send(0xB0 + side, 1, 88);
+    assert.equal(get(unit(n), "super1"), 0.5, "Opposite side must not engage pickup");
+    send(0xB0 + side, 1, 32);
+    send(0xB0 + side, 1, 16);
+    assert.equal(get(unit(n), "super1"), 0.75);
     // Changing to filter mode requires a new pickup on the independent CFX.
     set(slot(n), "enabled", 0);
     const quick = `[QuickEffectRack1_[Channel${n}]]`;
