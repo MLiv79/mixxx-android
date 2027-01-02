@@ -22,6 +22,7 @@ enum class Model {
     Spleeter,
     /// Hybrid Transformer Demucs: the best quality, slow and memory hungry
     HTDemucs,
+    DemucsCpp,
 };
 
 /// Receives the separated audio in order, as interleaved stereo frames of
@@ -32,7 +33,7 @@ using StemSink = std::function<bool(
 /// Receives the progress of a separation (0..1). Returns false to cancel.
 using ProgressCallback = std::function<bool(double)>;
 
-/// Separates audio into stems with an ONNX model. Not thread-safe: an
+/// Separates audio into stems with a local model. Not thread-safe: an
 /// instance is used by one thread.
 class StemSeparator {
   public:

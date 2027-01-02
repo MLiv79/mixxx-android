@@ -101,6 +101,8 @@ std::unique_ptr<StemSeparator> StemSeparator::create(Model model) {
     switch (model) {
     case Model::Spleeter:
         return std::make_unique<SpleeterSeparator>();
+    case Model::DemucsCpp:
+        return std::make_unique<HTDemucsSeparator>(true);
     case Model::HTDemucs:
         return std::make_unique<HTDemucsSeparator>();
     }

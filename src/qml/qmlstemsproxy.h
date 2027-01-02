@@ -13,11 +13,12 @@ class StemsManager;
 namespace qml {
 
 /// Separation of tracks into stems, exposed as the `Mixxx.Stems` singleton.
-/// Models are named "spleeter" and "htdemucs". Tracks are identified by their
+/// Models are named "spleeter", "demucscpp" and "htdemucs". Tracks are identified by their
 /// URL or file location.
 class QmlStemsProxy : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool spleeterInstalled READ spleeterInstalled NOTIFY modelsChanged)
+    Q_PROPERTY(bool demucsCppInstalled READ demucsCppInstalled NOTIFY modelsChanged)
     Q_PROPERTY(bool htdemucsInstalled READ htdemucsInstalled NOTIFY modelsChanged)
     /// The model being downloaded, empty if none
     Q_PROPERTY(QString downloadingModel READ downloadingModel NOTIFY downloadChanged)
@@ -40,7 +41,7 @@ class QmlStemsProxy : public QObject {
     Q_PROPERTY(int totalMemoryMb READ totalMemoryMb CONSTANT)
 
     // Settings
-    /// "ask", "spleeter" or "htdemucs"
+    /// "ask", "spleeter", "demucscpp" or "htdemucs"
     Q_PROPERTY(QString defaultModel READ defaultModel WRITE setDefaultModel NOTIFY settingsChanged)
     /// "light", "normal" or "high"
     Q_PROPERTY(QString fileSize READ fileSize WRITE setFileSize NOTIFY settingsChanged)
@@ -56,6 +57,7 @@ class QmlStemsProxy : public QObject {
     static QmlStemsProxy* create(QQmlEngine* pQmlEngine, QJSEngine* pJsEngine);
 
     bool spleeterInstalled() const;
+    bool demucsCppInstalled() const;
     bool htdemucsInstalled() const;
     QString downloadingModel() const {
         return m_downloadingModel;

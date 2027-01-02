@@ -1,6 +1,7 @@
 #include "stems/htdemucsseparator.h"
 
 #include <QDir>
+#include "stems/stemmodels.h"
 #include <QFile>
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,7 @@ namespace {
 
 const Logger kLogger("HTDemucsSeparator");
 
-constexpr SINT kSegment = 343980;
+constexpr SINT kSegment = DemucsNative::kFrames;
 constexpr SINT kStride = kSegment * 3 / 4;
 // Stop before Android kills the app for lack of memory
 constexpr int kMinAvailableMemoryMb = 300;
@@ -31,6 +32,19 @@ const char* const kOutputName = "stems";
 
 bool HTDemucsSeparator::load(const QString& modelDir, const Options& options) {
     const QDir dir(modelDir);
+    const int available = availableMemoryMb();
+    if (available < (m_native ? 1500 : 2800)) {
+        m_error = QStringLiteral("Low memory");
+        return false;
+    }
+    if (m_native) {
+        const auto path = dir.filePath(QStringLiteral("demucs.bin"));
+        if (!StemModels::verifyNativeWeights(path) || !m_native->load(path.toUtf8().constData())) {
+            m_error = QStringLiteral("Invalid Demucs weights");
+            return false;
+        }
+        return true;
+    }
     const QString optimizedPath = dir.filePath(kOptimizedModelFile);
     try {
         Ort::SessionOptions sessionOptions = StemSeparator::sessionOptions(options);
@@ -89,7 +103,7 @@ bool HTDemucsSeparator::separate(const float* pStereo,
     std::vector<float> output(kStemCount * 2 * kSegment);
     const std::array<int64_t, 3> inputShape = {1, 2, kSegment};
     const std::array<int64_t, 4> outputShape = {1, kStemCount, 2, kSegment};
-    const auto memoryInfo = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+
 
     // Overlap-add of the stems from the first sample not handed to the sink
     SINT origin = 0;
@@ -113,27 +127,44 @@ bool HTDemucsSeparator::separate(const float* pStereo,
             input[i] = inside ? static_cast<float>((pStereo[2 * at] - mean) / deviation) : 0.0f;
             input[kSegment + i] = inside ? static_cast<float>((pStereo[2 * at + 1] - mean) / deviation) : 0.0f;
         }
-        try {
-            Ort::Value inputTensor = Ort::Value::CreateTensor<float>(memoryInfo,
-                    input.data(),
-                    input.size(),
-                    inputShape.data(),
-                    inputShape.size());
-            Ort::Value outputTensor = Ort::Value::CreateTensor<float>(memoryInfo,
-                    output.data(),
-                    output.size(),
-                    outputShape.data(),
-                    outputShape.size());
-            m_pSession->Run(Ort::RunOptions{nullptr},
-                    &kInputName,
-                    &inputTensor,
-                    1,
-                    &kOutputName,
-                    &outputTensor,
-                    1);
-        } catch (const Ort::Exception& e) {
-            m_error = QString::fromUtf8(e.what());
-            return false;
+        if (m_native) {
+            const bool ok = m_native->run(input.data(), output.data(), [&](double fraction) {
+                if (availableMemoryMb() < kMinAvailableMemoryMb) {
+                    m_error = QStringLiteral("Low memory");
+                    return false;
+                }
+                return !progress || progress((segment + fraction) / segments);
+            });
+            if (!ok) {
+                if (m_error.isEmpty()) {
+                    m_error = QStringLiteral("Canceled");
+                }
+                return false;
+            }
+        } else {
+            try {
+                const auto memoryInfo = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+                Ort::Value inputTensor = Ort::Value::CreateTensor<float>(memoryInfo,
+                        input.data(),
+                        input.size(),
+                        inputShape.data(),
+                        inputShape.size());
+                Ort::Value outputTensor = Ort::Value::CreateTensor<float>(memoryInfo,
+                        output.data(),
+                        output.size(),
+                        outputShape.data(),
+                        outputShape.size());
+                m_pSession->Run(Ort::RunOptions{nullptr},
+                        &kInputName,
+                        &inputTensor,
+                        1,
+                        &kOutputName,
+                        &outputTensor,
+                        1);
+            } catch (const Ort::Exception& e) {
+                m_error = QString::fromUtf8(e.what());
+                return false;
+            }
         }
 
         const SINT end = offset + length - origin;

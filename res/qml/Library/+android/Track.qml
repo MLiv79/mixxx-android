@@ -72,6 +72,12 @@ Item {
                 title: qsTr("File")
 
                 MenuItem {
+                    enabled: !!tableView.openDemucs && contextMenu.trackUrl.toString().length > 0
+                    text: "Demucs.cpp…"
+                    onTriggered: tableView.openDemucs(contextMenu.trackUrl)
+                }
+
+                MenuItem {
                     id: loadDeck1Item
 
                     text: qsTr("Load Deck 1")

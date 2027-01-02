@@ -225,6 +225,7 @@ if(STEM)
     file(REMOVE "${MIXXX_ONNXRUNTIME_AAR}")
   endif()
 
+  include("${CMAKE_CURRENT_LIST_DIR}/MixxxDemucs.cmake")
   target_compile_definitions(mixxx-lib PUBLIC __STEM_SEPARATION__)
   target_include_directories(
     mixxx-lib

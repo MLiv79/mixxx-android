@@ -47,10 +47,16 @@ constexpr int kThreadsWhilePlaying = 2;
 StemsManager* s_pInstance = nullptr;
 
 QString modelName(Model model) {
+    if (model == Model::DemucsCpp) {
+        return QStringLiteral("demucscpp");
+    }
     return model == Model::Spleeter ? QStringLiteral("spleeter") : QStringLiteral("htdemucs");
 }
 
 Model modelFromName(const QString& name) {
+    if (name == QStringLiteral("demucscpp")) {
+        return Model::DemucsCpp;
+    }
     return name == QStringLiteral("htdemucs") ? Model::HTDemucs : Model::Spleeter;
 }
 

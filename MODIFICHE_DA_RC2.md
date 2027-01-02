@@ -7,6 +7,16 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ## Modifiche integrate
 
+### Separazione degli stem
+
+- **Demucs.cpp** — Separazione nativa in quattro stem con pesi FP16 scaricabili
+  da Impostazioni → Stems. Avvio manuale con pressione prolungata sul brano
+  in libreria o dal pannello STEMS dello Stage. Il caricamento sul deck
+  lascia invariata la coda.
+- **Memoria** — Demucs.cpp elabora le convoluzioni trasposte a blocchi.
+  Demucs.cpp e HTDemucs ONNX controllano la RAM disponibile prima di caricare
+  il modello, anche durante la misurazione delle prestazioni.
+
 ### Skin Android
 
 - **Tema e jog** — Libreria, streaming, caricamento rapido, FX, Groove e

@@ -16,6 +16,7 @@ Popup {
     // All tracks of the list instead of the selected one
     property bool allTracks: false
     property var stats: ({total: 0, withStems: 0})
+    property bool singleOnly: false
     property string model: ""
     // Separate again the tracks that have stems
     property bool replace: false
@@ -30,20 +31,26 @@ Popup {
             return replace ? stats.total : stats.total - stats.withStems;
         return trackHasStems && !replace ? 0 : 1;
     }
-    readonly property bool modelInstalled: model === "spleeter" ? Mixxx.Stems.spleeterInstalled : model === "htdemucs" ? Mixxx.Stems.htdemucsInstalled : false
+    readonly property bool modelInstalled: model === "demucscpp" ? Mixxx.Stems.demucsCppInstalled : model === "spleeter" ? Mixxx.Stems.spleeterInstalled : model === "htdemucs" ? Mixxx.Stems.htdemucsInstalled : false
     readonly property bool anyDeckPlaying: play1.value > 0 || play2.value > 0 || play3.value > 0 || play4.value > 0
 
     // Without a track URL, all tracks of the list are separated
-    function openFor(url) {
+    function openFor(url, requestedModel) {
         trackUrl = url;
         allTracks = url.toString().length === 0;
-        stats = Mixxx.Stems.listStats(trackList);
+        singleOnly = requestedModel === "demucscpp";
+        if (singleOnly && allTracks)
+            return;
+        if (!singleOnly)
+            stats = Mixxx.Stems.listStats(trackList);
         replace = false;
         message = "";
         freeMemoryMb = Mixxx.Stems.availableMemoryMb();
-        const preferred = Mixxx.Stems.defaultModel;
-        if (preferred === "spleeter" || preferred === "htdemucs")
+        const preferred = requestedModel || Mixxx.Stems.defaultModel;
+        if (preferred === "demucscpp" || preferred === "spleeter" || preferred === "htdemucs")
             model = preferred;
+        else if (Mixxx.Stems.demucsCppInstalled)
+            model = "demucscpp";
         else if (Mixxx.Stems.spleeterInstalled)
             model = "spleeter";
         else if (Mixxx.Stems.htdemucsInstalled)
@@ -133,7 +140,7 @@ Popup {
             // What: the selected track or the whole list
             RowLayout {
                 Layout.fillWidth: true
-                visible: root.trackUrl.toString().length > 0
+                visible: !root.singleOnly && root.trackUrl.toString().length > 0
                 spacing: 8
 
                 Skin.Button {
@@ -190,6 +197,12 @@ Popup {
                     ranges: qsTr("1–4 min per track")
                 }
                 ModelChoice {
+                    name: "demucscpp"
+                    installed: Mixxx.Stems.demucsCppInstalled
+                    summary: "HTDemucs v4"
+                    ranges: "FP16 · CPU"
+                }
+                ModelChoice {
                     name: "htdemucs"
                     installed: Mixxx.Stems.htdemucsInstalled
                     summary: qsTr("Best quality, slow")
@@ -199,7 +212,7 @@ Popup {
 
             Text {
                 Layout.fillWidth: true
-                visible: root.model === "htdemucs" && root.freeMemoryMb >= 0 && root.freeMemoryMb < 2500
+                visible: root.model === "htdemucs" && root.freeMemoryMb >= 0 && root.freeMemoryMb < 2800
                 wrapMode: Text.WordWrap
                 color: "#ffb74d"
                 font.pixelSize: 11

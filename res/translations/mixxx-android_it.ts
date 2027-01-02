@@ -4151,6 +4151,10 @@ Operazione annullata per evitare incoerenze nella libreria</translation>
     <context>
         <name>Stems</name>
         <message>
+            <source>Native four-stem separation. Prepare selected tracks while the decks are stopped.</source>
+            <translation>Separazione nativa in quattro stem. Prepara i brani selezionati a deck fermi.</translation>
+        </message>
+        <message>
             <source>Stems</source>
             <translation>Stems</translation>
         </message>

@@ -122,7 +122,7 @@ void StemsWorker::run(const QString& location, int model, int bitrateKbps, int t
 }
 
 QString StemsWorker::separate(const Job& job, QString* pStemFile) {
-    const QString initError = initOnnxRuntime();
+    const QString initError = job.model == Model::DemucsCpp ? QString() : initOnnxRuntime();
     if (!initError.isEmpty()) {
         kLogger.warning() << initError;
         return QStringLiteral("runtime");
@@ -222,6 +222,9 @@ QString StemsWorker::separate(const Job& job, QString* pStemFile) {
     StemSeparator::Options options;
     options.threads = job.threads;
     if (!pSeparator->load(StemModels::modelDir(job.model), options)) {
+        if (pSeparator->error() == QStringLiteral("Low memory")) {
+            return QStringLiteral("memory");
+        }
         kLogger.warning() << "Unable to load the model" << pSeparator->error();
         return QStringLiteral("model");
     }
@@ -234,6 +237,7 @@ QString StemsWorker::separate(const Job& job, QString* pStemFile) {
     StemFileWriter writer;
     const QMap<QString, QString> tags = {
             {QStringLiteral("comment"),
+                    job.model == Model::DemucsCpp ? QStringLiteral("Stems by Mixxx Android (Demucs.cpp)") :
                     job.model == Model::Spleeter
                             ? QStringLiteral("Stems by Mixxx Android (Spleeter)")
                             : QStringLiteral("Stems by Mixxx Android (HTDemucs)")},
@@ -367,7 +371,7 @@ QString StemsWorker::separate(const Job& job, QString* pStemFile) {
 void StemsWorker::benchmark(int model, int threads) {
     lowerThreadPriority();
     m_canceled = false;
-    const QString initError = initOnnxRuntime();
+    const QString initError = static_cast<Model>(model) == Model::DemucsCpp ? QString() : initOnnxRuntime();
     if (!initError.isEmpty()) {
         emit benchmarkFinished(model, 0.0, QStringLiteral("runtime"));
         return;
@@ -381,7 +385,8 @@ void StemsWorker::benchmark(int model, int threads) {
         StemSeparator::Options options;
         options.threads = threads;
         if (!pSeparator->load(StemModels::modelDir(static_cast<Model>(model)), options)) {
-            emit benchmarkFinished(model, 0.0, QStringLiteral("model"));
+            emit benchmarkFinished(model, 0.0, pSeparator->error() == QStringLiteral("Low memory")
+                    ? QStringLiteral("memory") : QStringLiteral("model"));
             return;
         }
         // Noise with a beat: the speed doesn't depend on the music
@@ -406,7 +411,9 @@ void StemsWorker::benchmark(int model, int threads) {
         if (!done) {
             emit benchmarkFinished(model,
                     0.0,
-                    m_canceled ? QStringLiteral("canceled") : QStringLiteral("model"));
+                    m_canceled ? QStringLiteral("canceled") :
+                            pSeparator->error() == QStringLiteral("Low memory")
+                            ? QStringLiteral("memory") : QStringLiteral("model"));
             return;
         }
         const double seconds = std::max(0.001, timer.elapsed() / 1000.0);

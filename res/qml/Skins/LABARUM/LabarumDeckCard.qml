@@ -1381,6 +1381,19 @@ Rectangle {
                                 onClicked: Mixxx.Stems.separateTrack(root.track.trackLocationUrl, "spleeter", false)
                             }
                             LabarumButton {
+                                visible: Mixxx.Stems.demucsCppInstalled
+                                compact: root.ultraCompact || root.phoneShort
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: root.phoneShort ? 20 : 26
+                                Layout.maximumWidth: 105
+                                Layout.minimumWidth: 0
+                                active: true
+                                activeColor: "#176c94"
+                                text: "DEMUCS.CPP"
+                                fontSize: root.phoneShort ? 9 : 10
+                                onClicked: Mixxx.Stems.separateTrack(root.track.trackLocationUrl, "demucscpp", false)
+                            }
+                            LabarumButton {
                                 visible: Mixxx.Stems.htdemucsInstalled
                                 compact: root.ultraCompact || root.phoneShort
                                 Layout.fillWidth: true
@@ -1394,7 +1407,7 @@ Rectangle {
                                 onClicked: Mixxx.Stems.separateTrack(root.track.trackLocationUrl, "htdemucs", false)
                             }
                             Text {
-                                visible: !Mixxx.Stems.spleeterInstalled && !Mixxx.Stems.htdemucsInstalled
+                                visible: !Mixxx.Stems.spleeterInstalled && !Mixxx.Stems.htdemucsInstalled && !Mixxx.Stems.demucsCppInstalled
                                 color: "#ffb320"
                                 font.pixelSize: 9
                                 text: qsTr("Enable Stems in Settings")

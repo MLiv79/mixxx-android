@@ -42,5 +42,7 @@ function trackTime(speed) {
 }
 
 function modelLabel(model) {
+    if (model === "demucscpp")
+        return "Demucs.cpp";
     return model === "htdemucs" ? "HTDemucs" : "Spleeter + Wiener";
 }

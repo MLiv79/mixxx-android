@@ -98,6 +98,13 @@ Category {
                     }
 
                     ModelRow {
+                        model: "demucscpp"
+                        installed: Mixxx.Stems.demucsCppInstalled
+                        description: qsTr("Native four-stem separation. Prepare selected tracks while the decks are stopped.")
+                        ranges: "HTDemucs v4 · FP16 · CPU"
+                    }
+
+                    ModelRow {
                         model: "htdemucs"
                         installed: Mixxx.Stems.htdemucsInstalled
                         description: qsTr("The best quality: cleaner vocals and bass. Slow and memory hungry: best to prepare playlists with the charger plugged in and without playing.")
@@ -138,6 +145,7 @@ Category {
                         choices: [
                             {value: "ask", text: qsTr("ASK")},
                             {value: "spleeter", text: "SPLEETER"},
+                            {value: "demucscpp", text: "DEMUCS.CPP"},
                             {value: "htdemucs", text: "HTDEMUCS"}
                         ]
                         onChosen: value => Mixxx.Stems.defaultModel = value

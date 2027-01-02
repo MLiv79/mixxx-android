@@ -49,7 +49,17 @@ const QList<ModelFile> kHTDemucsFiles = {
                 "3e1f78f51d771b1abd0220f2559f2e85bff0f73560a974092f74a1376b04f4bc"},
 };
 
+const QList<ModelFile> kNativeFiles = {
+        {"https://huggingface.co/datasets/Retrobear/demucs.cpp/resolve/"
+         "8f58ac0491bbea657275bcd3e38af1ab3a27bfc9/ggml-model-htdemucs-4s-f16.bin",
+                "demucs.bin", 83994361,
+                "72b17c42d308982ddb5069bc3bf48b81a5aac4cb6516e4366c0fa7cef6df0064"},
+};
+
 const QList<ModelFile>& modelFiles(Model model) {
+    if (model == Model::DemucsCpp) {
+        return kNativeFiles;
+    }
     return model == Model::Spleeter ? kSpleeterFiles : kHTDemucsFiles;
 }
 
@@ -69,7 +79,18 @@ StemModels::~StemModels() {
 }
 
 // static
+bool StemModels::verifyNativeWeights(const QString& path) {
+    QFile file(path);
+    QCryptographicHash sha(QCryptographicHash::Sha256);
+    return file.open(QIODevice::ReadOnly) && file.size() == kNativeFiles.first().size &&
+            sha.addData(&file) && sha.result().toHex() == QByteArray(kNativeFiles.first().sha256);
+}
+
 QString StemModels::modelDir(Model model) {
+    if (model == Model::DemucsCpp) {
+        return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
+                .filePath(QStringLiteral("stem-models/demucscpp"));
+    }
     return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
             .filePath(model == Model::Spleeter ? QStringLiteral("stem-models/spleeter")
                                                : QStringLiteral("stem-models/htdemucs"));
@@ -145,7 +166,8 @@ void StemModels::downloadNextFile() {
         return;
     }
     m_hash.reset();
-    QNetworkRequest request(QUrl(kBaseUrl + QString::fromLatin1(modelFile.remoteName)));
+    const QString remote = QString::fromLatin1(modelFile.remoteName);
+    QNetworkRequest request{QUrl(m_model == Model::DemucsCpp ? remote : kBaseUrl + remote)};
     m_pReply = m_pNetwork->get(request);
     connect(m_pReply, &QNetworkReply::readyRead, this, [this]() {
         const QByteArray data = m_pReply->readAll();

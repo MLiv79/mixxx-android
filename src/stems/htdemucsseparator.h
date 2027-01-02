@@ -3,15 +3,19 @@
 #include <vector>
 
 #include "stems/stemseparator.h"
+#include "stems/demucsnative.h"
 
 namespace mixxx {
 namespace stems {
 
-/// Hybrid Transformer Demucs (Meta, MIT), quantized to 8 bits: the best
-/// quality, but several times slower than Spleeter and it needs about 2.5 GB
-/// of memory. Separates 7.8 s segments with 25% overlap, like demucs.apply.
+/// Shared 7.8 s segmentation and 25% overlap-add for native and ONNX HTDemucs.
 class HTDemucsSeparator : public StemSeparator {
   public:
+    explicit HTDemucsSeparator(bool native = false) {
+        if (native) {
+            m_native = std::make_unique<DemucsNative>();
+        }
+    }
     bool load(const QString& modelDir, const Options& options) override;
     bool separate(const float* pStereo,
             SINT frameCount,
@@ -19,6 +23,7 @@ class HTDemucsSeparator : public StemSeparator {
             const ProgressCallback& progress) override;
 
   private:
+    std::unique_ptr<DemucsNative> m_native;
     std::unique_ptr<Ort::Session> m_pSession;
 };
 

@@ -21,10 +21,16 @@ const ConfigKey kWhilePlayingKey(kGroup, QStringLiteral("WhilePlaying"));
 const ConfigKey kChargingOnlyKey(kGroup, QStringLiteral("ChargingOnly"));
 
 stems::Model modelFromName(const QString& name) {
+    if (name == QStringLiteral("demucscpp")) {
+        return stems::Model::DemucsCpp;
+    }
     return name == QStringLiteral("htdemucs") ? stems::Model::HTDemucs : stems::Model::Spleeter;
 }
 
 QString modelName(stems::Model model) {
+    if (model == stems::Model::DemucsCpp) {
+        return QStringLiteral("demucscpp");
+    }
     return model == stems::Model::Spleeter ? QStringLiteral("spleeter")
                                            : QStringLiteral("htdemucs");
 }
@@ -100,6 +106,10 @@ QmlStemsProxy* QmlStemsProxy::create(QQmlEngine* pQmlEngine, QJSEngine*) {
 
 bool QmlStemsProxy::spleeterInstalled() const {
     return stems::StemModels::isInstalled(stems::Model::Spleeter);
+}
+
+bool QmlStemsProxy::demucsCppInstalled() const {
+    return stems::StemModels::isInstalled(stems::Model::DemucsCpp);
 }
 
 bool QmlStemsProxy::htdemucsInstalled() const {

@@ -14,8 +14,7 @@ class QNetworkReply;
 namespace mixxx {
 namespace stems {
 
-/// The model files, downloaded on demand from the release
-/// "stems-models-v1" of the app's GitHub repository into the app's storage
+/// Model files downloaded on demand to private app storage.
 class StemModels : public QObject {
     Q_OBJECT
   public:
@@ -23,6 +22,7 @@ class StemModels : public QObject {
     ~StemModels() override;
 
     static QString modelDir(Model model);
+    static bool verifyNativeWeights(const QString& path);
     static bool isInstalled(Model model);
     /// Size of the download in bytes
     static qint64 downloadSize(Model model);
