@@ -82,7 +82,9 @@ void WaveformRenderMarkBase::updateMarksFromCues() {
         QColor newColor = mixxx::RgbColor::toQColor(pCue->getColor());
         const bool mix = pCue->getType() == mixxx::CueType::HotCue &&
                 mixxx::analyzer::isMixPoint(hotCue, newLabel);
-        const auto primary = mix && hotCue % 2 ? pTrackInfo->findHotcueByIndex(hotCue - 1) : nullptr;
+        const auto primary = mix && hotCue % 2
+                ? pTrackInfo->findHotcueByIndex(hotCue - 1)
+                : CuePointer{};
         pMark->setMixPoint(mix, primary && primary->getType() == mixxx::CueType::HotCue &&
                 mixxx::analyzer::isMixPoint(hotCue - 1, primary->getLabel()));
         pMark->setText(newLabel);

@@ -663,7 +663,9 @@ void QmlPlayerProxy::refreshHotcueLabels() {
                         }
                     }
                     m_mixWindows[hc - 12] = {frame, target, hc < 14};
-                    const auto primary = hc % 2 ? m_pCurrentTrack->findHotcueByIndex(hc - 1) : nullptr;
+                    const auto primary = hc % 2
+                            ? m_pCurrentTrack->findHotcueByIndex(hc - 1)
+                            : CuePointer{};
                     const bool alternative = primary && primary->getType() == CueType::HotCue &&
                             analyzer::isMixPoint(hc - 1, primary->getLabel());
                     points.append(QVariantMap{

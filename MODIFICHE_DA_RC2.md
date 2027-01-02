@@ -38,6 +38,9 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 
 ### Assistente musicale e TrackSense
 
+- **Mix Points** — Corretto l’errore di compilazione in QML e nel rendering
+  della forma d’onda usando `CuePointer{}` quando manca l’Hot Cue primario.
+
 - **Energia E1–E6** — TrackSense riutilizza le analisi esistenti senza
   rileggere l’audio. La libreria salva i livelli automatici e le correzioni
   manuali. I deck Onyx mostrano il livello del brano.
