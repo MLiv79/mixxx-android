@@ -75,6 +75,10 @@ QByteArray TrackSenseStore::toJson(const TrackSenseResult& result) {
     root[QStringLiteral("v")] = result.version;
     root[QStringLiteral("algorithm")] = result.algorithmVersion;
     root[QStringLiteral("musicEnergy")] = result.musicEnergy;
+    const auto& prefs = result.mixOverride;
+    root[QStringLiteral("mixOverride")] = QJsonArray{prefs.bars, prefs.modes[0],
+            prefs.modes[1], prefs.targets[0], prefs.targets[1],
+            prefs.customBars[0], prefs.customBars[1]};
     QJsonArray generated;
     for (const auto& cue : result.generatedCues) {
         generated.append(QJsonArray{cue.hotCueIndex, cue.startFrame, cue.label,
@@ -123,6 +127,21 @@ std::optional<TrackSenseResult> TrackSenseStore::fromJson(const QByteArray& byte
         return std::nullopt;
     }
     result.algorithmVersion = root.value(QStringLiteral("algorithm")).toInt(0);
+    const auto options = root.value(QStringLiteral("mixOverride")).toArray();
+    if (options.size() == 7) {
+        auto& prefs = result.mixOverride;
+        const int bars = options.at(0).toInt();
+        prefs.bars = bars == 16 || bars == 32 ? bars : 0;
+        for (int side = 0; side < 2; ++side) {
+            const int mode = options.at(side + 1).toInt(-1);
+            prefs.modes[side] = mode >= 0 && mode <= 2 ? mode : -1;
+            const int custom = options.at(side + 5).toInt();
+            if (custom == 16 || custom == 32) {
+                prefs.customBars[side] = custom;
+                prefs.targets[side] = options.at(side + 3).toDouble(-1);
+            }
+        }
+    }
     const auto generated = root.value(QStringLiteral("generated")).toArray();
     for (const auto& item : generated) {
         const auto cue = item.toArray();

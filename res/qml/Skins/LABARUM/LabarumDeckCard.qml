@@ -5,6 +5,7 @@ import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
 import QtQuick 2.12
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 
 // Pioneer CDJ-3000 + Performance Pad Deck Card for LABARUM:
 // - Reactive TrackSense Aura border + Artwork + Title/Artist + Key + BPM/Clock
@@ -30,6 +31,188 @@ Rectangle {
     signal loadSamplerRequested(string samplerGroup)
 
     property var player: Mixxx.PlayerManager.getPlayer(root.group)
+    readonly property var mixPrefs: player && hasTrackSense ? player.mixPrefs : ({})
+    readonly property bool mixSet: hasTrackSense &&
+            (mixPrefs.bars > 0 || mixPrefs.incoming >= 0 || mixPrefs.outgoing >= 0)
+
+    Connections {
+        target: root.player
+        function onMixAssignmentFailed() { mixWarning.restart(); }
+        function onTrackChanged() { mixWarning.stop(); }
+    }
+    Timer { id: mixWarning; interval: 3300 }
+    Rectangle {
+        anchors.centerIn: parent
+        z: 100
+        visible: mixWarning.running
+        width: Math.min(330, root.width - 12)
+        height: warningText.implicitHeight + 16
+        radius: 5
+        color: "#ee111923"
+        border.color: "#ffca62"
+        Text {
+            id: warningText
+            anchors.centerIn: parent
+            width: parent.width - 16
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: "#ffca62"
+            text: !root.mixPrefs.current ? qsTr("Scan this track first.")
+                    : !Mixxx.Config.trackSenseMixEnabled ? qsTr("Mix points are disabled in TrackSense.")
+                    : qsTr("Check the beatgrid and the remaining bars. Mix point not saved.")
+        }
+    }
+    Loader {
+        id: mixDialog
+        active: false
+        onLoaded: item.open()
+        sourceComponent: Controls.Popup {
+            id: editor
+            parent: Controls.Overlay.overlay
+            anchors.centerIn: parent
+            width: Math.min(540, parent.width - 16)
+            height: Math.min(panel.implicitHeight + 24, parent.height - 16)
+            padding: 12
+            modal: true
+            focus: true
+            onClosed: mixDialog.active = false
+            property int bars: 0
+            property int incoming: -1
+            property int outgoing: -1
+            property bool failed: false
+            onAboutToShow: {
+                bars = root.mixPrefs.bars || 0;
+                incoming = root.hasTrackSense ? root.mixPrefs.incoming : -1;
+                outgoing = root.hasTrackSense ? root.mixPrefs.outgoing : -1;
+            }
+            Connections {
+                target: root.player
+                function onTrackChanged() { editor.close(); }
+            }
+            readonly property var preview: root.hasTrackSense && root.mixPrefs.current
+                    ? root.player.previewMix(bars, incoming, outgoing) : []
+            function stamp(t) {
+                const tenths = Math.round(t * 10);
+                return Math.floor(tenths / 600) + ":" + ("0" + Math.floor(tenths / 10) % 60).slice(-2)
+                        + "." + tenths % 10;
+            }
+            background: Rectangle { radius: 10; color: "#101720"; border.color: "#50829b" }
+            contentItem: Flickable {
+                clip: true
+                contentHeight: panel.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout {
+                    id: panel
+                    width: parent.width
+                    spacing: 7
+                    Text {
+                        text: "TrackSense  ·  " + root.group + "  ·  Mix IN / OUT"
+                        color: "#74d8ff"
+                        font.bold: true
+                        font.pixelSize: 15
+                    }
+                    Repeater {
+                        model: 3
+                        delegate: RowLayout {
+                            id: options
+                            required property int index
+                            readonly property int choice: index === 0 ? editor.bars
+                                    : index === 1 ? editor.incoming : editor.outgoing
+                            readonly property bool custom: index === 1 ? root.mixPrefs.incoming === 3
+                                    : index === 2 && root.mixPrefs.outgoing === 3
+                            visible: root.hasTrackSense && root.mixPrefs.current
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.preferredWidth: 34
+                                text: options.index === 0 ? "4/4" : options.index === 1 ? "IN" : "OUT"
+                                color: options.index === 0 ? "white" : options.index === 1 ? "#56eca8" : "#ffa765"
+                                font.bold: true
+                            }
+                            Repeater {
+                                model: options.index === 0 ? [0, 32, 16] : options.custom
+                                        ? [-1, 0, 1, 2, 3] : [-1, 0, 1, 2]
+                                delegate: LabarumButton {
+                                    required property int modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.preferredHeight: 34
+                                    active: options.choice === modelData
+                                    activeColor: "#136888"
+                                    text: options.index === 0 ? (modelData ? modelData + " / " + modelData / 2
+                                            : qsTr("Default") + " " + Mixxx.Config.trackSenseMixBars)
+                                            : modelData === -1 ? qsTr("Default")
+                                            : modelData === 0 ? "Smart" : modelData === 3 ? "★ Custom"
+                                            : options.index === 1 ? (modelData === 1 ? "Vocal" : "Drop / Chorus")
+                                            : (modelData === 1 ? "Outro" : qsTr("Vocal end"))
+                                    onClicked: {
+                                        if (options.index === 0) editor.bars = modelData;
+                                        else if (options.index === 1) editor.incoming = modelData;
+                                        else editor.outgoing = modelData;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    GridLayout {
+                        columns: 2
+                        visible: root.hasTrackSense && root.mixPrefs.current
+                        Layout.fillWidth: true
+                        Repeater {
+                            model: 4
+                            delegate: Text {
+                                required property int index
+                                readonly property var point: editor.preview.find(p => p.slot === index + 13)
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                color: index < 2 ? "#94f9bc" : "#ffca62"
+                                font.pixelSize: 12
+                                fontSizeMode: Text.HorizontalFit
+                                text: (index + 13) + "   " + (point ? point.label + "   " +
+                                        editor.stamp(point.start) + "   ◇ " + editor.stamp(point.target) : "—")
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: editor.failed ? "#ff8877" : "#c2cfdd"
+                        text: editor.failed ? qsTr("Could not save mix points.")
+                                : !root.mixPrefs.current ? qsTr("Scan this track first.")
+                                : !Mixxx.Config.trackSenseMixEnabled ? qsTr("Mix points are disabled in TrackSense.")
+                                : qsTr("Pad → ◇  ·  Reassign pads 13–16 for Custom. Default restores global settings.")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        LabarumButton {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            text: qsTr("Scan") + " AI"
+                            onClicked: { editor.close(); root.player.scanTrackSense(true); }
+                        }
+                        LabarumButton {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            text: qsTr("Cancel")
+                            onClicked: editor.close()
+                        }
+                        LabarumButton {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            text: qsTr("Apply")
+                            active: true
+                            activeColor: "#136888"
+                            disabled: !root.mixPrefs.current || !Mixxx.Config.trackSenseMixEnabled
+                            onClicked: {
+                                if (root.player.saveMix(editor.bars, editor.incoming, editor.outgoing))
+                                    editor.close();
+                                else editor.failed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     readonly property var track: player ? player.currentTrack : null
     readonly property bool trackLoaded: !!(player && player.trackLoaded)
     readonly property bool hasTrackSense: !!(player && player.hasTrackSense)
@@ -324,13 +507,13 @@ Rectangle {
                         Layout.minimumWidth: 32
                         disabled: root.analyzingSense
                         active: root.hasTrackSense || root.analyzingSense
-                        activeColor: root.analyzingSense ? stageStyle.fx : stageStyle.play
-                        text: root.analyzingSense ? "SCAN.." : (root.hasTrackSense ? "AI OK" : (stageStyle.onyx ? "AI CUE" : "SCAN"))
+                        activeColor: root.analyzingSense ? stageStyle.fx : root.mixSet ? "#148bc2" : stageStyle.play
+                        text: root.analyzingSense ? "SCAN.." : root.mixSet ? "AI SET" : (root.hasTrackSense ? "AI OK" : (stageStyle.onyx ? "AI CUE" : "SCAN"))
                         subtext: ""
                         fontSize: root.narrowDeck ? 8 : 9
                         onClicked: {
                             if (player) {
-                                player.scanTrackSense(true);
+                                mixDialog.active = true;
                             }
                         }
                         onPressAndHold: {
@@ -830,7 +1013,24 @@ Rectangle {
                             hotcueNumber: cuePad.index + (bank.value ? 9 : 1)
                         }
 
+                        readonly property bool mixCustom: hc.hotcueNumber >= 13 &&
+                                (hc.hotcueNumber <= 14 ? root.mixPrefs.incoming : root.mixPrefs.outgoing) === 3
+                        Text {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 3
+                            color: "#ffd15b"
+                            font.pixelSize: 13
+                            visible: cuePad.mixCustom && hc.isSet && /^(IN|OUT) (8|16|32)$/.test(cuePad.customLabel)
+                            text: "★"
+                        }
                         readonly property string customLabel: {
+                            if (!hc.isSet && hc.hotcueNumber >= 13 && root.hasTrackSense && Mixxx.Config.trackSenseMixEnabled) {
+                                const incoming = hc.hotcueNumber <= 14;
+                                const bars = (incoming ? root.mixPrefs.inBars : root.mixPrefs.outBars)
+                                        || root.mixPrefs.bars || Mixxx.Config.trackSenseMixBars;
+                                return (incoming ? "IN " : "OUT ") + (hc.hotcueNumber % 2 ? bars : bars / 2);
+                            }
                             if (!hc.isSet || !root.player || !root.player.hotcueLabels) return "";
                             return hc.hotcueNumber <= root.player.hotcueLabels.length
                                 ? root.player.hotcueLabels[hc.hotcueNumber - 1]

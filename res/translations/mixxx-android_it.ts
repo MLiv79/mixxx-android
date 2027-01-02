@@ -6678,8 +6678,8 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
             <translation>Crea i punti di mix sui pad 13–16</translation>
         </message>
         <message>
-            <source>Scan outdated tracks for v8. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.</source>
-            <translation>Per v8 analizza i brani con dati obsoleti. Se poi cambi strategia, basta aggiornare i pad di mix. La voce è stimata. Se mancano battute il pad resta libero. I cue manuali si conservano.</translation>
+            <source>Scan outdated tracks for v9. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.</source>
+            <translation>Per v9 analizza i brani con dati obsoleti. Se poi cambi strategia, basta aggiornare i pad di mix. La voce è stimata. Se mancano battute il pad resta libero. I cue manuali si conservano.</translation>
         </message>
         <message>
             <source>Update mix pads only · collection</source>
@@ -6848,4 +6848,17 @@ Vuoi selezionare un dispositivo di ingresso?</translation>
             <translation>Modifica energia</translation>
         </message>
     </context>
+<context>
+    <name>LabarumDeckCard</name>
+    <message><source>Check the beatgrid and the remaining bars. Mix point not saved.</source><translation>Punto di mix non salvato. Controlla la griglia e le battute disponibili.</translation></message>
+    <message><source>Default</source><translation>Globale</translation></message>
+    <message><source>Scan</source><translation>Analisi</translation></message>
+    <message><source>Cancel</source><translation>Annulla</translation></message>
+    <message><source>Apply</source><translation>Applica</translation></message>
+    <message><source>Vocal end</source><translation>Fine voce</translation></message>
+    <message><source>Could not save mix points.</source><translation>Impossibile salvare i punti di mix.</translation></message>
+    <message><source>Scan this track first.</source><translation>Prima analizza il brano con Analisi AI.</translation></message>
+    <message><source>Mix points are disabled in TrackSense.</source><translation>I punti di mix sono disattivati in TrackSense.</translation></message>
+    <message><source>Pad → ◇  ·  Reassign pads 13–16 for Custom. Default restores global settings.</source><translation>Pad → ◇  ·  Riassegna i pad 13–16 per personalizzarli. Globale ripristina le impostazioni generali.</translation></message>
+</context>
 </TS>

@@ -119,7 +119,7 @@ Category {
                     onToggled: Mixxx.Config.trackSenseMixEnabled = checked
                 }
                 Note {
-                    text: qsTr("Scan outdated tracks for v8. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.")
+                    text: qsTr("Scan outdated tracks for v9. Then update mix pads only after changing strategy. Vocal positions are estimates. Missing windows stay empty. Manual cues are kept.")
                 }
                 ActionButton {
                     text: Mixxx.Config.trackSenseMixEnabled

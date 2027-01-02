@@ -144,7 +144,7 @@ class WaveformMark {
     bool isVisible() const {
         if (m_mixControl && hasVisible()) {
             const double mode = m_pVisibleCO->get();
-            return !m_mixPoint || mode == 0 || (mode == 1 && getHotCue() % 2 == 0);
+            return !m_mixPoint || mode == 0 || (mode == 1 && !m_mixAlternative);
         }
         if (!hasVisible()) {
             return true;
@@ -167,7 +167,8 @@ class WaveformMark {
         m_pVisibleCO->connectValueChanged(receiver, slot, Qt::AutoConnection);
     }
 
-    void setMixPoint(bool mix) {
+    void setMixPoint(bool mix, bool alternative) {
+        m_mixAlternative = alternative;
         if (m_mixControl && m_mixPoint != mix) {
             m_mixPoint = mix;
             m_align = (mix ? Qt::AlignTop : Qt::AlignBottom) | Qt::AlignRight;
@@ -243,6 +244,7 @@ class WaveformMark {
     QColor m_textColor;
     bool m_mixControl{false};
     bool m_mixPoint{false};
+    bool m_mixAlternative{false};
     QString m_text;
     Qt::Alignment m_align;
     QString m_pixmapPath;

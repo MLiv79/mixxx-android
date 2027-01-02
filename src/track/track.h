@@ -502,6 +502,7 @@ class Track : public QObject {
     void ratingUpdated(int rating);
     void cuesUpdated();
     void trackSenseUpdated();
+    void mixAssignmentFailed();
 #ifdef __STEM__
     void stemsUpdated();
 #endif

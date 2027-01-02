@@ -170,6 +170,11 @@ void QmlPlayerProxy::slotTrackLoaded(TrackPointer pTrack) {
     m_pCurrentTrack = pTrack;
     if (m_pCurrentTrack != nullptr) {
         connect(m_pCurrentTrack.get(),
+                &Track::mixAssignmentFailed,
+                this,
+                &QmlPlayerProxy::mixAssignmentFailed,
+                Qt::UniqueConnection);
+        connect(m_pCurrentTrack.get(),
                 &Track::trackSenseUpdated,
                 this,
                 &QmlPlayerProxy::reloadTrackSense,
@@ -658,11 +663,14 @@ void QmlPlayerProxy::refreshHotcueLabels() {
                         }
                     }
                     m_mixWindows[hc - 12] = {frame, target, hc < 14};
+                    const auto primary = hc % 2 ? m_pCurrentTrack->findHotcueByIndex(hc - 1) : nullptr;
+                    const bool alternative = primary && primary->getType() == CueType::HotCue &&
+                            analyzer::isMixPoint(hc - 1, primary->getLabel());
                     points.append(QVariantMap{
                             {QStringLiteral("label"), next[hc]},
                             {QStringLiteral("bars"), bars},
                             {QStringLiteral("vocalBars"), vocalBars},
-                            {QStringLiteral("shortMix"), bool(hc % 2)},
+                            {QStringLiteral("shortMix"), alternative},
                             {QStringLiteral("incoming"), hc < 14},
                             {QStringLiteral("color"), RgbColor::toQColor(pCue->getColor())},
                             {QStringLiteral("seconds"), frame / analysis->sampleRate},
@@ -693,6 +701,97 @@ void QmlPlayerProxy::clearMagicCues() {
         return;
     }
     AnalyzerTrackSense::clearAiMagicCues(m_pCurrentTrack);
+}
+
+QVariantMap QmlPlayerProxy::mixPrefs() const {
+    if (!hasTrackSense()) {
+        return {};
+    }
+    const auto& prefs = m_trackSenseResult->mixOverride;
+    int lengths[] = {prefs.customBars[0], prefs.customBars[1]};
+    for (const auto& cue : m_trackSenseResult->generatedCues) {
+        if ((cue.hotCueIndex == 13 || cue.hotCueIndex == 15) &&
+                cue.label.endsWith(QStringLiteral(" 8"))) {
+            lengths[(cue.hotCueIndex - 12) / 2] = 16;
+        }
+    }
+    return {{QStringLiteral("bars"), prefs.bars},
+            {QStringLiteral("incoming"), prefs.targets[0] >= 0 ? 3 : prefs.modes[0]},
+            {QStringLiteral("outgoing"), prefs.targets[1] >= 0 ? 3 : prefs.modes[1]},
+            {QStringLiteral("inBars"), lengths[0]},
+            {QStringLiteral("outBars"), lengths[1]},
+            {QStringLiteral("current"), m_trackSenseResult->algorithmVersion >=
+                            analyzer::TrackSenseResult::kAlgorithmVersion}};
+}
+
+static bool configureMix(analyzer::TrackSenseResult* result, int bars, int incoming, int outgoing) {
+    if (bars != 0 && bars != 16 && bars != 32) {
+        return false;
+    }
+    auto& prefs = result->mixOverride;
+    for (int side : {0, 1}) {
+        const int mode = side ? outgoing : incoming;
+        if (mode == 3 && prefs.targets[side] >= 0) {
+            if (bars && bars != prefs.bars) {
+                prefs.customBars[side] = bars;
+            }
+        } else if (mode >= -1 && mode <= 2) {
+            prefs.modes[side] = mode;
+            prefs.targets[side] = -1;
+            prefs.customBars[side] = 0;
+        } else {
+            return false;
+        }
+    }
+    prefs.bars = bars;
+    return true;
+}
+
+QVariantList QmlPlayerProxy::previewMix(int bars, int incoming, int outgoing) const {
+    QVariantList points;
+    if (!m_pCurrentTrack || !hasTrackSense()) {
+        return points;
+    }
+    auto result = *m_trackSenseResult;
+    if (!configureMix(&result, bars, incoming, outgoing)) {
+        return points;
+    }
+    const auto settings = AnalyzerTrackSense::mixSettings(QmlConfigProxy::get());
+    const auto beats = m_pCurrentTrack->getBeats();
+    for (const auto& cue : AnalyzerTrackSense::planCues(m_pCurrentTrack, result, settings)) {
+        if (cue.hotCueIndex < 12) {
+            continue;
+        }
+        const int length = cue.label.section(QLatin1Char(' '), 1).toInt();
+        auto start = audio::FramePos(cue.startFrame);
+        double target = cue.startFrame + length * 240.0 * result.sampleRate / result.bpm;
+        if (beats) {
+            start = beats->findClosestBeat(start);
+            if (!start.isValid()) {
+                continue;
+            }
+            const auto end = beats->findNthBeat(start, length * 4 + 1);
+            if (!end.isValid()) {
+                continue;
+            }
+            target = end.value();
+        }
+        points.append(QVariantMap{{QStringLiteral("slot"), cue.hotCueIndex + 1},
+                {QStringLiteral("label"), cue.label},
+                {QStringLiteral("start"), start.value() / result.sampleRate},
+                {QStringLiteral("target"), target / result.sampleRate}});
+    }
+    return points;
+}
+
+bool QmlPlayerProxy::saveMix(int bars, int incoming, int outgoing) {
+    if (!m_pCurrentTrack || m_trackSenseAnalyzing) {
+        return false;
+    }
+    auto result = analyzer::TrackSenseStore::load(m_pCurrentTrack->getLocation());
+    return result && configureMix(&*result, bars, incoming, outgoing) &&
+            AnalyzerTrackSense::updateMix(m_pCurrentTrack, *result,
+                    AnalyzerTrackSense::mixSettings(QmlConfigProxy::get()));
 }
 
 void QmlPlayerProxy::scanTrackSense(bool replaceAiCues) {
@@ -735,6 +834,15 @@ void QmlPlayerProxy::scanTrackSense(bool replaceAiCues) {
 
                 const bool valid = outcome.has_value() && outcome->isValid();
                 if (valid) {
+                    if (auto old = analyzer::TrackSenseStore::load(location)) {
+                        outcome->mixOverride = old->mixOverride;
+                        for (const auto& cue : old->generatedCues) {
+                            if (!replaceAiCues || (cue.hotCueIndex >= 12 && cue.hotCueIndex < 16 &&
+                                    old->mixOverride.targets[(cue.hotCueIndex - 12) / 2] >= 0)) {
+                                outcome->generatedCues.push_back(cue);
+                            }
+                        }
+                    }
                     AnalyzerTrackSense::applyStructureToTrack(pTrack,
                             *outcome,
                             replaceAiCues || magicCuesOnLoadEnabled(),

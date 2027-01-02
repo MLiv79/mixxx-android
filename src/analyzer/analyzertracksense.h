@@ -36,6 +36,11 @@ class AnalyzerTrackSense : public Analyzer {
         int outgoing;
     };
     static MixSettings mixSettings(const UserSettingsPointer& config);
+    static std::vector<analyzer::TrackSenseMagicCue> planCues(const TrackPointer& track,
+            const analyzer::TrackSenseResult& result, MixSettings settings);
+    static bool updateMix(const TrackPointer& track, analyzer::TrackSenseResult result,
+            MixSettings settings, int side = -1);
+    static bool assignMix(const TrackPointer& track, int slot, double frame, MixSettings settings);
     static void applyBatchCues(const TrackPointer& pTrack,
             analyzer::TrackSenseResult* pResult,
             const std::vector<analyzer::TrackSenseMagicCue>& previous,

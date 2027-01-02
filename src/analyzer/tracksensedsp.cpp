@@ -2164,6 +2164,62 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
                         recoverRefrains(beatStats, m_frames, first, end, downbeatOffset, &result)))) {
             splitRepeatedGrooves(beatStats, end, &result);
         }
+        // A short bass cut over a continuing kick can split one vocal phrase
+        // into several loudness blocks. Test the actual eight-bar boundary.
+        auto& map = result.sections;
+        const int phrase = first + 32;
+        if (phrase + 16 < end && map.size() >= 3 &&
+                map[1].type == SectionType::Buildup && map[2].type == SectionType::Chorus &&
+                beatAt(beatStats, map[1].startFrame) < phrase &&
+                beatAt(beatStats, map[1].startFrame) >= phrase - 12 &&
+                beatAt(beatStats, map[2].startFrame) > phrase &&
+                beatAt(beatStats, map[2].startFrame) <= phrase + 12) {
+            const double dip = meanBand(beatStats, phrase - 8, phrase, &BeatStat::lowRms);
+            if (dip < 0.8 * meanBand(beatStats, phrase - 16, phrase - 8, &BeatStat::lowRms) &&
+                    dip < 0.8 * meanBand(beatStats, phrase, phrase + 16, &BeatStat::lowRms) &&
+                    meanBand(beatStats, phrase, phrase + 16, &BeatStat::midRms) >
+                            1.2 * meanBand(beatStats, phrase - 8, phrase, &BeatStat::midRms) &&
+                    meanBand(beatStats, phrase - 8, phrase, &BeatStat::lowAttack) >
+                            0.8 * meanBand(beatStats, phrase, phrase + 8, &BeatStat::lowAttack)) {
+                map[2].startFrame = beatStats[phrase].startFrame;
+                map[2].type = SectionType::Verse;
+                map[2].label = QStringLiteral("Vocal");
+                for (std::size_t i = 3; i < map.size(); ++i) {
+                    const int detected = beatAt(beatStats, map[i].startFrame);
+                    const int at = phrase + ((detected - phrase + 16) / 32) * 32;
+                    if (at <= phrase || at + 8 > end || std::abs(detected - at) > 8 ||
+                            map[i - 1].startFrame >= beatStats[at].startFrame) {
+                        continue;
+                    }
+                    const double before = meanBand(beatStats, at - 8, at, &BeatStat::lowRms);
+                    const double after = meanBand(beatStats, at, at + 8, &BeatStat::lowRms);
+                    if ((map[i].type == SectionType::Breakdown && before > 2 * after) ||
+                            (map[i].type == SectionType::Chorus && after > 2 * before)) {
+                        map[i].startFrame = beatStats[at].startFrame;
+                    }
+                }
+            }
+        }
+        // A fixed last-32-beat fallback may still be in the final refrain.
+        // Look for a decisive, sustained release into a spoken or quiet tail.
+        if (map.back().type == SectionType::Outro && map.size() > 1) {
+            const int exitBeat = beatAt(beatStats, map.back().startFrame);
+            if (exitBeat >= end - 36 && exitBeat + 14 <= end && exitBeat >= first + 8 &&
+                    meanBand(beatStats, exitBeat, exitBeat + 8, &BeatStat::totalRms) >
+                            0.85 * meanBand(beatStats, exitBeat - 8, exitBeat, &BeatStat::totalRms)) {
+                for (int i = exitBeat + 8; i + 6 <= end; ++i) {
+                    const double prior = meanBand(beatStats, i - 8, i, &BeatStat::totalRms);
+                    if (beatStats[i - 1].totalRms >= prior * 0.9 &&
+                            beatStats[i].totalRms < prior * 0.75 &&
+                            meanBand(beatStats, i, end, &BeatStat::totalRms) < prior * 0.5 &&
+                            meanBand(beatStats, i, end, &BeatStat::lowRms) <
+                                    0.5 * meanBand(beatStats, i - 8, i, &BeatStat::lowRms)) {
+                        map.back().startFrame = beatStats[i].startFrame;
+                        break;
+                    }
+                }
+            }
+        }
         result.sections.front().startFrame = start;
         int cursor = first;
         for (std::size_t i = 0; i < result.sections.size(); ++i) {
@@ -2194,7 +2250,7 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
     // including the pickup at zero if the grid starts one beat late.
     const bool pickup = first == 0 && result.sections.front().startFrame == 0 &&
             beatStats.front().startFrame > 0.9 * m_sampleRate * 60 / bpm;
-    const int origin = pickup ? -1 : first;
+    const int origin = pickup ? -1 : std::max(0, first - 1);
     int vocal = -1, peak = -1, outro = -1, vocalEnd = -1, lastPeakEnd = -1;
     for (const auto& section : result.sections) {
         const int at = beatAt(beatStats, section.startFrame);
@@ -2266,13 +2322,15 @@ TrackSenseResult TrackSenseDsp::finalize(const BeatsPointer& pBeats,
     const double peakScore = windows(peak, 0, result.peakEnd.data());
     const double outroScore = windows(outro, 1, result.vocalOutro.data());
     const double vocalScore = windows(vocalEnd, 1, result.peakEnd.data());
-    const int entry = peakScore > 0 && (vocal > peak || peakScore >= verseScore) ? peak : vocal;
+    // Never select a late reprise as the Smart entrance. Prefer the
+    // first viable phrase, even when a later drop has more lead-in.
+    const int entry = verseScore > 0 && (peakScore <= 0 || vocal <= peak) ? vocal : peak;
     // Favor the outro when both windows are musically usable. A stronger
     // later vocal release can win if the outro contains pauses or speech.
     const int exit = outroScore > 0 && (vocalEnd <= outro || outroScore >= 0.85 * vocalScore)
             ? outro
             : (vocalScore > 0 ? vocalEnd : lastPeakEnd);
-    if (entry < exit || exit < 0 || exit >= end) {
+    if (entry <= first + (end - first) / 2 && (entry < exit || exit < 0 || exit >= end)) {
         windows(entry, 0, result.mixFrames);
     }
     windows(exit, 1, result.mixFrames);
@@ -2421,6 +2479,13 @@ std::vector<TrackSenseMagicCue> TrackSenseDsp::generateMagicCues(
             const double* frames = result.mixFrames;
             if (result.algorithmVersion >= 8 && (mode == 1 || mode == 2)) {
                 frames = mode == 1 ? result.vocalOutro.data() : result.peakEnd.data();
+            }
+            // Smart can still offer an eight-bar launch for a short intro.
+            if (mode == 0 && mixBars == 32 && i % 2 && frames[index] < 0 &&
+                    frames[index + 2] < 0 && frames[index - 2] >= 0) {
+                cues.push_back({12 + i, frames[index - 2],
+                        i < 2 ? QStringLiteral("IN 8") : QStringLiteral("OUT 8"), colors[i]});
+                continue;
             }
             const double start = frames[index];
             if (start < 0 || start >= result.totalFrames ||

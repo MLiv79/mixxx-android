@@ -385,6 +385,48 @@ TEST(TrackSenseTest, MixStrategiesSurviveCacheWithoutInventingMissingWindows) {
     EXPECT_DOUBLE_EQ(peak[1].startFrame + 64 * 8000, peak[2].startFrame + 32 * 8000);
 }
 
+TEST(TrackSenseTest, SmartKeepsOnlyAvailableLaunchOnShortIntro) {
+    TrackSenseResult result;
+    result.sampleRate = 16000;
+    result.totalFrames = 3200000;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, result.totalFrames, 0.6}};
+    result.mixFrames[0] = 1234;
+    const auto points = TrackSenseDsp::generateMagicCues(result, true, 32);
+    ASSERT_EQ(2u, points.size());
+    EXPECT_EQ(13, points.back().hotCueIndex);
+    EXPECT_EQ(QStringLiteral("IN 8"), points.back().label);
+    EXPECT_DOUBLE_EQ(1234, points.back().startFrame);
+}
+
+TEST(TrackSenseTest, CustomPairSharesDestinationAndSurvivesCache) {
+    auto track = Track::newTemporary();
+    ASSERT_TRUE(track->trySetBeats(mixxx::Beats::fromConstTempo(
+            mixxx::audio::SampleRate(44100), mixxx::audio::FramePos(0), mixxx::Bpm(120))));
+    constexpr double beat = 22050;
+    TrackSenseResult result;
+    result.sampleRate = 44100;
+    result.totalFrames = 512 * beat;
+    result.sections = {{TrackSenseSectionType::Intro, {}, 0, 0, result.totalFrames, 0.6}};
+    result.mixOverride.customBars[0] = 16;
+    result.mixOverride.targets[0] = 96 * beat;
+    result.mixOverride.modes[1] = 2;
+    result.peakEnd[5] = 352 * beat;
+    auto cached = TrackSenseStore::fromJson(TrackSenseStore::toJson(result));
+    ASSERT_TRUE(cached);
+    const auto cues = mixxx::AnalyzerTrackSense::planCues(track, *cached, 32);
+    ASSERT_EQ(4u, cues.size());
+    for (const auto& cue : cues) {
+        if (cue.hotCueIndex == 12) EXPECT_DOUBLE_EQ(32 * beat, cue.startFrame);
+        if (cue.hotCueIndex == 13) EXPECT_DOUBLE_EQ(64 * beat, cue.startFrame);
+        if (cue.hotCueIndex == 14) EXPECT_DOUBLE_EQ(352 * beat, cue.startFrame);
+    }
+    cached->mixOverride.targets[0] = 48 * beat;
+    const auto shorter = mixxx::AnalyzerTrackSense::planCues(track, *cached, 32);
+    ASSERT_EQ(3u, shorter.size());
+    EXPECT_EQ(13, shorter.back().hotCueIndex);
+    EXPECT_DOUBLE_EQ(16 * beat, shorter.back().startFrame);
+}
+
 TEST(TrackSenseTest, SectionPickupDoesNotResetTheMeter) {
     TrackSenseResult result;
     result.sampleRate = 16000;

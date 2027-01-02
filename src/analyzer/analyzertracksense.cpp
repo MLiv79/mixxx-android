@@ -101,6 +101,10 @@ void AnalyzerTrackSense::storeResults(TrackPointer pTrack) {
         return;
     }
 
+    if (auto old = analyzer::TrackSenseStore::load(pTrack->getLocation())) {
+        result.mixOverride = old->mixOverride;
+        result.generatedCues = old->generatedCues;
+    }
     const bool enableMagicCues =
             m_pConfig && m_pConfig->getValue(kTrackSenseMagicCuesKey, true);
     applyStructureToTrack(pTrack, result, enableMagicCues, false,
@@ -129,6 +133,8 @@ void AnalyzerTrackSense::clearAiMagicCues(const TrackPointer& pTrack) {
     for (const CuePointer& pCue : existingCues) {
         if (pCue && pCue->getType() == CueType::HotCue &&
                 pCue->getHotCue() != Cue::kNoHotCue &&
+                !(stored && pCue->getHotCue() >= 12 && pCue->getHotCue() < 16 &&
+                        stored->mixOverride.targets[(pCue->getHotCue() - 12) / 2] >= 0) &&
                 (stored && stored->algorithmVersion > 0
                                 ? matchesGeneratedCue(pCue, stored->generatedCues)
                                 : isLegacyMagicCue(pCue))) {
@@ -218,6 +224,144 @@ void AnalyzerTrackSense::applyStructureToTrack(
     addMagicCues(pTrack, result, replaceAiCues, pGenerated, settings);
 }
 
+std::vector<analyzer::TrackSenseMagicCue> AnalyzerTrackSense::planCues(
+        const TrackPointer& track, const analyzer::TrackSenseResult& result, MixSettings settings) {
+    const auto& prefs = result.mixOverride;
+    const int bars = prefs.bars ? prefs.bars : settings.bars;
+    auto cues = analyzer::TrackSenseDsp::generateMagicCues(result, true,
+            settings.bars ? bars : 0,
+            prefs.modes[0] < 0 ? settings.incoming : prefs.modes[0],
+            prefs.modes[1] < 0 ? settings.outgoing : prefs.modes[1]);
+    const auto beats = track->getBeats();
+    constexpr uint32_t colors[] = {0x15E879, 0x94F9BC, 0xFF791E, 0xFFCA62};
+    for (int side = 0; side < 2; ++side) {
+        if (prefs.targets[side] < 0) {
+            continue;
+        }
+        const int slot = 12 + side * 2;
+        cues.erase(std::remove_if(cues.begin(), cues.end(), [slot](const auto& cue) {
+            return cue.hotCueIndex == slot || cue.hotCueIndex == slot + 1;
+        }), cues.end());
+        if (!beats || prefs.targets[side] > result.totalFrames) {
+            continue;
+        }
+        const auto target = beats->findClosestBeat(audio::FramePos(prefs.targets[side]));
+        if (!target.isValid() || target.value() > result.totalFrames) {
+            continue;
+        }
+        for (int i = 0; i < 2; ++i) {
+            const int length = prefs.customBars[side] >> i;
+            const auto start = beats->findNthBeat(target, -(4 * length + 1));
+            if (start.isValid() && start.value() >= 0) {
+                cues.push_back({slot + i, start.value(),
+                        (side ? QStringLiteral("OUT ") : QStringLiteral("IN ")) +
+                                QString::number(length), colors[slot + i - 12]});
+            }
+        }
+    }
+    return cues;
+}
+
+bool AnalyzerTrackSense::updateMix(const TrackPointer& track, analyzer::TrackSenseResult result,
+        MixSettings settings, int side) {
+    const auto old = track->getCuePoints();
+    auto& generated = result.generatedCues;
+    auto selected = [side](int slot) {
+        return slot >= 12 && slot < 16 && (side < 0 || (slot - 12) / 2 == side);
+    };
+    bool occupied[16]{};
+    const auto plan = planCues(track, result, settings);
+    for (int pair = 0; pair < 2; ++pair) {
+        const int base = 12 + 2 * pair;
+        if (selected(base) && result.mixOverride.targets[pair] >= 0 &&
+                std::none_of(plan.begin(), plan.end(), [base](const auto& cue) {
+                    return cue.hotCueIndex == base || cue.hotCueIndex == base + 1;
+                })) {
+            return false;
+        }
+    }
+    for (const auto& cue : old) {
+        if (!cue || !selected(cue->getHotCue())) {
+            continue;
+        }
+        if (cue->getType() == CueType::HotCue && matchesGeneratedCue(cue, generated)) {
+            track->removeCue(cue);
+        } else {
+            occupied[cue->getHotCue()] = true;
+        }
+    }
+    generated.erase(std::remove_if(generated.begin(), generated.end(), [&](const auto& cue) {
+        return selected(cue.hotCueIndex);
+    }), generated.end());
+    for (auto point : plan) {
+        const int slot = point.hotCueIndex;
+        if (!selected(slot) || occupied[slot]) {
+            continue;
+        }
+        auto pos = audio::FramePos(point.startFrame);
+        if (auto beats = track->getBeats(); beats && point.startFrame > 0) {
+            const auto nearest = beats->findClosestBeat(pos);
+            if (nearest.isValid()) {
+                pos = nearest;
+            }
+        }
+        auto cue = track->createAndAddCue(CueType::HotCue, slot, pos,
+                audio::kInvalidFramePos, RgbColor(point.colorRgb));
+        if (!cue) {
+            track->setCuePoints(old);
+            return false;
+        }
+        cue->setLabel(point.label);
+        point.startFrame = pos.value();
+        generated.push_back(point);
+    }
+    if (!analyzer::TrackSenseStore::save(track->getLocation(), result)) {
+        track->setCuePoints(old);
+        return false;
+    }
+    emit track->trackSenseUpdated();
+    return true;
+}
+
+bool AnalyzerTrackSense::assignMix(const TrackPointer& track, int slot, double frame,
+        MixSettings settings) {
+    auto result = analyzer::TrackSenseStore::load(track->getLocation());
+    const auto beats = track->getBeats();
+    if (!result || !beats || !settings.bars || slot < 12 || slot >= 16) {
+        return false;
+    }
+    for (const auto& cue : track->getCuePoints()) {
+        if (cue && cue->getHotCue() == slot) {
+            return false;
+        }
+    }
+    const int side = (slot - 12) / 2;
+    auto& prefs = result->mixOverride;
+    int bars = prefs.bars ? prefs.bars : settings.bars;
+    if (prefs.targets[side] >= 0) {
+        bars = prefs.customBars[side];
+    }
+    // A Smart short-intro fallback is still an eight-bar pad after deletion.
+    if (bars == 32 && prefs.targets[side] < 0) {
+        for (const auto& cue : planCues(track, *result, settings)) {
+            if (cue.hotCueIndex == 13 + 2 * side && cue.label.endsWith(QStringLiteral(" 8"))) {
+                bars = 16;
+            }
+        }
+    }
+    const auto start = beats->findClosestBeat(audio::FramePos(frame));
+    if (!start.isValid() || start.value() < 0) {
+        return false;
+    }
+    const auto target = beats->findNthBeat(start, 4 * (bars >> (slot % 2)) + 1);
+    if (!target.isValid() || target.value() > result->totalFrames) {
+        return false;
+    }
+    prefs.customBars[side] = bars;
+    prefs.targets[side] = target.value();
+    return updateMix(track, *result, settings, side);
+}
+
 void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         const analyzer::TrackSenseResult& result,
         bool fillFreeSlots,
@@ -240,8 +384,7 @@ void AnalyzerTrackSense::addMagicCues(const TrackPointer& pTrack,
         return;
     }
 
-    const auto magicCues = analyzer::TrackSenseDsp::generateMagicCues(
-            result, true, settings.bars, settings.incoming, settings.outgoing);
+    const auto magicCues = planCues(pTrack, result, settings);
     for (const auto& mc : magicCues) {
         int slot = mc.hotCueIndex;
         if (slot < 0 || slot >= 16 || (mixOnly && slot < 12)) {
@@ -346,9 +489,17 @@ void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
     if (!pTrack || !pResult || !pResult->isValid()) {
         return;
     }
+    std::vector<analyzer::TrackSenseMagicCue> preserved;
     for (const auto& pCue : pTrack->getCuePoints()) {
         if (!pCue || pCue->getType() != CueType::HotCue ||
                 pCue->getHotCue() < (mixOnly ? 12 : 0) || pCue->getHotCue() >= 16) {
+            continue;
+        }
+        const int slot = pCue->getHotCue();
+        if (slot >= 12 && pResult->mixOverride.targets[(slot - 12) / 2] >= 0 &&
+                !pTrack->getBeats() && matchesGeneratedCue(pCue, previous)) {
+            preserved.push_back(*std::find_if(previous.begin(), previous.end(),
+                    [slot](const auto& cue) { return cue.hotCueIndex == slot; }));
             continue;
         }
         // Never infer ownership from a name or color alone. A moved,
@@ -366,6 +517,7 @@ void AnalyzerTrackSense::applyBatchCues(const TrackPointer& pTrack,
         applyStructureToTrack(pTrack, *pResult, false);
         pResult->generatedCues.clear();
     }
+    pResult->generatedCues.insert(pResult->generatedCues.end(), preserved.begin(), preserved.end());
     addMagicCues(pTrack, *pResult, true, &pResult->generatedCues, settings, mixOnly);
 }
 

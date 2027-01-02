@@ -1,5 +1,11 @@
 #include "engine/controls/cuecontrol.h"
 
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+
+#include "analyzer/analyzertracksense.h"
+#endif
+
 #include "control/controlindicator.h"
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
@@ -962,10 +968,23 @@ void CueControl::hotcueSet(HotcueControl* pControl, double value, HotcueSetMode 
         return;
     }
 
-    // Note: the cue is just detached from the hotcue control
-    // It remains in the database for later use
-    // TODO: find a rule, that allows us to delete the cue as well
-    // https://github.com/mixxxdj/mixxx/issues/8740
+#ifdef Q_OS_ANDROID
+    const int slot = pControl->getHotcueIndex();
+    if (slot >= 12 && slot < 16 && mode != HotcueSetMode::Loop) {
+        const auto position = getQuantizedCurrentPosition();
+        // Both controller and touch pass here. Keep cache access and track
+        // changes off the control callback and outside the track mutex.
+        QMetaObject::invokeMethod(QCoreApplication::instance(),
+                [track = m_pLoadedTrack, config = getConfig(), slot, position] {
+                    if (!position.isValid() ||
+                            !mixxx::AnalyzerTrackSense::assignMix(track, slot, position.value(),
+                                    mixxx::AnalyzerTrackSense::mixSettings(config))) {
+                        emit track->mixAssignmentFailed();
+                    }
+                }, Qt::QueuedConnection);
+        return;
+    }
+#endif
     hotcueClear(pControl, value);
 
     mixxx::audio::FramePos cueStartPosition;

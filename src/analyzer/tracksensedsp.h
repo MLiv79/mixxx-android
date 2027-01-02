@@ -60,7 +60,7 @@ struct TrackSenseResult {
     static constexpr int kCurrentVersion = 2;
 
     // Independent of the JSON format. Missing in legacy analyses.
-    static constexpr int kAlgorithmVersion = 8;
+    static constexpr int kAlgorithmVersion = 9;
     int algorithmVersion{kAlgorithmVersion};
     int version{kCurrentVersion};
     std::vector<TrackSenseMagicCue> generatedCues;
@@ -69,6 +69,12 @@ struct TrackSenseResult {
     double bpm{120.0};
     int barsPerPhrase{8};
     // Alternating IN/OUT positions for 8, 16 and 32 bars. Negative means unavailable.
+    struct MixOverride {
+        int bars{0};
+        int customBars[2]{0, 0};
+        int modes[2]{-1, -1};
+        double targets[2]{-1, -1};
+    } mixOverride;
     double mixFrames[6]{-1, -1, -1, -1, -1, -1};
     // Alternative target windows in the same order as mixFrames.
     std::array<double, 6> vocalOutro{-1, -1, -1, -1, -1, -1};

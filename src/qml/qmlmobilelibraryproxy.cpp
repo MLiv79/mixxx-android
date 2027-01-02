@@ -634,6 +634,10 @@ void QmlMobileLibraryProxy::scanNextTrack() {
                     pTrack->setCuePoints(oldCues);
                 };
                 const std::vector<analyzer::TrackSenseMagicCue> empty;
+                outcome.previous = analyzer::TrackSenseStore::load(location);
+                if (outcome.previous) {
+                    outcome.result->mixOverride = outcome.previous->mixOverride;
+                }
                 AnalyzerTrackSense::applyBatchCues(pTrack,
                         &*outcome.result,
                         outcome.previous ? outcome.previous->generatedCues : empty,
