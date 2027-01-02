@@ -56,6 +56,12 @@ Rectangle {
     Mixxx.ControlProxy { id: herculesMacro; group: root.padFxGroup; key: "super1" }
     readonly property string fxState: !herculesPower.value ? "BYPASS" : !herculesSend.value ? "SEND OFF" : ""
     readonly property string fxDepth: Math.round(herculesMix.value * 100) + "%"
+    Mixxx.ControlProxy { id: cfxLoaded; group: `[QuickEffectRack1_${root.group}]`; key: "loaded_chain_preset" }
+    function cfxLabel() {
+        const preset = Mixxx.EffectsManager.quickChainPresetModel.get(cfxLoaded.value);
+        return preset.display || preset.name || "CFX";
+    }
+    readonly property string cfxName: cfxLabel()
     Mixxx.ControlProxy {
         id: hardwareMode
         group: root.group
@@ -1250,6 +1256,7 @@ Rectangle {
 
                         Mixxx.ControlProxy { id: unitDeckEn; group: root.padFxGroup; key: `group_${root.group}_enable` }
                         Mixxx.ControlProxy { id: slotEn; group: padFxItem.sGroup; key: "enabled" }
+                        Mixxx.ControlProxy { id: slotNext; group: padFxItem.sGroup; key: "next_effect" }
 
                         LabarumButton {
                             anchors.fill: parent
@@ -1257,11 +1264,17 @@ Rectangle {
                             active: slotEn.value > 0 && (root.herculesFxUnit > 0 || unitDeckEn.value > 0)
                             activeColor: "#b86bff"
                             text: (padFxItem.fxProxy && padFxItem.fxProxy.loaded)
-                                ? padFxItem.fxProxy.effectName.substring(0, 7).toUpperCase()
+                                ? padFxItem.fxProxy.effectName.toUpperCase()
                                 : `FX ${padFxItem.modelData}`
                             subtext: root.herculesFxUnit ? (slotEn.value ? "ON " : "OFF ") + Math.round(slotMeta.value * 100) + "%"
                                 : root.phoneShort ? "" : "HOLD/TAP"
                             fontSize: root.phoneShort ? 8 : 9
+                            onPressAndHold: {
+                                fxSlotFocus.value = padFxItem.modelData;
+                                if (root.herculesFxUnit) root.focusFx();
+                                slotNext.value = 1;
+                                slotNext.value = 0;
+                            }
                             onClicked: {
                                 if (root.herculesFxUnit > 0) {
                                     fxSlotFocus.value = padFxItem.modelData;
@@ -1292,9 +1305,10 @@ Rectangle {
                         activeColor: index === 3 ? stageStyle.filter : root.deckAccent
                         active: index === 0 ? herculesSend.value > 0 : index === 3 ? cfxPadEn.value > 0
                             : index === 4 && herculesPower.value > 0
-                        text: ["SEND", "< CFX", "CFX >", "CFX", herculesPower.value ? "FX ON" : "BYPASS"][index]
+                        text: ["SEND", "< CFX", "CFX >", root.cfxName, herculesPower.value ? "FX ON" : "BYPASS"][index]
                         subtext: index === 0 ? "DEPTH " + root.fxDepth : index === 4
-                            ? "PARAM " + Math.round(herculesMacro.value * 100) + "%" : ""
+                            ? "PARAM " + Math.round(herculesMacro.value * 100) + "%"
+                            : index === 3 ? (active ? "CFX ON" : "CFX OFF") : ""
                         onClicked: {
                             root.focusFx();
                             if (index === 0) herculesSend.value = active ? 0 : 1;
@@ -1318,8 +1332,8 @@ Rectangle {
                         compact: root.ultraCompact || root.phoneShort
                         active: cfxPadEn.value > 0
                         activeColor: stageStyle.filter
-                        text: "CFX"
-                        subtext: root.phoneShort ? "" : (cfxPadEn.value > 0 ? "ACTIVE" : "BYPASS")
+                        text: root.cfxName
+                        subtext: root.phoneShort ? "" : (active ? "CFX ON" : "CFX OFF")
                         fontSize: root.phoneShort ? 9 : 10
                         onClicked: cfxPadEn.value = cfxPadEn.value > 0 ? 0 : 1
                     }
@@ -1441,7 +1455,7 @@ Rectangle {
         }).filter(name => name.length).join(" + ")
         Mixxx.ControlProxy { id: quickParam; group: `[QuickEffectRack1_${root.group}]`; key: "super1" }
         readonly property string quickStatus: cfxPadEn.value && Math.abs(quickParam.value - 0.5) > 0.008
-            ? "CFX " + Math.round((quickParam.value - 0.5) * 200) + "%" : ""
+            ? root.cfxName + " " + Math.round((quickParam.value - 0.5) * 200) + "%" : ""
         visible: root.herculesFxUnit > 0 && (herculesSide.value > 0 || names !== "" || quickStatus !== "")
         anchors.horizontalCenter: parent.horizontalCenter
         y: overviewFrame.visible ? overviewFrame.y + 1 : platter.visible ? platter.parent.y + 1 : 1

@@ -33,7 +33,32 @@ for (const position of [0, 0.25, 0.5, 0.75, 1]) {
     assert.equal(ctx.paramControl.parameter, Math.abs(2 * position - 1));
     assert.equal(ctx.direction.value, position < 0.5 ? -1 : 1);
 }
-const padClick = body(deck.slice(deck.indexOf("id: padFxItem")), "onClicked:");
+const cfxLabel = body(deck, "function cfxLabel()");
+const presets = [{display: "Filter", name: "Internal"}, {name: "Echo"}];
+const quickChainPresetModel = {get: row => presets[row] || {}};
+for (const [value, expected] of [[0, "Filter"], [1, "Echo"], [-1, "CFX"]]) {
+    assert.equal(vm.runInNewContext("(function() {" + cfxLabel + "})()", {
+        Mixxx: {EffectsManager: {quickChainPresetModel}}, cfxLoaded: {value},
+    }), expected);
+}
+const pad = deck.slice(deck.indexOf("id: padFxItem"));
+const padClick = body(pad, "onClicked:");
+const padHold = body(pad, "onPressAndHold:");
+assert.ok(pad.includes('group: padFxItem.sGroup; key: "next_effect"'));
+for (const unit of [0, 1, 2, 3, 4]) {
+    for (const slot of [1, 2, 3]) {
+        const pulses = [];
+        const state = {
+            root: {herculesFxUnit: unit, focusFx() { assert.ok(unit); }},
+            padFxItem: {modelData: slot}, fxSlotFocus: {value: 0},
+            slotNext: {set value(v) { pulses.push(v); }},
+            slotEn: Object.freeze({value: 1}), unitDeckEn: Object.freeze({value: 0}),
+        };
+        vm.runInNewContext('"use strict";' + padHold, state);
+        assert.deepEqual(pulses, [1, 0]);
+        assert.equal(state.fxSlotFocus.value, slot);
+    }
+}
 for (const unit of [1, 2, 3, 4]) {
     const state = {
         root: {herculesFxUnit: unit, focusFx() {}},
