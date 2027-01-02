@@ -94,7 +94,9 @@ assert.equal(engine.getValue("[Master]", "headMix"), 1);
 dj.masterPfl(3, 2, 127);
 assert.equal(engine.getValue("[Master]", "headMix"), -0.3);
 const assistant = "[MusicAssistant]";
-for (const [address, name] of [[0x9000, "energyPush"], [0x9001, "assistant"],
+for (const [address, name] of [[0x9000, "energyPush"], [0x9001, "browserModifier"],
+    [0x9003, "assistant"],
+    [0x9303, "toggleAutoDj"],
     [0xB001, "moveLibrary"], [0xB002, "fastBrowse"],
     [0x910D, "loadSelection"], [0x920D, "loadSelection"]]) {
     assert.ok(inputs.get(address).includes("<key>DJCi500." + name + "</key>"));
@@ -123,23 +125,52 @@ assert.ok(!values.has("[Library]MoveFocusForward"));
 dj.energyPush(0, 0, 127);
 dj.energyPush(0, 0, 0);
 assert.ok(values.has("[Library]MoveFocusForward"));
-dj.assistant(0, 1, 127);
+dj.browserModifier(0, 1, 127);
 dj.fastBrowse(0, 2, 127);
-dj.assistant(0, 1, 0);
+dj.browserModifier(0, 1, 0);
 assert.equal(engine.getValue(assistant, "visible"), 0);
 assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), -10);
 dj.fastBrowse(0, 2, 1);
 assert.equal(engine.getValue("[Playlist]", "SelectTrackKnob"), 10);
-dj.assistant(0, 1, 127);
-dj.assistant(0, 1, 0);
+// Dispatch the physical Assistant address through the XML binding.
+const assistantKey = inputs.get(0x9003).match(/<key>DJCi500\.(.*?)<\/key>/)[1];
+engine.setValue("[AutoDJ]", "enabled", 0);
+dj[assistantKey](0, 3, 127);
+dj[assistantKey](0, 3, 0);
 assert.equal(engine.getValue(assistant, "visible"), 1);
+assert.equal(engine.getValue("[AutoDJ]", "enabled"), 0);
 dj.moveLibrary(0, 1, 3);
 assert.equal(engine.getValue(assistant, "scroll"), 3);
 dj.loadSelection(2, 13, 127, 0x92, "[Channel2]");
 assert.equal(engine.getValue(assistant, "load"), 2);
-dj.assistant(0, 1, 127);
-dj.assistant(0, 1, 0);
+engine.setValue("[AutoDJ]", "enabled", 1);
+dj[assistantKey](0, 3, 127);
+dj[assistantKey](0, 3, 0);
 assert.equal(engine.getValue(assistant, "visible"), 0);
+assert.equal(engine.getValue("[AutoDJ]", "enabled"), 1);
+const assistantLed = [...xml.matchAll(/<output>([\s\S]*?)<\/output>/g)]
+    .map(match => match[1]).find(block => block.includes("<status>0x90</status>") &&
+        block.includes("<midino>0x03</midino>"));
+assert.ok(assistantLed.includes("<group>[MusicAssistant]</group>"));
+assert.ok(assistantLed.includes("<key>visible</key>"));
+// SHIFT + ASSISTANT toggles AutoDJ once on press, leaving the panel and library alone.
+const autoDjKey = inputs.get(0x9303).match(/<key>DJCi500\.(.*?)<\/key>/)[1];
+const libraryVisible = engine.getValue("[Skin]", "mobile_library_toggle");
+for (const panelVisible of [0, 1]) {
+    engine.setValue(assistant, "visible", panelVisible);
+    engine.setValue("[AutoDJ]", "enabled", 0);
+    dj[autoDjKey](3, 3, 127);
+    assert.equal(engine.getValue("[AutoDJ]", "enabled"), 1);
+    dj[autoDjKey](3, 3, 0);
+    assert.equal(engine.getValue("[AutoDJ]", "enabled"), 1);
+    dj[autoDjKey](3, 3, 127);
+    assert.equal(engine.getValue("[AutoDJ]", "enabled"), 0);
+    dj[autoDjKey](3, 3, 0);
+    assert.equal(engine.getValue("[AutoDJ]", "enabled"), 0);
+    assert.equal(engine.getValue(assistant, "visible"), panelVisible);
+    assert.equal(engine.getValue("[Skin]", "mobile_library_toggle"), libraryVisible);
+}
+engine.setValue(assistant, "visible", 0);
 for (const [side, deck] of decks.entries()) {
     const status = 0x96 + side;
     const channel = side + 6;

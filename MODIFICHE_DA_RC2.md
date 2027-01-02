@@ -53,6 +53,8 @@ presenti nel ramo. Gli identificativi tra parentesi rimandano ai commit Git.
 - **ENERGY e ASSISTANT** — L’anello indica l’energia del master. Premi e
   ruota ENERGY per scegliere il livello, premi ASSISTANT per aprire i
   suggerimenti e usa LOAD per caricare il brano su un deck fermo.
+  Corretto il tasto ASSISTANT: apre/chiude Music Assistant e il LED segue
+  il pannello. SHIFT + ASSISTANT attiva/disattiva AutoDJ al posto della libreria.
 
 - **Mappatura Android** — Mixxx usa la mappatura integrata Manu DeckFX anche
   per la porta abbreviata #2. Il Master regola il Main di Mixxx. Aggiunti

@@ -1157,12 +1157,20 @@ DJCi500.loadSelection = function(channel, control, value, status, group) {
 
 DJCi500.assistant = function(channel, control, value) {
     if (value) {
-        DJCi500.assistantTurned = false;
-    } else if (DJCi500.browserOffFocusMode && !DJCi500.assistantTurned) {
         const visible = engine.getValue(assistantGroup, "visible");
         engine.setValue(assistantGroup, "visible", visible ? 0 : 1);
     }
+};
+
+DJCi500.browserModifier = function(channel, control, value) {
     DJCi500.browserOffFocusMode = value > 0;
+};
+
+DJCi500.toggleAutoDj = function(channel, control, value) {
+    if (value) {
+        const enabled = engine.getValue("[AutoDJ]", "enabled");
+        engine.setValue("[AutoDJ]", "enabled", enabled ? 0 : 1);
+    }
 };
 
 DJCi500.fastBrowse = function(channel, control, value) {
